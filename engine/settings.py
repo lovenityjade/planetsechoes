@@ -164,6 +164,7 @@ def resolve(seed,raw):
     if o["chair_only"]:o.update(start="Aerith",chair=True,solo=True,legends=True)
     if o["solo"]:o.update(party_size=1,start_count=1,permanent_party=True)
     if o["no_saving"]:o["save_anywhere"]=False
+    if o["ironman"]:o["auto_save"]=False
     if o["no_shops"]:o["no_selling"]=True
     if o["race"]:o.update(spoilers="Off",playthrough=False,spheres=False)
     if o["goals"]==["heart"]:o.update(reward="Victory",required=1)

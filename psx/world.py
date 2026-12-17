@@ -119,6 +119,11 @@ def crew(layout,t,p,cast,songs):
                 used.append(pos)
                 npc(field,9+i,pos,1+i)
             s.emit(wait(18))
+            if room==72 and p.o["auto_save"]:
+                with s.word(4,st.LAST_ROOM,1,0):
+                    with s.word(4,st.LAST_ROOM,1,72):
+                        s.emit(setw(4,st.LAST_ROOM,72))
+                        menus.checkpoint(s)
             with s.when(3,st.WELCOME,0,0):
                 s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
             loop(s,["mission","flight","menu"],room,p)

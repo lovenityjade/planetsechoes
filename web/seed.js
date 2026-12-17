@@ -147,6 +147,7 @@ export function derive(o) {
   if(o.chair_only) Object.assign(o,{start:"Aerith",chair:true,solo:true,legends:true});
   if(o.solo) Object.assign(o,{party_size:1,start_count:1,permanent_party:true});
   if(o.no_saving) o.save_anywhere=false;
+  if(o.ironman) o.auto_save=false;
   if(o.no_shops) o.no_selling=true;
   if(o.race) Object.assign(o,{spoilers:"Off",playthrough:false,spheres:false});
   if(o.goals.length===1&&o.goals[0]==="heart") Object.assign(o,{reward:"Victory",required:1});

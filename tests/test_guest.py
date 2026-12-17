@@ -573,3 +573,67 @@ def test_battle_presentation(mode,knowledge):
                 if mode==2:assert new[2:8]==bytes([255,1,0,20,0,0])
                 else:assert new[3]==2 and new[6]==a+(56 if cmd==3 else 128)
 
+
+def card_game(**o):
+    from psx.card import configuration
+    g=Guest("card")
+    g.write(0x1e6800,configuration(settings(**o)))
+    g.write(0x1e6f38,b"SC\x11\x01")
+    g.write(0x1e7138,b"\xcc\x55\x00\x00"+b"\xaa"*0x10f0)
+    g.stub(0x80042dd8)
+    g.stub(0x801d1950,lambda *_:0x55cc)
+    g.stub(0x80042b50)
+    return g
+
+def fake_card(g,memory,full=False,removed=False):
+    def open_file(path,mode,*_):
+        if removed:return -1
+        if mode==0x10200:
+            if memory or full:return -1
+            memory.extend(bytes(8192))
+        return 6 if memory else -1
+    def read(fd,p,n,*_):
+        g.write(p,memory[:n])
+        return min(len(memory),n)
+    def write(fd,p,n,*_):
+        memory[:n]=g.uc.mem_read(p&0x1fffff,n)
+        return n
+    g.stub(0x80042b20,open_file)
+    g.stub(0x80042b30,read)
+    g.stub(0x80042b40,write)
+
+@pytest.mark.parametrize("ironman",[False,True])
+def test_card_reboot_and_ironman_resume(ironman):
+    m=bytearray()
+    g=card_game(ironman=ironman)
+    fake_card(g,m)
+    assert g.call("entry",0x801d0050)==0
+    assert len(m)==8192 and m[40:44]==b"PE01" and not m[64]
+    assert m[0x200:0x204]==b"\xcc\x55\x00\x00" and not any(m[0x12f4:])
+    for resume in range(2):
+        boot=card_game(ironman=ironman)
+        fake_card(boot,m)
+        fail=bool(boot.call("resume",14))
+        assert fail==bool(ironman and resume)
+        assert m[64]==int(ironman)
+        assert boot.get(SAVES)==(0 if fail else 0xaaaaaaaa)
+
+@pytest.mark.parametrize("problem",["removed","full","foreign","short","bad-tag","corrupt"])
+def test_card_refuses_unrelated_or_incomplete_save(problem):
+    m=bytearray()
+    if problem in ("short","bad-tag","foreign","corrupt"):
+        g=card_game(auto_save=True)
+        fake_card(g,m)
+        assert g.call("entry",0x801d0050)==0
+        if problem=="short":del m[120:]
+        if problem=="foreign":m[0]=0
+        if problem=="bad-tag":m[61]^=0x80
+        if problem=="corrupt":m[512]^=1
+    other=card_game(auto_save=True)
+    fake_card(other,m,problem=="full",problem=="removed")
+    before=bytes(m)
+    assert other.call("resume",14)
+    assert other.get(SAVES)==0
+    if problem!="corrupt":assert other.call("entry",0x801d0050)
+    assert before==m
+

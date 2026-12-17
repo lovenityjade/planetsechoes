@@ -124,13 +124,30 @@ def tracker_link(s,room):
     s.label("ledger").emit(0x33,1,0x4a,0,setw(4,st.LAST_ROOM,room),
                            0x75,0x44,0x44,0,198,200,202,204,0x49,0,7,0).goto("resume")
 
+def checkpoint(s):
+    s.emit(0x33,1,0x4a,1,setb(3,227,0xa5),0x49,0,14,0)
+    with s.when(3,227,1,1):
+        s.message("Cannot save to file 15.\nCheck memory card 1 and\nleave a free block.")
+
+def save_menu(s,o):
+    s.label("save")
+    if o["ironman"]:
+        s.select([("Cancel","resume"),("Save and quit","suspend")],title=heading("Ironman  -  One resume"))
+        s.label("suspend")
+        checkpoint(s)
+        with s.when(3,227,0,1):
+            s.message("Suspended in file 15.\nSelect Continue to resume once.")
+            s.emit(0xff)
+    elif not o["no_saving"]:s.emit(0x49,0,14,0)
+    s.goto("resume")
+
 def bridge(s,p,t):
     o=p.o
     s.label("menu").emit(0x33,1,0x4a,1,st.show("checks"))
     rows=[("Fly to a destination","flight"),("World map","world"),("Tracker","ledger"),
           ("Mission briefing","mission"),("Party","party"),("Options","options")]
     if not o["no_inns"]:rows.append(("Restore HP and MP","rest"))
-    if not o["no_saving"]:rows.append(("Save","save"))
+    if not o["no_saving"]:rows.append(("Suspend" if o["ironman"] else "Save","save"))
     rows.extend([("Crew quarters","quarters"),("Return to deck","resume")])
     s.select(rows,title=heading("Highwind  {NUM}/"+str(len(p.checks))),width=294)
     flight(s,p,t)
@@ -138,7 +155,7 @@ def bridge(s,p,t):
     party_menu(s,p,"menu")
     settings(s,o,"menu")
     tracker_link(s,72)
-    s.label("save").emit(0x49,0,14,0).goto("resume")
+    save_menu(s,o)
     s.label("rest").emit(0x3f).message("Ready for takeoff!").goto("resume")
     s.label("quarters").emit(jump(*t.points[74])).goto("resume")
 
@@ -152,7 +169,7 @@ def local_menu(s,p,t,room,area,ix):
     rows.append(("Tracker","ledger"))
     if o["phs_anywhere"] and not o["permanent_party"]:rows.append(("Party","party"))
     rows.append(("Options","options"))
-    if o["save_anywhere"] and not o["no_saving"]:rows.append(("Save","save"))
+    if o["save_anywhere"] and not o["no_saving"]:rows.append(("Suspend" if o["ironman"] else "Save","save"))
     rows.append(("Return to Highwind","home"))
     s.label("menu").emit(0x33,1,0x4a,1)
     if o["chest_counter"]:
@@ -189,7 +206,7 @@ def local_menu(s,p,t,room,area,ix):
         s.emit(jump(*t.points[dest])).goto("resume")
     s.label("home").emit(jump(*DECK)).goto("resume")
     if o["phs_anywhere"] and not o["permanent_party"]:party_menu(s,p,"menu")
-    s.label("save").emit(0x49,0,14,0).goto("resume")
+    save_menu(s,o)
     if room==a.entry and a.shop is not None and not o["no_shops"]:
         s.label("shop").emit(0x49,0,8,a.shop).goto("resume")
     settings(s,o,"menu")

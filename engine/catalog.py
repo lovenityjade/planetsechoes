@@ -184,7 +184,7 @@ toggles([
     ("fast_results","Fast Battle Results","Accélère les écrans d’EXP, d’AP et de gils."),
     ("short_supernova","Short Supernova","Récupère ces précieuses minutes de ta vie."),
     ("save_anywhere","Save Anywhere","Ajoute la sauvegarde aux menus des zones compatibles.",True),
-    ("auto_save","Auto Save","Utilise un emplacement réservé de la carte mémoire."),
+    ("auto_save","Auto Save","Au retour sur le pont du Highwind, écrit dans le fichier 15 de la carte 1, réservé à cette seed."),
     ("phs_anywhere","PHS Anywhere","Modifie l’équipe hors combat dans les zones compatibles.",True),
     ("auto_sort","Auto Sort Inventory","Organise les objets après une acquisition."),
     ("chest_counter","Show Chest Counter","Affiche les coffres restants dans la région.",True),
@@ -207,7 +207,7 @@ toggles([
     ("no_limits","No Limit Breaks","Désactive les limites."),
     ("no_equipment","No Equipment Changes","Verrouille l’équipement initial."),
     ("no_inns","No Inns","Retire les auberges."),
-    ("ironman","Ironman","Une seule vie pour la partie."),
+    ("ironman","Ironman","Une vie. Suspend quitte la partie et permet une seule reprise depuis le fichier 15. Désactive Auto Save."),
     ("no_saving","No Saving","Retire la sauvegarde normale."),
     ("glass_cannon","Glass Cannon","Double l’attaque de départ et réduit la défense au tiers."),
 ])

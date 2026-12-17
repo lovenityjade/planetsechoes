@@ -10,7 +10,7 @@ from .ff7 import ff7text
 MENU='/MENU/SAVEMENU.MNU'
 BASE=0x801d0000
 HOOK=0x42c0
-ROOM=0x16000
+ROOM=0x16900
 
 def words(*values):return struct.pack('<%dI'%len(values),*values)
 def jump(address,link=False):
