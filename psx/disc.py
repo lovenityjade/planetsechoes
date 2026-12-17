@@ -5,7 +5,6 @@ import ctypes as ct
 from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
-import json
 import mmap
 import os
 from pathlib import Path
@@ -158,21 +157,4 @@ class Disc:
         n=len(self.dirty)
         self.dirty.clear()
         return n
-
-def layer(path,patch,digest):
-    """Apply an optional, separately acquired, pinned CSR base to an isolated copy."""
-    if sha(patch)!=digest:raise ValueError('Unrecognized patch version')
-    doc=json.loads(Path(patch).read_bytes())
-    stats=doc['stats']
-    if (doc['format']!='ic-layer-v1' or os.stat(path).st_size!=stats['originalBytes']
-        or stats['modifiedBytes']%RAW or stats['modifiedBytes']>RAW*LIMIT):
-        raise ValueError('Wrong disc or invalid layer length')
-    with open(path,'r+b') as f:
-        f.truncate(stats['modifiedBytes'])
-        with mmap.mmap(f.fileno(),0) as mm:
-            for r in doc['records']:
-                pos=r['offset']
-                data=bytes.fromhex(r['hex'])
-                if pos<0 or pos+len(data)>len(mm):raise ValueError('Layer outside disc')
-                mm[pos:pos+len(data)]=data
 

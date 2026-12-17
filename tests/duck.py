@@ -41,9 +41,15 @@ EmulationSpeed = {speed}
 Renderer = Software
 [Display]
 ShowOSDMessages = false
+ShowSpeed = {str(bool(os.environ.get("PE_SPEED"))).lower()}
+OptimalFramePacing = false
+SkipPresentingDuplicateFrames = true
 VSync = false
 [CPU]
 ExecutionMode = {"Interpreter" if interpreter else "Recompiler"}
+[CDROM]
+ReadSpeedup = {4 if os.environ.get('PE_FAST_CD') else 1}
+SeekSpeedup = {4 if os.environ.get('PE_FAST_CD') else 1}
 [Audio]
 Backend = Null
 Muted = true
@@ -56,8 +62,8 @@ LogLevel = Info
 [AutoUpdater]
 CheckAtStartup = false
 [Hotkeys]
-SaveStateSlot1 = Keyboard/F1
-LoadStateSlot1 = Keyboard/F2
+SaveGameState1 = Keyboard/F1
+LoadGameState1 = Keyboard/F2
 ToggleFastForward = Keyboard/Tab
 TogglePause = Keyboard/Space
 FrameStep = Keyboard/Period
@@ -73,7 +79,7 @@ Type = DigitalController
     with contextlib.ExitStack() as stack:
         logfile=stack.enter_context((profile/'run.log').open('wb'))
         reader,writer=os.pipe()
-        x=subprocess.Popen(['Xvfb','-displayfd',str(writer),'-screen','0','960x720x24','-nolisten','tcp','-noreset'],
+        x=subprocess.Popen(['Xvfb','-displayfd',str(writer),'-screen','0','640x480x24','-nolisten','tcp','-noreset'],
             stdout=logfile,stderr=logfile,env=env,start_new_session=True,pass_fds=(writer,))
         stack.callback(stop,x)
         os.close(writer)
@@ -91,13 +97,17 @@ Type = DigitalController
             if em.poll() is not None:
                 raise RuntimeError(f"DuckStation quit. See {logfile.name}")
             if step.startswith('@'):
-                shot=root.get_image(0,0,960,720,X.ZPixmap,0xffffffff)
-                pic=Image.frombytes('RGB',(960,720),shot.data,'raw','BGRX')
+                shot=root.get_image(0,0,640,480,X.ZPixmap,0xffffffff)
+                pic=Image.frombytes('RGB',(640,480),shot.data,'raw','BGRX')
                 pic.save(out/(step[1:]+'.png'))
                 return pic
             if step.replace('.','',1).isdigit():
                 time.sleep(float(step))
                 return
+            for win in root.query_tree().children:
+                if win.get_attributes().map_state==X.IsViewable and win.get_geometry().width>=500:
+                    win.set_input_focus(X.RevertToParent, X.CurrentTime)
+                    d.sync()
             key,_,duration=step.partition(':')
             keys=[d.keysym_to_keycode(XK.string_to_keysym(KEYS.get(k,k))) for k in key.split('+')]
             if any(k==0 for k in keys):raise ValueError(step)
