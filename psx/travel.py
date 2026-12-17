@@ -42,11 +42,28 @@ def edit_script(buf,base,length,options):
     struct.pack_into("<H",buf,where,address)
     buf[at:at+len(hook)]=hook
 
+def speed(dst,options):
+    from .title import words as mips
+    # The world controller multiplies the time step by 30 (on foot),
+    # 60 (mount) or 120 (Highwind). Leave turning and altitude alone.
+    def patch(pos,before,after):
+        if dst[pos:pos+4*len(before)]!=mips(*before):
+            raise ValueError(f"Unexpected world movement code at {pos:#x}")
+        dst[pos:pos+4*len(before)]=mips(*after)
+    n=int(options["highwind_speed"][0])
+    if n!=1:
+        patch(0x2314,[0,0x00031100,0x00431023,0x080288df,0x000288c0],
+                     [0x34020000|120*n,0x00430019,0,0x080288df,0x00008812])
+    if options["fast_world"]:
+        patch(0x2378,[0x00028840],[0x00028880])
+        patch(0x2340,[0x00028880],[0x000288c0])
+
 def apply(layout,terrain,plan,progress=lambda fraction:None):
     d=layout.d
     src=d.read("WORLD/FIELD.TBL")
     dst=terrain.world_table(plan.routes)
     overlay=Overlay(d,WORLD)
+    speed(overlay.data,plan.o)
     at=overlay.data.index(src)
     overlay.data[at:at+len(src)]=dst
     d.replace("WORLD/FIELD.TBL",dst)

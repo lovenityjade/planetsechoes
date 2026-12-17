@@ -205,6 +205,31 @@ def test_sort_settings_and_lava():
         g.call("entry")
         assert g.get(SAVES+44,2)==hp
 
+@pytest.mark.parametrize("active",[True,False])
+def test_palette_matches_both_trackers_and_forwards_load(active):
+    from psx.native import colors
+    options=dict(palettes=active,cosmetic_seed="Chocobo")
+    p=settings(**options)
+    g=on_field(**options)
+    observed=[]
+    g.stub(0x80033e74,lambda *args:observed.append(args))
+    rgb=(1,7,29)
+    def pixel(order):return 0x8000|sum(rgb[c]<<(5*i) for i,c in enumerate(order))
+    orders=set()
+    for room in range(70,100):
+        g.set(0x9a05c,room,2)
+        g.write(0x128000,struct.pack("<I7H",524,0,480,256,1,0,pixel(range(3)),0x8000))
+        g.set(0x128000+524,0xdecafbad)
+        args=(23456,1234,0x80114fe4,0)
+        g.call("background",*args)
+        assert observed[-1]==args
+        order=colors(p,room)
+        orders.add(order)
+        assert g.get(0x12800e,2)==pixel(order)
+        assert g.get(0x12800c,2)==0 and g.get(0x128010,2)==0x8000
+        assert g.get(0x128000+524)==0xdecafbad
+    assert len(orders)==(5 if active else 1)
+
 @pytest.mark.parametrize("name,mode,mask,value",[("sapphire",1,32767,0),("red_army",2,8191,1)])
 def test_rare_movement_roll(name,mode,mask,value):
     def match(i):

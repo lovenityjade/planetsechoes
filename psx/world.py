@@ -32,7 +32,6 @@ def controller(s,location,o,*,allow_gates=False):
 def player(field,plan):
     for i in range(9):
         init=bytes([0xa1,i,0xa0,PARTY_BCX.index(i)])
-        if plan.o["fast_field"]:init+=bytes([0xb2,0])+u16(1536)
         field.actor(i+1,init)
 
 def npc(field,i,point,command,*,opened=None,chest=False):

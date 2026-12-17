@@ -3,7 +3,8 @@
 typedef struct {
     u8 recruitment,cap,perma,showdown,replace,capacity,onehp,no_limits;
     u8 progressive,sort,fast,text,cursor,lava,ironman,no_duplication;
-    u8 sapphire,army;
+    u8 sapphire,army,reserved[2];
+    u32 palette;
 } Options;
 #define CFG (*(volatile const Options*)0x800dc680)
 #define BYTES ((volatile u8 *)0x8009c6e4u)
@@ -16,6 +17,28 @@ typedef struct {
 #define RAW ((const volatile u8*)0x80082268)
 #define THRESHOLDS ((const volatile u16*)0x800730d0)
 typedef int (*Opcode)(void);
+
+/* The MIM is expanded before the DAT read begins. Its initial rectangle
+ * contains only the background CLUTs. Keep transparent black, the STP bit,
+ * menu textures, playable models and the user's source image intact. */
+void background(u32 lba,u32 len,void *dest,int mode){
+    volatile u16 *m=(volatile u16*)0x80128000;
+    u32 count=(u32)m[4]*m[5];
+    if(CFG.palette&&m[2]==0&&m[3]==480&&m[4]==256&&m[5]<=32&&
+       *(volatile u32*)m==12+2*count){
+        unsigned field=*(volatile u16*)0x8009a05c;
+        unsigned order=((field^CFG.palette)*0x9e3779b1u)%5;
+        unsigned a=order==0||order==2?5:order==3?0:10;
+        unsigned b=order==0||order==3?10:order==4?5:0;
+        unsigned d=order==0||order==4?0:order==2?10:5;
+        for(unsigned i=6;i<6+count;i++){
+            u16 c=m[i];
+            unsigned x=(c>>a)&31,y=(c>>b)&31,z=(c>>d)&31;
+            m[i]=(c&0x8000)|x|(y<<5)|(z<<10);
+        }
+    }
+    ((void(*)(u32,u32,void*,int))0x80033e74)(lba,len,dest,mode);
+}
 
 /* Mirror the rank tables the US result overlay uses. Characters keep any
  * innate stat variance, bonus points, gear and limit setup from the seed. */

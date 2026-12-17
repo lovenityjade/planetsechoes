@@ -152,6 +152,7 @@ def png(image):
 
 def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
     from .layout import append_sectors
+    from .native import colors
     d=layout.d
     charts={}
     catalog={"format":"planets-echoes/maps/1","hash":plan.seal,"maps":{}}
@@ -183,6 +184,9 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
         for j,n in enumerate(rooms):
             field=layout[n]
             im,b=background(field)
+            if plan.o["palettes"]:
+                channels=im.convert("RGB").split()
+                im=Image.merge("RGB",tuple(channels[i] for i in colors(plan,n)))
             if not im.getbbox():raise ValueError(f"Empty map for {n}")
             markers={key:project(field,terrain.markers[key],b) for key in byroom[n]}
             markers["@entry"]=project(field,terrain.points[n][1:],b)

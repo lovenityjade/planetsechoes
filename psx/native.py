@@ -111,17 +111,47 @@ def compact_fields(dst,fields):
             if dst[pos:pos+12]!=old:raise ValueError(f"Unexpected field lookup at {pos:#x}")
             dst[pos:pos+12]=words(jump(FIELD_BASE+slot,True),0,0)
 
+def palette_key(p):
+    if not p.o["palettes"]:return 0
+    from engine.settings import stream
+    return stream(p.o["cosmetic_seed"] or p.digest,"palette").randrange(1,1<<32)
+
+def colors(p,field):
+    key=palette_key(p)
+    if not key:return (0,1,2)
+    typ=(((field^key)*0x9e3779b1)&0xffffffff)%5
+    return ((1,2,0),(2,0,1),(1,0,2),(0,2,1),(2,1,0))[typ]
+
 def field_config(p):
     o=p.o
     return bytes([["Average","Highest","Original","Random"].index(o["recruitment_level"]),
         o["level_cap"],o["permadeath"],o["showdown"],o["last_standing"],o["party_size"],
         *(o[k] for k in ("one_hp","no_limits","progressive_materia","auto_sort","fast_battle",
                          "instant_text","remember_cursor","lava","ironman","no_duplication",
-                         "sapphire","red_army"))])
+                         "sapphire","red_army")),0,0])+words(palette_key(p))
+
+def movement(dst,o):
+    # Invert the Cross predicate separately in locomotion and animation.
+    # The controller, menu cancel, dialogue and vehicle controls are untouched.
+    def patch(pos,match,new):
+        if dst[pos:pos+4]!=words(match):raise ValueError(f"Unexpected field code at {pos:#x}")
+        dst[pos:pos+4]=words(new)
+    if o["always_run"]:
+        for pos,old in ((0x6c24,0x10400018),(0x9aa8,0x10400007)):
+            patch(pos,old,old^0x04000000)
+    if o["fast_field"]:
+        # Both running variants use the same field model scale, x8 or x12.
+        # Increase the two walk multipliers from 2/3 to 4/5 as well.
+        for pos,old in ((0x6c5c,0x000210c0),(0x6c84,0x00021080),(0x6cb8,0x00021040)):
+            patch(pos,old,old+64)
+        patch(0x6cd4,0x00041040,0x00041080)
+    if o["palettes"]:
+        patch(0x1420,jump(0x80033e74,True),jump(symbol("field","background"),True))
 
 def patch_field(layout,rooms,plan):
     dst=layout.overlay.data
     compact_fields(dst,rooms)
+    movement(dst,plan.o)
     config=field_config(plan)
     dst[CONFIG:CONFIG+len(config)]=config
     if plan.o["sephiroth"]:
