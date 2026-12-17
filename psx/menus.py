@@ -91,7 +91,16 @@ def party_menu(s,p,back):
         s.label(key)
         rows=[(h,key+"/"+h) for h in heroes]
         if i:rows.append(("Finish","accept/"+str(i)))
+        if o["sephiroth"]:
+            with s.test(st.HERO["Sephiroth"]):
+                choose(s,"Choose member "+str(i+1),[("Sephiroth",key+"/guest")]+rows,back)
         choose(s,"Choose member "+str(i+1),rows,back)
+        if o["sephiroth"]:
+            s.label(key+"/guest")
+            with s.test(st.flag(232,10)):s.message("Fallen in battle.").goto(key)
+            for q in range(i):
+                with s.when(5,211+q,0,10):s.message("Already selected.").goto(key)
+            s.emit(setb(5,211+i,10)).goto(f"select/{i+1}" if i+1<o["party_size"] else f"accept/{i+1}")
         for h in heroes:
             s.label(key+"/"+h)
             j=HEROES.index(h)
@@ -106,6 +115,7 @@ def party_menu(s,p,back):
             s.goto(f"select/{i+1}" if i+1<o["party_size"] else f"accept/{i+1}")
     for i in range(o["party_size"]):
         s.label(f"accept/{i+1}").emit(0x0a,0x55,0x50,211,212,213,setb(3,st.PARTY_COUNT,i+1))
+        s.emit(st.invoke(7))
         s.message("Party updated.").goto("resume")
 
 def tracker_link(s,room):

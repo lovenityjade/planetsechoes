@@ -76,6 +76,8 @@ class Layout:
         self.names={i:names[lba] for i,lba in enumerate(self.index[::6]) if lba in names}
         self.fields={}
         self.growth={}
+        self.model_banks={}
+        self.shared=0
         self.total=0
         if self.names[72]!="FSHIP_25" or self.names[116]!="MD1STIN":raise ValueError("Unexpected region table")
 
@@ -99,7 +101,19 @@ class Layout:
         offset=0x3a5b8+number*24+slot*8
         values=struct.unpack_from("<II",self.overlay.data,offset)
         if values!=(old.lba,old.size):raise ValueError(f"Field index mismatch for {name}.{part} at {values}")
-        new=install(self.d,old,data)
+        # Several rooms use identical actors, scale, clips and textures.
+        # Share a fully written immutable BSX when an expansion would be
+        # necessary, keeping room scripts and geometry at separate addresses.
+        previous=self.model_banks.get(data) if part=="BSX" else None
+        if previous and len(data)>old.n*BLOCK:
+            new=Extent(old.name,previous.lba,len(data),old.record)
+            self.d.change(old.record+2,both(new.lba)+both(new.size))
+            self.d.files[old.name]=new
+            if self.d.read(new.name)!=data:raise ValueError("Shared model bank mismatch")
+            self.shared+=new.n
+        else:
+            new=install(self.d,old,data)
+            if part=="BSX":self.model_banks[data]=new
         if old!=new:
             self.growth[new.name]=new.size-old.size
             struct.pack_into("<II",self.overlay.data,offset,new.lba,new.size)
@@ -108,7 +122,8 @@ class Layout:
 
     def finish(self):
         self.overlay.write()
-        return {"files":self.total,"expanded":len(self.growth),"sectors":self.d.count,"margin":LIMIT-self.d.count}
+        return {"files":self.total,"expanded":len(self.growth),"shared_sectors":self.shared,
+                "sectors":self.d.count,"margin":LIMIT-self.d.count}
 
 
 def append_sectors(d,data):

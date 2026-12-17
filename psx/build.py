@@ -19,6 +19,7 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     """All writes are to a private scratch copy created by merge()."""
     if not d.scratch:raise ValueError("Expected a new private track")
     icons=title.apply(d,p.digest)
+    if p.o["sephiroth"]:title.extended_roster(d)
     progress("party",.24)
     kernel=Kernel(d.read("INIT/KERNEL.BIN"))
     scenes=Scenes(d.read("BATTLE/SCENE.BIN"))

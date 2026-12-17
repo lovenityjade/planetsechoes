@@ -112,11 +112,14 @@ class Cast:
         return result
 
     def assign(self,room,refs):
+        guest=hasattr(self.layout,"hidden_actor")
+        if guest:refs=refs+[self.layout.hidden_actor]
         field=self.layout[room]
         info,bsx=self.compose(refs,field.ev.scale)
         field.map.sections[6]=info
         field.ev.numModels=len(refs)
         field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]
+        if guest:field.actor(len(refs),bytes((0xa1,len(refs)-1,0xa0,10)))
         self.layout.install(room,"BSX",bsx)
 
 

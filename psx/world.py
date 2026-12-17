@@ -24,6 +24,7 @@ def music(field,key,plan,alternatives):
 def controller(s,location,o,*,allow_gates=False):
     out=Script(s.texts)
     out.emit(0x43,s.string(location),0x71,1,0xd2,int(not allow_gates),0x33,0,0x4a,0,0xf0,0)
+    if o["sephiroth"]:out.emit(st.invoke(5))
     if o["frequency"]:
         with out.test(st.OPTION["encounters"]):out.emit(0x71,0)
     return out.build()
@@ -194,7 +195,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     if room==a.entry:
         for name,dest in p.secrets.items():
             if dest==key and name not in ("Zack","Ghost"):
-                model={"Sephiroth":(311,5),"Reno":(515,9),"Rude":(515,10),"Elena":(515,11),
+                model={"Sephiroth":(282,3),"Reno":(515,9),"Rude":(515,10),"Elena":(515,11),
                        "Tseng":(72,10),"Silver Chocobo":(343,3)}[name]
                 if len(cast.source(model[0]).models[model[1]].texture)>20 and any(
                   len(cast.source(n).models[j].texture)>20 for n,j in refs[9:]):model=(335,9)
@@ -236,6 +237,9 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     t=Terrain(layout,plan.routes)
     for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
     cast=Cast(layout)
+    if plan.o["sephiroth"]:
+        from . import outfits
+        outfits.flashback(cast)
     songs=[song for n in (335,72,541,125,353,428,311,617,450,284,525,557) if (song:=theme(layout[n]))]
     index=defaultdict(list)
     for i,c in enumerate(plan.checks):index[c.area].append(i)

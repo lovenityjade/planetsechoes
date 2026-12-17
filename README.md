@@ -18,6 +18,7 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 - [Prepare a seed](https://thelovenityjade.me/ff7pe/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
 - [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
 - Press **R1** in the field for the [in-game tracker](docs/native-tracker.md), or **Square** to explore a room. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Options → Web tracker** in-game for DuckStation.
+- To change the leader or travel with fewer members, open **Square → Party** and select the characters in order. Choose **Finish** to leave the last slots empty. Hidden recruits stay off the map. Ask around town for rumors.
 
 ## Development
 
@@ -28,6 +29,8 @@ Use `.tmp/venv/bin/python -m psx.build --help` for the single-disc CLI and `.tmp
 ## Community and credits
 
 Created by TheLovenityJade. Inspired by [Free Enterprise](https://github.com/HungryTenor/FreeEnterprise4) and [Worlds Collide](https://github.com/ff6wc/WorldsCollide). Thanks to the FFVII reverse engineering community, [ff7tk](https://github.com/sithlord48/ff7tk) and the [FFVII technical wiki](https://ff7-mods.github.io/ff7-flat-wiki/FF7/). The fallback web fonts are [Barlow](web/assets/fonts/barlowsemicondensed-OFL.txt) and [Chakra Petch](web/assets/fonts/chakrapetch-OFL.txt) under the SIL Open Font License.
+
+The [US PlayStation decompilation](https://github.com/2ez4gcx/ff7-ps1-decomp) helped identify the field interpreter, battle results, memory card preview and portrait routines. [Makou Reactor](https://github.com/myst6re/makoureactor) documents the field formats used to build the adventure.
 
 Unofficial fan project. No affiliation with or endorsement by Square Enix. No original discs, BIOS, game builds or user saves are distributed here. Please keep them out of issues and pull requests.
 

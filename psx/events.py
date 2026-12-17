@@ -54,8 +54,13 @@ def extras(s,p,t,room,key):
         if key!=destination or name in ("Zack","Ghost"):continue
         s.label("hidden/"+name)
         if name=="Sephiroth":
+            with s.test(st.HERO[name]):
+                s.message("The Planet is calling.").goto("resume")
             with s.when(3,st.FIGURES,3,5):s.message("Five figures stand together.\nSomething is missing.").goto("resume")
-            s.emit(bit(*st.HERO[name])).message("Sephiroth joined you!").goto("resume")
+            s.emit(st.invoke(6),0xcd,1,10,0xcf,10)
+            with s.when(3,st.PARTY_COUNT,3,o["party_size"]):
+                s.emit(0xc8,10,add(3,st.PARTY_COUNT),st.invoke(5))
+            s.message("Sephiroth joined you!").goto("resume")
         elif name in TURKS:
             s.emit(bit(*st.HERO[name]))
             for hero in TURKS:

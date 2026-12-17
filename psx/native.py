@@ -123,6 +123,10 @@ def patch_field(layout,rooms,plan):
     compact_fields(dst,rooms)
     config=field_config(plan)
     dst[CONFIG:CONFIG+len(config)]=config
+    if plan.o["sephiroth"]:
+        from .archive import Kernel
+        from .party import secret_member
+        dst[CONFIG+16:CONFIG+148]=secret_member(Kernel(layout.d.read("INIT/KERNEL.BIN")))
     ptr=0x40228+4*0x5f
     if struct.unpack_from("<I",dst,ptr)[0]!=0x800c0be8:raise ValueError("Unexpected field NOP handler")
     payload_bytes=payload("field")

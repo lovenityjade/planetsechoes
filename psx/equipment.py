@@ -29,6 +29,8 @@ def edit(kernel,o):
             row[6]=2
             row[28:36]=bytes((6,7,6,7,5,5,0,0))
         if label=="Dis Pair":
+            if kernel.parts[2][0x630:0x632]!=b"\xb2\x04":raise ValueError("Unexpected flashback AI")
+            kernel.parts[2][0x630:0x632]=b"\xff\xff"
             row[:]=weapons[127*44:128*44]
             row[4]=112
             row[9]=8

@@ -34,8 +34,8 @@ void recruit(unsigned id){
     unsigned sum=0,high=0,count=0;
     for(int i=0;i<3;i++){
         unsigned other=MEMBER(i);
-        if(other>=9||other==id)continue;
-        unsigned lv=HEROES[other].level;
+        if(!playable(other)||other==id)continue;
+        unsigned lv=other==10?*extra(1):HEROES[other].level;
         sum+=lv;
         if(high<lv)high=lv;
         count++;
@@ -107,7 +107,8 @@ void synchronise_orbs(void){
 
 void roster(void){
     if(!CFG.perma&&!LOST_AERITH)return;
-    unsigned alive=living();
+    unsigned alive=living()|((SECRET&&!(FALLEN&1024))?1024:0);
+    if(SECRET&&(FALLEN&1024))*extra(44)=*extra(45)=0;
     unsigned n=0;
     for(int i=0;i<9;i++){
         if(!(FALLEN&(1u<<i)))continue;
@@ -118,7 +119,7 @@ void roster(void){
     if(CFG.showdown && (FALLEN&1))OVER=1;
     for(int i=0;i<3;i++){
         unsigned id=MEMBER(i);
-        if(id>=9)continue;
+        if(!playable(id))continue;
         if(!(alive&(1u<<id)))continue;
         if(MEMBER(n)!=id)REFORM=1;
         MEMBER(n++)=id;
@@ -128,6 +129,10 @@ void roster(void){
         for(int i=0;i<9 && n<CFG.capacity;i++){
             if(!(alive&(1u<<i))||!HEROES[i].hp)continue;
             MEMBER(n++)=i;
+            REFORM=1;
+        }
+        if((alive&1024)&&n<CFG.capacity&&(*extra(44)||*extra(45))){
+            MEMBER(n++)=10;
             REFORM=1;
         }
     }
@@ -146,8 +151,8 @@ static void steps(void) {
     *(volatile u32*)&EV[244]=xy;
     for(int i=0;i<3;i++){
         unsigned id=MEMBER(i);
-        if(id>=9)continue;
-        volatile Record *h=&HEROES[id];
+        if(!playable(id))continue;
+        volatile Record *h=&HEROES[slot_for(id)];
         unsigned cost=1+h->maxhp/100;
         if(h->hp)h->hp=h->hp<=cost?1:h->hp-cost;
     }
@@ -173,16 +178,34 @@ __attribute__((section(".entry"))) int entry(void) {
         steps();
         if(EV[234]&1)((void (*)(void))0x800ded80u)();
     }
-    if(op==3)recruit(RECIPIENT);
+    if(op==3){
+        restore_members();
+        recruit(RECIPIENT);
+        place_members();
+    }
+    if(op==5||op==7){
+        restore_members();
+        /* SPTYE preserves the order of returning members. The custom PHS
+         * promises the order chosen by the player, including the leader. */
+        if(op==7)for(unsigned i=0;i<3;i++)MEMBER(i)=EV[9+i];
+        place_members();
+    }
+    if(op==6&&!SECRET){
+        volatile const u8 *initial=(volatile const u8*)0x800dc690;
+        for(unsigned i=0;i<132;i++)*extra(i)=initial[i];
+        EV[169]=1;
+    }
     if(op==4){
         if(CFG.fast)BYTES[0x10d8]=BYTES[0x10d9]=0;
         if(CFG.text)BYTES[0x10ec]=0;
         if(CFG.cursor)BYTES[0x10da]|=16;
     }
     if(op==2||op==4){
+        restore_members();
         roster();
         if(CFG.progressive)synchronise_orbs();
         if(CFG.sort)sort_items();
+        place_members();
     }
     return ((Opcode)0x800c0be8u)();
 }

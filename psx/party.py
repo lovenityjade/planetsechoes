@@ -120,3 +120,16 @@ def initial(kernel,plan):
                 struct.pack_into("<I",state,0x728+4*j,MATERIA[name]|ap<<8)
                 j+=1
 
+
+
+def secret_member(kernel):
+    """An independent record sized for the retail flashback slot."""
+    rec=bytearray(kernel.parts[3][7*132:8*132])
+    rec[0]=10
+    rec[14:16]=bytes((1,0))
+    rec[16:28]=encode("Sephiroth",True,False).ljust(12,b"\xff")
+    rec[28:32]=bytes((127,6,255,0))
+    rec[34:44]=bytes(10)
+    rec[64:128]=b"\xff"*64
+    return rec
+

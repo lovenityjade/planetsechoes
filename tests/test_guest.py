@@ -460,3 +460,36 @@ def test_technique_replacement(species,command,ability,learnt):
     assert observed==([] if learnt is None else [learnt])
     assert g.get(0xf6028)==command and g.get(0xf602c)==ability
 
+
+
+def test_guest_switch_preserves_all_nine_records():
+    g=on_field(sephiroth=True)
+    records=[bytes([i])+bytes((i*31+k)%256 for k in range(131)) for i in range(11)]
+    for i in range(9):g.write(SAVES+132*i,records[i])
+    g.write(0xdc690,records[10])
+    def change(op):
+        g.set(EV+236,op,1)
+        g.call("entry")
+    g.set(EV+96,50,2)
+    g.set(EV+256+96,34556,2)
+    g.set(EV+256+128,5171,2)
+    change(6)
+    assert g.get(EV+169,1)==1
+    for members in ((0,10,7),(10,7,8),(10,6,8),(10,8,7),(2,7,8))*3:
+        g.write(EV+9,members)
+        change(7)
+        assert g.get(PARTY,3).to_bytes(3,"little")==bytes(members)
+        change(5)
+        for id in members:
+            index=g.get(0x491f8) if id==10 else id
+            assert g.get(SAVES+132*index,132).to_bytes(132,"little")==records[id]
+        if 10 in members:
+            index=g.get(0x491f8)
+            g.set(SAVES+132*index+44,892,2)
+            records[10]=records[10][:44]+(892).to_bytes(2,"little")+records[10][46:]
+        change(2)
+    assert g.get(EV+96,2)==50 and g.get(EV+256+96,2)==34556 and g.get(EV+384,2)==5171
+    assert g.get(0x491f8)==7 and g.get(EV+169,1)==1
+    for i in range(9):
+        assert g.get(SAVES+132*i,132).to_bytes(132,"little")==records[i]
+

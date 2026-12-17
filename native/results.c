@@ -15,7 +15,7 @@ __attribute__((section(".entry"))) void entry(void) {
     int n=0;
     for (int i=0;i<3;i++){
         int id=MEMBER(i);
-        if(id>=9) continue;
+        if(!playable(id)) continue;
         if(CFG.perma&&(STATUS(i)&1)) FALLEN|=1u<<id;
         if(!(STATUS(i)&0x4001)) n++;
     }
@@ -58,6 +58,7 @@ void award(volatile Record *h,unsigned amount,int slot){
 void reserves(void) {
     unsigned mask=living();
     u32 xp=CFG.shared?REWARD:REWARD/2;
+    restore_members();
     for(int i=0;i<9;i++){
         if(!(mask&(1u<<i))||in_party(i)) continue;
         volatile Record *h=&HEROES[i];
@@ -68,11 +69,12 @@ void reserves(void) {
             if(mp<h->basemp)h->mp+=h->basemp-mp;
         }
     }
+    place_members();
 }
 
 unsigned learns(volatile Record *h,int kills,int uses) {
     u16 previous=h->limits;
-    if(CFG.no_limits){ h->gauge=0; h->limits=0; return 0; }
+    if(CFG.no_limits||h->id==10){ h->gauge=0; h->limits=0; return 0; }
     /* The normal kill/use thresholds must only trigger once, even when
        the associated ability moved to another tier in the shuffled order. */
     volatile u16 *history=(volatile u16*)&EV[256+96];

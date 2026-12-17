@@ -131,3 +131,15 @@ def battle(layout,scene):
         if len(result)>len(original):raise ValueError(f"{name} outfit exceeds original disc space")
         layout.d.replace(path,result)
 
+
+
+def flashback(cast):
+    """Use a local BSX actor. The engine's global BCX cache only has nine slots."""
+    cast.layout.hidden_actor=(282,3)
+    model=cast.source(282).models[3]
+    keep=4*model.header[23]+32*model.header[35]+3*16
+    model.meta=model.meta[:3]+b"\x03"+model.meta[4:]
+    model.header=model.header[:47]+b"\x03"
+    model.body=model.body[:keep]
+    model.pointers={i:k for i,k in model.pointers.items() if i<keep}
+

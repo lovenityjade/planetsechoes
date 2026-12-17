@@ -35,12 +35,13 @@ static void health(void){
     for(int i=0;i<3;i++){
         volatile Actor *a=ACTORS+i;
         unsigned id=MEMBER(i);
-        if(id>=9||a->id==255||!a->level)continue;
-        if(CFG.limits||CFG.atk)disable_limits(i,id);
+        if(!playable(id)||a->id==255||!a->level)continue;
+        unsigned slot=slot_for(id);
+        if(id==10||CFG.limits||CFG.atk)disable_limits(i,slot);
         if(CFG.perma){
             if(a->status&KO)FALLEN|=1u<<id;
             if((FALLEN&(1u<<id))||(CFG.solo&&(FALLEN&1))){
-                a->hp=HEROES[id].hp=0;
+                a->hp=HEROES[slot].hp=0;
                 a->status|=KO;
                 if(CFG.solo&&(FALLEN&1))EV[238]=1;
             }
