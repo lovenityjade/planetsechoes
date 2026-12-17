@@ -1,11 +1,27 @@
 """Derive walkable landing pads and field interactions from the player's actual maps."""
 import struct,math
 from collections import defaultdict
-from engine.data import AREAS
+from engine.data import AREAS,TREASURE_IDS
 from .vm import u16,place
 from . import atlas
 
 DECK=(72,-369,-3911,14,100)
+
+# Triangle centroids seen through the PSX foreground. Original gateways
+# frequently bring the party in behind scenery, before a cutscene moves it.
+LANDINGS={
+    82:36,137:30,160:17,206:28,301:97,311:34,328:17,344:15,345:57,350:74,355:95,
+    434:24,449:250,450:347,458:46,481:321,511:32,546:9,557:37,561:92,564:17,
+    587:27,600:6,625:17,645:79,646:70,648:17,652:25,654:95,709:2,712:61,
+    716:5,752:26,778:72,
+}
+
+# Walkable floor sometimes lies underneath an opaque foreground layer
+# (bar furniture, the wall around an exit or an overhanging rock).
+OCCLUDED={330:{2}}
+# In these views the automatic point either lies behind a foreground
+# sprite or below the camera. Each override is a walkable triangle.
+TREASURES={205:10,322:14,344:8,546:44,557:22,589:116,604:89,660:0,752:28,761:277}
 
 def centroid(points):
     return tuple(round(sum(p[k] for p in points)/3) for k in range(3))
@@ -63,16 +79,30 @@ class Mesh:
         i=max(sorted(self.biggest&self.view or self.biggest),key=lambda k:(min(3,len(self.adj[k])),self.area[k]))
         return (*self.centers[i][:2],i,64)
 
-    def target(self,landing,occupied,scale,near=False):
+    def target(self,landing,occupied,scale,near=False,*,preferred=None):
         x,y,i,d=landing
         allowed=self.components[i]&self.view or self.components[i]
         ideal=max(50,round(scale*(.30 if near else .93)))
+        # Camera space matters here. An adjacent triangle can be outside
+        # the current 320x240 viewport or projected behind the player.
+        _,_,width,height=self.bounds
+        def project(t):
+            a,b=atlas.project(self.field,t,self.bounds)
+            return (a*width,b*height)
+        others=[project(t) for t in occupied if len(t)==4]
+        cx,cy=project(landing)
         def score(k):
             p=self.centers[k]
             sep=min([dist(p,t) for t in occupied],default=ideal*2)
             distance=dist(p,(x,y))
-            return min(ideal*.7,sep)*2-abs(distance-ideal)+min(math.sqrt(self.area[k]),ideal)*.36
-        best=max(sorted(allowed),key=score)
+            u,v=project((*p[:2],k,64))
+            delta=min((math.hypot(u-a,(v-b)*.68) for a,b in others),default=60)
+            # The party's feet are below the vertical centre on scrolling maps.
+            outside=max(0,abs(u-cx)-105)+max(0,v-cy-35,cy-v-78)
+            separation=min(delta/34,1)+min(abs(u-cx)/22,1)*.55
+            return (min(ideal*.7,sep)*2-abs(distance-ideal)+min(math.sqrt(self.area[k]),ideal)*.36
+                    +scale*(separation*.52-outside*.048))
+        best=preferred if preferred in allowed else max(sorted(allowed),key=score)
         a,b,_=self.centers[best]
         facing=round(math.atan2(x-a,y-b)*128/math.pi)%256
         return a,b,best,facing
@@ -121,9 +151,15 @@ class Terrain:
         for room in self.locations:
             field=layout[room]
             self.meshes[room]=Mesh(field)
+            self.meshes[room].view.difference_update(OCCLUDED.get(room,()))
             for _,dest,loc in gates(field):incoming[dest].append(loc)
         for room,mesh in self.meshes.items():
-            self.points[room]=(room,*mesh.landing(incoming[room]))
+            if room in LANDINGS:
+                i=LANDINGS[room]
+                if i not in mesh.view:raise ValueError(f"Invalid landing in field {room}")
+                self.points[room]=(room,*mesh.centers[i][:2],i,64)
+            else:
+                self.points[room]=(room,*mesh.landing(incoming[room]))
         self.points[72]=DECK
 
     def gates(self,room,routes):
@@ -145,6 +181,7 @@ class Terrain:
     def world_table(self,routes):
         source_to_target={r.origin:r.target for r in routes.values()}
         original={room:a.id for a in AREAS.values() for room,_ in a.rooms}
+        original.update({previous:original[current] for current,previous in TREASURE_IDS.items()})
         original.update({70:None,71:None,72:None,451:"corel",551:"rocket",574:"wutai",572:"wutai",
                          573:"wutai",441:"costa",347:"weapons",654:"snow",626:"capital",629:"capital",
                          744:"crater",439:"junon",85:"islands",84:"islands",682:"glacier",348:"farm"})

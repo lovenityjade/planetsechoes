@@ -89,7 +89,7 @@ class Cast:
             h=bytearray(model.header)
             body=bytearray(model.body)
             meta.extend(model.meta)
-            # The gondola is framed at close range. Keep the aisle visible.
+            # The gondola and altar are framed at close range. Keep the aisle visible.
             tiny=cabin and (room,ident)==CHEST
             struct.pack_into("<H",h,2,scale//2 if tiny else scale)
             put(h,4,48*(len(refs)-i)+len(bones))
@@ -117,7 +117,7 @@ class Cast:
         guest=hasattr(self.layout,"hidden_actor")
         if guest:refs=refs+[self.layout.hidden_actor]
         field=self.layout[room]
-        info,bsx=self.compose(refs,field.ev.scale,cabin=room==489)
+        info,bsx=self.compose(refs,field.ev.scale,cabin=room in (489,648))
         field.map.sections[6]=info
         field.ev.numModels=len(refs)
         field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]
@@ -126,7 +126,7 @@ class Cast:
 
 
 CONTACTS={
-    "cosmo":(541,8),"kalm":(335,7),"farm":(345,3),"mine":(330,6),"fort":(356,9),
+    "cosmo":(541,8),"kalm":(335,7),"farm":(345,3),"mine":(450,10),"fort":(356,9),
     "junon":(429,7),"underwater":(405,8),"slums":(154,6),"reactor":(117,2),
     "church":(189,5),"market":(210,4),"highway":(117,4),"corel":(450,10),"prison":(511,8),
     "saucer":(502,13),"gongaga":(335,7),"gi":(546,9),"nibel":(284,10),"rocket":(558,9),

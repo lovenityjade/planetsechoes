@@ -96,13 +96,18 @@ def area(code,name,group,level,rooms,needs=(),bosses=(),npc="",recruit="",shop=N
     parsed=tuple((int(s.split(" ",1)[0]),s.split(" ",1)[1]) for s in rooms.split("|"))
     return Area(code,name,group,level,parsed,needs,bosses,npc,recruit,shop,game,glitch)
 
+# Keep treasure IDs stable in tournament files when a check moves from a
+# cutscene background to a playable room in the same region.
+TREASURE_IDS={354:353,437:440,473:470,506:498,529:540,625:619,
+              703:700,709:702,708:704,434:347,745:744,322:318,761:765}
+
 # Flight routes and landing points. A room is always an actual US field.
 AREAS = {a.id:a for a in (
     area("kalm","Kalm","East",1,"335 Fountain|330 Pub|328 Inn|340 Watchtower",npc="Kalm Traveler",shop=8),
     area("farm","Chocobo Farm","East",1,"343 Paddock|345 Stables|344 Ranch",npc="Choco Billy",shop=9),
     area("mine","Mythril Mine","East",1,"350 West tunnel|351 Crystal vein|352 Cavern|349 East tunnel",npc="Miner",recruit="Yuffie"),
-    area("fort","Fort Condor","East",1,"353 Cliff|355 Shelter|356 Command room|358 Nest",bosses=(288,),npc="Commander",shop=10,game="Fort Condor"),
-    area("junon","Junon","East",1,"428 Lower Junon|429 Beach|431 Harbor|382 Docks|440 Cargo ship",bosses=(480,488),npc="Priscilla",shop=11),
+    area("fort","Fort Condor","East",1,"354 Cliff entrance|355 Shelter|356 Command room|358 Nest",bosses=(288,),npc="Commander",shop=10,game="Fort Condor"),
+    area("junon","Junon","East",1,"428 Lower Junon|429 Beach|431 Priscilla's house|382 Docks|437 Cargo ship",bosses=(480,488),npc="Priscilla",shop=11),
     area("underwater","Underwater Reactor","East",3,"405 Submarine dock|420 Reactor|423 Security post|425 Cargo bay",("Submarine",),(780,),npc="Submarine captain",game="Submarine"),
     area("gelnika","Sunken Gelnika","East",4,"88 Wreck|89 Hall|90 Research room|91 Cargo",("Submarine",),(807,),npc="Researcher"),
     area("islands","Caves of Gaia","East",3,"78 Round Island|79 Lucrecia cave|80 Sleeping man|81 Eastern cave|82 Western cave|83 Desert cave",("Highwind",),npc="Sleeping man"),
@@ -115,14 +120,14 @@ AREAS = {a.id:a for a in (
     area("raid","Sister Ray","Midgar",4,"778 Tunnel|738 Main street|740 Cannon|741 Platform",("Keycard 68",),(840,844,856),npc="Reeve"),
     area("costa","Costa del Sol","West",1,"443 Boardwalk|444 Hotel|445 Pub|449 Beach",npc="Johnny",shop=16),
     area("corel","North Corel","West",1,"450 Village|456 Inn|458 Trail|460 Tracks|466 Bridge",npc="Corel elder",shop=17),
-    area("prison","Corel Prison","West",2,"470 Courtyard|480 Scrapyard|482 Desert|729 Coal train",("Buggy",),(527,811),npc="Ester"),
-    area("saucer","Gold Saucer","West",2,"497 Gate|498 Wonder Square|500 Battle Square|507 Arcade|511 Chocobo Square|489 Gondola",("Gold Ticket",),npc="Dio",recruit="Cait Sith",game="Gold Saucer",glitch="Ropeway skip"),
+    area("prison","Corel Prison","West",2,"473 Courtyard|480 Scrapyard|482 Desert|729 Coal train",("Buggy",),(527,811),npc="Ester"),
+    area("saucer","Gold Saucer","West",2,"497 Gate|506 Wonder Square|500 Battle Square|507 Arcade|511 Chocobo Square|489 Gondola",("Gold Ticket",),npc="Dio",recruit="Cait Sith",game="Gold Saucer",glitch="Ropeway skip"),
     area("gongaga","Gongaga","West",1,"515 Jungle|514 Trail|520 Village|518 Reactor",bosses=(539,),npc="Gongaga elder",shop=19),
-    area("cosmo","Cosmo Canyon","West",1,"525 Canyon gate|527 Fire circle|540 Lookout|541 Observatory",npc="Bugenhagen",shop=20),
+    area("cosmo","Cosmo Canyon","West",1,"525 Canyon gate|527 Fire circle|529 Canyon inn|541 Observatory",npc="Bugenhagen",shop=20),
     area("gi","Cave of the Gi","West",2,"546 Stone maze|547 Oil pool|548 Webs|549 Altar|550 Seto",("Mythril",),(555,),npc="Gi spirit"),
     area("nibel","Nibelheim","West",1,"284 Town square|276 Cloud's house|287 Tifa's room|297 Mansion|299 Safe",bosses=(576,),npc="Zangan",shop=22),
     area("basement","Shinra Basement","West",2,"302 Vault|303 Library|301 Study",("Basement Key",),npc="Scholar",recruit="Vincent",glitch="Mansion clip"),
-    area("mount","Mt. Nibel","West",2,"311 Mountain trail|313 Rope bridge|317 Pipes|318 Reactor path",("Buggy",),(595,),npc="Mountaineer"),
+    area("mount","Mt. Nibel","West",2,"311 Mountain trail|313 Rope bridge|317 Pipes|322 Reactor path",("Buggy",),(595,),npc="Mountaineer"),
     area("rocket","Rocket Town","West",1,"557 Town|558 Backyard|561 Launch pad|564 Cockpit",bosses=(600,),npc="Shera",recruit="Cid",shop=24),
     area("wutai","Wutai","South",2,"579 Canal|580 Turtle pub|582 Yuffie's house|587 Temple",("Tiny Bronco",),npc="Wutai elder",shop=26),
     area("pagoda","Pagoda","South",3,"586 Five floors|588 Courtyard|589 Shrine",("Tiny Bronco",),PAGODA,npc="Godo"),
@@ -130,15 +135,15 @@ AREAS = {a.id:a for a in (
     area("temple","Temple of the Ancients","South",3,"600 Pyramid|604 Labyrinth|609 Clock|612 Mural|616 Exit",("Keystone",),(652,644),npc="Ancient"),
     area("mideel","Mideel","South",2,"712 Market|715 Town square|716 Hill|720 Clinic",("Tiny Bronco",),npc="Doctor",shop=30),
     area("forest","Ancient Forest","South",3,"620 Clearing|621 Pitcher plants|622 Canopy|623 Cave",("Highwind",),npc="Botanist"),
-    area("bone","Bone Village","North",1,"617 Dig site|618 Sleeping Forest|619 Clearing",npc="Foreman",shop=29),
+    area("bone","Bone Village","North",1,"617 Dig site|618 Sleeping Forest|625 Coral Valley",npc="Foreman",shop=29),
     area("capital","Forgotten Capital","North",2,"630 Crossroads|631 West hut|633 East hut|636 Inn|637 Lake",("Lunar Harp",),npc="Caretaker",glitch="Forest skip"),
     area("altar","Altar of the Ancients","North",3,"644 Water curtain|645 Shell|646 Staircase|648 Altar",("Key to Ancients","Lunar Harp"),(671,),npc="Keeper"),
-    area("snow","Icicle Inn","North",1,"654 Village|650 Cabin|652 Laboratory|653 Lodge",npc="Gast's assistant",shop=28),
+    area("snow","Icicle Inn","North",1,"654 Village|650 Cabin|652 Snowbound house|653 Lodge",npc="Gast's assistant",shop=28),
     area("glacier","Great Glacier","North",2,"658 Snowfield|660 Crossroads|670 Ice lake|684 Spring",("Snowboard","Glacier Map"),npc="Snow guide",game="Snowboard",glitch="Glacier descent"),
     area("cliff","Gaea's Cliff","North",3,"686 Base camp|689 First cliff|693 Cavern|698 Summit",("Glacier Map",),(740,),npc="Holzoff"),
-    area("maze","Whirlwind Maze","North",4,"700 Rim|702 Barrier|704 Passage|705 Reunion",("Highwind","Glacier Map"),(743,),npc="Pilgrim"),
-    area("weapons","Weapon Hunt","North",4,"347 Bay|481 Dunes|406 Deep water|714 Mideel sky",("Highwind",),WEAPONS,npc="Pilot"),
-    area("crater","Northern Cave","North",4,"744 Entrance|748 Descent|752 Fork|760 Lifestream|765 Core|767 Depths",("Highwind",),(908,),npc="Expedition chief"),
+    area("maze","Whirlwind Maze","North",4,"703 Rim|709 Barrier|708 Passage|705 Reunion",("Highwind","Glacier Map"),(743,),npc="Pilgrim"),
+    area("weapons","Weapon Hunt","North",4,"434 Junon coast|481 Dunes|406 Deep water|714 Mideel sky",("Highwind",),WEAPONS,npc="Pilot"),
+    area("crater","Northern Cave","North",4,"745 Entrance|748 Descent|752 Fork|760 Lifestream|761 Core|767 Depths",("Highwind",),(908,),npc="Expedition chief"),
 )}
 # Flight groups use the same ordering on the bridge and the companion.
 GROUPS = tuple(dict.fromkeys(a.group for a in AREAS.values()))

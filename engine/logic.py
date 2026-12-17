@@ -120,13 +120,14 @@ def checks_for(o,*,unfiltered=False):
             if key=="tower" and o["keycards"]=="Separate" and i>1:extra=(CARDS[min(i-1,4)],)
             if o["character_gating"] and i==2 and a.recruit and a.recruit not in o["excluded_characters"]:
                 extra=extra+(a.recruit,)
-            add(kind,room,room,text,needs=extra)
+            add(kind,TREASURE_IDS.get(room,room),room,text,needs=extra)
         add("npc",0,a.entry,"Help "+a.npc)
         for i,n in enumerate(a.bosses):
             # Logical boss slot follows the local room. A shuffled boss retains its own identity.
             room=a.rooms[min(len(a.rooms)-1,max(0,len(a.rooms)-len(a.bosses)+i))][0]
             if key=="pagoda":room=586
-            if n in (287,980,982,984):room={287:714,980:347,982:481,984:406}[n]
+            if n in WEAPONS:
+                room=a.rooms[{287:3,980:0,982:1,984:2}[n]][0]
             add("boss",n,room,"Guardian "+str(i+1) if len(a.bosses)>1 else "Guardian",guardian=n)
         if a.recruit and o["recruitment"]!="Chests" and (o["random_characters"] or a.recruit not in o["excluded_characters"]):
             add("recruit",0,a.entry,"Rendezvous",origin=a.recruit)

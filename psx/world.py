@@ -6,7 +6,7 @@ from engine.plan import Plan,generate
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
 from . import state as st,travel,menus,events,actions,atlas,ledger,legends
-from .terrain import DECK,Terrain,Mesh,connect,marker,gates
+from .terrain import DECK,Terrain,Mesh,connect,marker,gates,TREASURES
 from .layout import Layout
 from .native import patch_field
 from .models import Cast,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
@@ -186,7 +186,8 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     objects=[]
     commands=[]
     def add_actor(model,action,opened=None,chest=False,near=False):
-        point=mesh.target(landing[1:],[landing[1:],*(z[0] for z in objects)],scale,near=near)
+        point=mesh.target(landing[1:],[landing[1:],*(z[0] for z in objects)],scale,near=near,
+                          preferred=TREASURES.get(room) if model in (CHEST,ORB,POTION) else None)
         refs.append(model)
         objects.append((point,opened,chest))
         commands.append(action)

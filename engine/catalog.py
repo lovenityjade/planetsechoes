@@ -199,7 +199,7 @@ choice("limit_length","Limit Break Animations","Normal|Short|Skip","Abrège ou r
 group("Défis")
 toggles([
     ("permadeath","Permadeath","Un héros tombé reste perdu après le combat. Incompatible avec les accès qui exigent un personnage."),
-    ("solo","Solo Challenge","Un seul combattant pour toute la partie."),
+    ("solo","Solo Challenge","Un seul combattant, sans changement volontaire. Last Man Standing autorise une relève en cas de décès."),
     ("no_materia","No Materia","Retire l’utilisation des matérias."),
     ("no_summons","No Summons","Désactive les invocations."),
     ("no_items","No Items","Interdit les objets en combat."),
@@ -233,7 +233,7 @@ toggles([
     ("pacifist","Pacifist","La victoire ne nécessite aucun combat."),
     ("lava","The Floor is Lava","Chaque déplacement consomme des HP."),
     ("price_of_life","The Price of Life","Chaque dégât coûte des gils."),
-    ("last_standing","Last Man Standing","Permadeath avec remplacement automatique du leader."),
+    ("last_standing","Last Man Standing","Permadeath avec relève par les réservistes vivants. Après une défaite, le combat reste à refaire. Avec Final Showdown, la mort de Cloud met fin à la partie."),
     ("tonberries","Oops! All Tonberries","Les rencontres compatibles deviennent des Tonberries."),
     ("all_weapons","Oops! All WEAPONS","Les gardiens compatibles deviennent des WEAPONS."),
     ("chair_only","Chair Only","Aerith et sa chaise contre le monde entier."),
