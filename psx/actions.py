@@ -189,6 +189,7 @@ def check(s,plan,index,landing,leave):
             s.ask(["Play","Skip","Cancel"],title=heading(c.label))
             with s.when(5,240,0,3):s.goto(leave)
             with s.when(5,240,0,2):s.goto("finish/"+label)
+        if mode==1:s.emit(st.invoke(10))
         s.emit(setb(3,st.PENDING,mode+1),game(mode,landing,128 if mode==3 else 0))
         s.goto(leave)
         s.label("finish/"+label).emit(setb(3,st.PENDING,0))

@@ -39,10 +39,10 @@ static inline unsigned displaced(void){return (EV[169]>>1)&15;}
 static inline int slot_for(int id){return id==GUEST_ID?(int)GUEST_MAP:id;}
 static inline int playable(unsigned id){return id<9||(id==GUEST_ID&&SECRET);}
 static inline volatile u8 *extra(unsigned i){
-    if(i<48)return &EV[16+i];
-    if(i<112)return &EV[288+i-48];
-    if(i<124)return &EV[372+i-112];
-    return &EV[248+i-124];
+    /* The old chapter masks and part of event bank 3. Keep the chocobo
+       stable records, names, stamina and minigame counters intact. */
+    if(i<68)return &EV[16+i];
+    return (volatile u8*)0x8009d308+(i-68);
 }
 static inline void exchange(unsigned slot){
     volatile u8 *data=(volatile u8*)&HEROES[slot];

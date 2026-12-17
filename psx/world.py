@@ -202,6 +202,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         action=c.id if c.id in commands else "contact" if c.kind in ("shop","npc") else ""
         t.markers[c.id]=objects[commands.index(action)][0] if action in commands else landing[1:]
     if room==311 and p.o["zack_prayer"]:add_actor((786,2),"Zack")
+    if room==345:add_actor((345,5),"breed",near=True)
     if room==181 and p.o["zack_prayer"] and not p.o["legends"]:add_actor((438,1),"Ghost")
     if room==a.entry:
         for name,dest in p.secrets.items():

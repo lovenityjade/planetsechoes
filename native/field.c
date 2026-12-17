@@ -3,7 +3,7 @@
 typedef struct {
     u8 recruitment,cap,perma,showdown,replace,capacity,onehp,no_limits;
     u8 progressive,sort,fast,text,cursor,lava,ironman,no_duplication;
-    u8 sapphire,army,reserved[2];
+    u8 sapphire,army,instant_breed,reserved;
     u32 palette;
 } Options;
 #define CFG (*(volatile const Options*)0x800dc680)
@@ -17,6 +17,7 @@ typedef struct {
 #define RAW ((const volatile u8*)0x80082268)
 #define THRESHOLDS ((const volatile u16*)0x800730d0)
 typedef int (*Opcode)(void);
+#include "stable.h"
 
 /* The MIM is expanded before the DAT read begins. Its initial rectangle
  * contains only the background CLUTs. Keep transparent black, the STP bit,
@@ -206,6 +207,7 @@ __attribute__((section(".entry"))) int entry(void) {
     unsigned op=COMMAND;
     COMMAND=0;
     if(op==0)stats();
+    if(op>=8&&op<=10)stable(op);
     if(op==1){
         steps();
         if(EV[234]&1)((void (*)(void))0x800ded80u)();

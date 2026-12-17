@@ -130,7 +130,7 @@ def field_config(p):
         o["level_cap"],o["permadeath"],o["showdown"],o["last_standing"],o["party_size"],
         *(o[k] for k in ("one_hp","no_limits","progressive_materia","auto_sort","fast_battle",
                          "instant_text","remember_cursor","lava","ironman","no_duplication",
-                         "sapphire","red_army")),0,0])+words(palette_key(p))
+                         "sapphire","red_army","breeding")),0])+words(palette_key(p))
 
 def movement(dst,o):
     # Invert the Cross predicate separately in locomotion and animation.

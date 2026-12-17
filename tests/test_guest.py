@@ -514,6 +514,7 @@ def test_guest_switch_preserves_all_nine_records():
     g.set(EV+96,50,2)
     g.set(EV+256+96,34556,2)
     g.set(EV+256+128,5171,2)
+    g.write(EV+288,range(64))
     change(6)
     assert g.get(EV+169,1)==1
     for members in ((0,10,7),(10,7,8),(10,6,8),(10,8,7),(2,7,8))*3:
@@ -531,6 +532,7 @@ def test_guest_switch_preserves_all_nine_records():
         change(2)
     assert g.get(EV+96,2)==50 and g.get(EV+256+96,2)==34556 and g.get(EV+384,2)==5171
     assert g.get(0x491f8)==7 and g.get(EV+169,1)==1
+    assert bytes(g.uc.mem_read(EV+288,64))==bytes(range(64))
     for i in range(9):
         assert g.get(SAVES+132*i,132).to_bytes(132,"little")==records[i]
 
@@ -699,3 +701,39 @@ def test_retail_damage_calculation():
         g.uc.reg_write(UC_MIPS_REG_V1,100)
         g.call(0x800f2960,src)
         assert g.uc.reg_read(UC_MIPS_REG_S2)==expected
+
+@pytest.mark.parametrize("instant",[False,True])
+def test_stable_and_race_parameters(instant):
+    g=on_field(breeding=instant,sephiroth=True)
+    base=0x9c6e4
+    def command(op):
+        g.set(EV+236,op,1)
+        g.call("entry")
+    g.set(base+0xbbc,65532,2)
+    g.write(EV+256+128,bytes(range(128)))
+    command(8)
+    assert g.get(EV+89,1)==2 and g.get(EV+91,1)==3
+    for n in range(2,6):
+        command(9)
+        assert g.get(EV+89,1)==n+1 and g.get(EV+91,1)==(2<<n)-1
+        if not instant:
+            assert g.get(EV+92,1)!=0
+            command(9)
+            assert g.get(EV+89,1)==n+1
+            g.set(base+0xbbc,(g.get(base+0xbbc,2)+4)%65536,2)
+            command(8)
+        assert g.get(EV+92,1)==0
+    command(9)
+    assert g.get(EV+89,1)==6
+    g.write(0xdc6a0,[10]+[42]*131)
+    command(6)
+    for i in range(6):
+        g.set(EV+87,i+1,1)
+        command(10)
+        b=base+0xdc4+16*i if i<4 else base+0x1084+16*(i-4)
+        assert g.get(EV+256,6)==g.get(base+0xec4+i*6,6)
+        assert g.get(EV+273,1)==g.get(b+15,1)==max(0,i-1)
+        assert g.get(EV+268,2)==g.get(b+4,2)>=3500
+        assert g.get(EV+282,2)==g.get(base+0xee8+2*i,2)
+    assert bytes(g.uc.mem_read(EV+256+128,128))==bytes(range(128))
+

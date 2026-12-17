@@ -1,7 +1,7 @@
 """Special encounters, story beats, short credits and the single-disc finale."""
 from engine.data import HEROES,TURKS,AREAS
 from engine.settings import stream
-from .vm import bit,number,party,jump,wait,movie,item,add,setb,addw,setw,u16
+from .vm import bit,number,party,jump,wait,movie,item,add,setb,addw,setw,u16,game
 from . import state as st
 from .actions import heading,gate,fight,line,refresh
 from .terrain import DECK
@@ -37,8 +37,11 @@ def extras(s,p,t,room,key):
             with s.test(st.HERO[name]):
                 s.message(name+" joined you on the ride!").goto("resume")
         s.message("Come back with a friend.").goto("resume")
-    if room==345 and o["breeding"]:
-        s.label("breed").message("A new chocobo is ready!").goto("resume")
+    if room==345:stables(s,o)
+    if room==511 and o["minigames"]!="None":
+        s.label("practice-race").emit(st.invoke(10))
+        s.select([("Start","begin-race"),("Back","resume")],title=heading("Practice  -  Short course"))
+        s.label("begin-race").emit(game(1,t.points[511])).goto("resume")
     if room==311 and o["zack_prayer"]:
         s.label("Zack").emit(bit(*st.OWN["Zack"])).message("Zack\nI shall pray for you when\nthe time comes.").goto("resume")
     if room==181 and o["zack_prayer"] and not o["legends"]:
@@ -109,4 +112,35 @@ def ending(s,p,t):
         with s.when(5,240,0,1):s.emit(0x49,0,5,0)
     s.message(heading("The End")+"\nThank you for playing!")
     s.label("return").emit(jump(*DECK))
+
+
+def stables(s,o):
+    names=("Kweh","Coco","Mint","Tide","Dusk","Sunny")
+    colors=("Yellow","Yellow","Green","Blue","Black","Gold")
+    lineage=("Kweh and Coco","Kweh and Coco","Mint and Tide","Dusk and Coco")
+    s.label("breed").emit(st.invoke(8),number(3,89))
+    s.select([("Breed","pair"),("Choose a racer","choose-bird"),("Back","resume")],
+             title=heading("Stables   {NUM} / 6"))
+    s.label("pair")
+    with s.when(3,89,0,6):
+        s.message("All six stalls are full.").goto("breed")
+    with s.when(3,86,1,0):
+        s.emit(number(3,86)).message("Time to rest! Battles left  {NUM}").goto("breed")
+    for i,pair in enumerate(lineage,2):
+        with s.when(3,89,0,i):
+            s.ask(["Breed","Back"],title=heading(pair))
+            with s.when(5,240,1,1):s.goto("breed")
+            s.emit(st.invoke(9))
+            s.message("Kweh! A new "+colors[i].lower()+" chocobo!\n"+names[i]+" is ready to race.").goto("breed")
+    s.goto("resume")
+    s.label("choose-bird")
+    for i in range(2,7):
+        with s.when(3,89,0,i):
+            s.select([(names[k]+"   "+colors[k],f"bird/{k}") for k in range(i)]+[("Back","breed")],
+                     title=heading("Choose a chocobo"))
+    s.goto("resume")
+    for k in range(6):
+        s.label(f"bird/{k}").emit(setb(3,87,k+1),number(14,68+2*k))
+        s.message(names[k]+"   "+colors[k]+"\nStamina  {NUM}"+
+                  ("\nVisit Chocobo Square to race." if o["minigames"]!="None" else "")).goto("breed")
 

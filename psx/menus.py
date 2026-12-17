@@ -190,7 +190,8 @@ def local_menu(s,p,t,room,area,ix):
     if room==226 and o["bike"]:actions.append(("Motorcycle escape","motorcycle"))
     if room==648 and not o["legends"]:actions.append(("The forgotten prayer","fate"))
     if room==489 and o["date"]:actions.append(("Gondola","date"))
-    if room==345 and o["breeding"]:actions.append(("Breed chocobos","breed"))
+    if room==345:actions.append(("Chocobo stables","breed"))
+    if room==511 and o["minigames"]!="None":actions.append(("Practice race","practice-race"))
     if room==311 and o["zack_prayer"]:actions.append(("A familiar voice","Zack"))
     if room==181 and o["zack_prayer"] and not o["legends"]:actions.append(("Flower bed","Ghost"))
     for name,key in p.secrets.items():
