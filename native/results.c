@@ -4,6 +4,7 @@
 typedef struct {
     u8 split,shared,cap,onehp,tax,perma,no_limits,random_limits;
     u8 order[9][8];
+    u8 knowledge;
 } Options;
 #define CFG (*(volatile const Options*)0x801b1f00)
 #define REWARD (*(volatile u32*)0x8009d7d8)
@@ -89,6 +90,8 @@ unsigned learns(volatile Record *h,int kills,int uses) {
         if(slot>=10)break;
         if(next&(1u<<slot))continue;
         next|=1u<<slot;
+        if(CFG.knowledge&&((h->id==6&&slot==0)||(h->id==7&&slot<9)))
+            next|=2u<<slot;
         bits&=bits-1;
     }
     h->limits=next;

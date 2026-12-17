@@ -8,8 +8,26 @@ START_WEAPONS=(0,32,16,62,48,87,101,114,73)
 START_ARMOR=(0,0,0,0,3,4,1,6,6)
 HP=(218,222,219,177,221,201,210,202,223)
 MP=(19,15,16,23,17,18,19,18,15)
+LIMIT_SLOTS=(0,1,3,4,6,7,9)
+OWNERS=(0,1,3,2,8,4,None,5)
+
+def borrowed_limits(seed,hero):
+    """Use genuine attacks from another character, retaining specialist inputs.
+
+    Tifa's combo, Slots, Dice and transformations have model-specific scripts.
+    Slots and transformations stay in place. Add a second technique where
+    the specialist's normal tier has an unused entry and a standard selector.
+    """
+    slots={6:(1,),7:(1,4,7)}.get(hero,LIMIT_SLOTS)
+    pool=[a for a in range(56) if OWNERS[a//7] not in (hero,2,None)]
+    return dict(zip(slots,stream(seed,f"knowledge/{hero}").sample(pool,len(slots))))
+
+def limit_mask(slot,hero,knowledge):
+    bonus=knowledge and (hero==6 and slot==0 or hero==7 and slot in (0,3,6))
+    return (3 if bonus else 1)<<slot
+
 def limit_order(seed,i):
-    slots=[0,3,6,9] if i==7 else [0,3] if i==6 else [0,1,3,4,6,7,9]
+    slots=[0,3,6,9] if i==7 else [0,3] if i==6 else list(LIMIT_SLOTS)
     stream(seed,f"limits/{i}").shuffle(slots)
     return slots
 
@@ -84,7 +102,10 @@ def initial(kernel,plan):
             # Limit sets have slots 0/1, 3/4, 6/7, and 9. Vincent learns one per tier.
             tier=limit_order(plan.digest,i)[0]
             rec[14]=tier//3+1
-            struct.pack_into("<H",rec,34,1<<tier)
+            if o["maximum_knowledge"]:
+                for slot,attack in borrowed_limits(plan.digest,i).items():
+                    kernel.parts[2][56*i+12+slot]=128+attack
+            struct.pack_into("<H",rec,34,limit_mask(tier,i,o["maximum_knowledge"]))
         struct.pack_into("<HHHH",rec,44,hp,hp,mp,mp)
         struct.pack_into("<HHI",rec,56,hp,mp,exp)
         struct.pack_into("<I",rec,128,remaining)

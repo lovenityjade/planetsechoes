@@ -534,3 +534,42 @@ def test_guest_switch_preserves_all_nine_records():
     for i in range(9):
         assert g.get(SAVES+132*i,132).to_bytes(132,"little")==records[i]
 
+
+@pytest.mark.parametrize("hero",range(9))
+def test_shared_techniques(hero):
+    from psx.party import borrowed_limits,limit_mask,OWNERS
+    seed="12"*32
+    techniques=borrowed_limits(seed,hero)
+    assert len(techniques)==len(set(techniques.values()))
+    assert all(OWNERS[j//7] not in (None,2,hero) for j in techniques.values())
+    slots=limit_order(seed,hero)
+    g=results(random_limits=True,maximum_knowledge=True)
+    p=0x8009c738+132*hero
+    g.set(p,hero,1)
+    g.stub(0x801b17cc,lambda *_:1)
+    for slot in slots:
+        assert g.call("learns",p,1,0)==limit_mask(slot,hero,True)
+    assert not g.call("learns",p,1,0)
+    assert all(g.get(p+34,2)&(1<<s) for s in techniques)
+    if hero==6:assert g.get(p+34,2)==11
+    if hero==7:assert g.get(p+34,2)==731
+
+@pytest.mark.parametrize("mode,knowledge",[(0,False),(0,True),(1,False),(2,False),(2,True)])
+def test_battle_presentation(mode,knowledge):
+    g=Guest("study")
+    p=0x800f6000
+    g.write(0xf2678,[mode,mode,knowledge])
+    for cmd,n in ((3,16),(20,56),(2,20)):
+        for a in range(n):
+            old=bytes([1,1,a,cmd,0,60,a,0,7,0,1,2,3,4,5,6])
+            g.write(p,old)
+            g.call("presentation",p)
+            new=bytes(g.uc.mem_read(p&0x1fffff,len(old)))
+            if cmd==2 or (cmd==20 and 42<=a<=48) or not (mode or knowledge and cmd==20):
+                assert new==old
+            else:
+                assert new[:2]==old[:2] and new[10:]==old[10:]
+                assert new[8:10]==b"\xff\xff"
+                if mode==2:assert new[2:8]==bytes([255,1,0,20,0,0])
+                else:assert new[3]==2 and new[6]==a+(56 if cmd==3 else 128)
+

@@ -20,7 +20,7 @@ def result_config(p):
     o=p.o
     return bytes([o["exp_split"]=="Divide",o["shared_exp"],o["level_cap"],
         o["one_hp"],o["tax"],o["permadeath"],o["no_limits"],o["random_limits"]])+b"".join(
-        bytes(limit_order(p.digest,i)).ljust(8,b"\xff") for i in range(9))
+        bytes(limit_order(p.digest,i)).ljust(8,b"\xff") for i in range(9))+bytes([o["maximum_knowledge"]])
 
 def results(d,p):
     overlay=Overlay(d,BATRES)
@@ -102,7 +102,8 @@ def apply(d,p):
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
     raw[CONFIG:CONFIG+32]=config(p)
-    if p.o["enemy_skills"] or p.o["skill_locations"]:
+    if (p.o["enemy_skills"] or p.o["skill_locations"] or p.o["maximum_knowledge"] or
+        p.o["summon_length"]!="Normal" or p.o["limit_length"]!="Normal"):
         from . import study
         study.apply(raw,p,Scenes(d.read("BATTLE/SCENE.BIN")))
     if p.o["steal_rate"]=="Guaranteed":
