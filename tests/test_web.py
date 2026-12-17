@@ -53,7 +53,7 @@ def test_preview_matches_python(tab):
     p,url=tab
     configs=[("default",{}),("custom",dict(random_start=True,keycards="Separate",random_goals=True,
         goal_count=3,goals=["shards","roster","bosses","checks"],start="Random",start_count=3,
-        entrances="All",bossmizer=True,character_gating=True)),*profiles("Jade",True)]
+        entrances="All",bossmizer=True,character_gating=True)),*profiles("Jade",True,True)]
     for name,options in configs:
         expected=json.loads(json.dumps(generate("Jade",options).manifest()))
         preview,code=p.evaluate("""async ([opts,flags])=>{

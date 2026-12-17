@@ -107,3 +107,10 @@ def test_all_goals_and_pacifist():
     assert not p.traps
     prove(p)
 
+
+def test_qualification_covers_every_control():
+    from psx.qualify import tests as cases,coverage
+    all_cases=list(cases("Planet 7",True,True))
+    report=coverage(o for _,o in all_cases)
+    assert not report["missing"] and not report["missing_choices"]
+    for _,options in all_cases:prove(generate("Planet 7",options))
