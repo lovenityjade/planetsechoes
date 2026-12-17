@@ -30,6 +30,8 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     if p.o["chair"]:equipment.install_chair(d)
     legends.install(d,kernel,scenes,p.o)
     combat.edit_equipment(kernel,p.o,p.digest)
+    equipment.bare_start(kernel,p.o)
+    equipment.prevent_empty_returns(d,p.o)
     party.initial(kernel,p)
     p.references=battle.references(scenes)
     combat.edit_enemies(scenes,p.o|{"boss_hp":100,"enemy_hp":100},p.digest,[*BOSSES,924])

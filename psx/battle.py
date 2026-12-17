@@ -84,8 +84,11 @@ def config(p):
                    [(reroll or 7) if o["reroll_battle"] else 0,
                     ["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],o["free_sense"]])
 
-def loot_table():
-    values=(len(COMMON),len(RARE),*COMMON,*RARE)
+def loot_table(o=None):
+    from .equipment import reserved
+    keep=reserved(o or {})
+    common=tuple(i for i in COMMON if i not in keep)
+    values=(len(common),len(RARE),*common,*RARE)
     return struct.pack(f"<{len(values)}H",*values).ljust(0x400,b"\0")
 
 def apply(d,p):
@@ -130,7 +133,7 @@ def apply(d,p):
     if struct.unpack("<II",overlay.header)!=(0x538ac,0x741d8):
         raise ValueError("Battle layout mismatch")
     raw.extend(payload("formation").ljust(0x3c00,b"\0"))
-    raw.extend(loot_table())
+    raw.extend(loot_table(p.o))
     overlay.header=struct.pack("<II",len(raw),0x741d8-0x4000)
     overlay.write()
     results(d,p)

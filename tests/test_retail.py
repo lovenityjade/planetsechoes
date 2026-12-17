@@ -170,3 +170,25 @@ def test_costumes_and_weapons():
             pos=struct.unpack_from("<H",table,(item-128)*2)[0]
             assert decodeField(table[pos:])==name
 
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires a user-supplied US kernel")
+def test_unequipped_heroes():
+    from psx.equipment import reserved,bare_start
+    from psx.party import START_WEAPONS,initial
+    from psx.battle import loot_table
+    from engine.plan import generate
+    p=generate("No gear",{"starting_equipment":"None","materia_slots":True})
+    with Disc(".tmp/pristine/ff7-1.bin") as d:
+        k=Kernel(d.read("INIT/KERNEL.BIN"))
+    combat.edit_equipment(k,p.o,p.digest)
+    bare_start(k,p.o)
+    initial(k,p)
+    for i,w in enumerate(START_WEAPONS):
+        rec=k.parts[3][132*i:132*(i+1)]
+        assert rec[28:31]==bytes([w,0,255])
+        assert rec[64:128]==b"\xff"*64
+        assert not k.parts[5][44*w+4]
+        assert not any(k.parts[5][44*w+28:44*w+36])
+    assert not any(k.parts[6][2:6])
+    n,m,*items=struct.unpack("<512H",loot_table(p.o))
+    assert not set(items[:n+m])&reserved(p.o)

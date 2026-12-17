@@ -7,6 +7,26 @@ from .ff7.ff7text import encode
 # everyone's ultimate, in particular Death Penalty, in their own slots.
 EXTRA={"Chair":199,"Dis Pair":244,"Excalibur":143}
 
+def reserved(o):
+    if o.get("starting_equipment")!="None":return frozenset()
+    from .party import START_WEAPONS
+    return frozenset([256,*(128+i for i in START_WEAPONS)])
+
+def prevent_empty_returns(d,o):
+    """Skip returning a neutral starter to inventory when a real item replaces it."""
+    from .title import jump,words
+    ids=sorted(reserved(o))
+    if not ids:return
+    path="MENU/EQIPMENU.MNU"
+    code=[]
+    for n,i in enumerate(ids):
+        code.extend([0x34010200|i,0x10810000|((len(ids)-n)*2+1)])
+    # The first instruction after the last branch must not be a jump.
+    code.extend([0,jump(0x80025380),0,0x03e00008,0])
+    data=words(*code)
+    d.patch(path,0x17000,data,expect=bytes(len(data)))
+    d.patch(path,0x1ad4,words(jump(0x801e7000,True)),expect=words(jump(0x80025380,True)))
+
 def replace_name(kernel,part,index,label):
     table=kernel.parts[part]
     start=struct.unpack_from("<H",table,index*2)[0]
@@ -38,6 +58,24 @@ def edit(kernel,o):
     if o["materia_addict"]:
         # Only the base spell changes. Fire2 and Fire3 keep their element.
         replace_name(kernel,18,27,"Nova")
+
+def bare_start(kernel,o):
+    """Stock battle dispatch requires a real weapon model for each actor.
+    Keep just that model, the contact effect and the normal hit formula.
+    With no equipment all six stats, attack and defense come from the hero.
+    """
+    if not reserved(o):return
+    from .party import START_WEAPONS
+    for i in START_WEAPONS:
+        row=memoryview(kernel.parts[5])[44*i:44*(i+1)]
+        row[4]=row[7]=0
+        row[8]=100
+        row[20:28]=b"\xff"*8
+        row[28:36]=bytes(8)
+        replace_name(kernel,20,i,"None")
+    kernel.parts[6][2:6]=bytes(4)
+    kernel.parts[6][9:17]=bytes(8)
+    replace_name(kernel,21,0,"None")
 
 class Solid:
     """A PS1 battle part. Vertex references are byte offsets, in strips of four."""

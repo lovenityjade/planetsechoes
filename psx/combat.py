@@ -1,6 +1,7 @@
 """Data-side changes for US KERNEL and SCENE. Keep encounter AI and camera scripts intact."""
 import hashlib, random, struct
 from .archive import Scenes, Kernel
+from .equipment import reserved
 from engine.data import ULTIMATES
 
 RARE=(*ULTIMATES.values(),284,296,304,318,6)
@@ -38,7 +39,9 @@ def edit_enemies(scenes,settings,seed,bosses):
         scene[offsets+7]=scene[offsets+1]
         scene[offsets+48+2*7:offsets+50+2*7]=scene[offsets+50:offsets+52]
     special=enemy_ids(scenes,bosses)
-    valid_items=COMMON+RARE
+    placeholders=reserved(settings)
+    common=tuple(i for i in COMMON if i not in placeholders)
+    valid_items=common+RARE
     for scene,number,e in scenes.enemies():
         boss=number in special
         rng=stream(seed,f'enemy:{number}')
@@ -69,9 +72,11 @@ def edit_enemies(scenes,settings,seed,bosses):
             steal=rate>=128
             if steal and s("steals"):
                 rare=stream(seed,f'steal:{number}:{k}')
-                struct.pack_into('<H',e,loc,rare.choice(RARE if rare.randrange(100)<s("rare_steal",10) else COMMON))
+                struct.pack_into('<H',e,loc,rare.choice(RARE if rare.randrange(100)<s("rare_steal",10) else common))
             elif not steal and (s('drops') or (boss and s('boss_rewards')=='Random')):
                 struct.pack_into('<H',e,loc,rng.choice(valid_items))
+            if struct.unpack_from('<H',e,loc)[0] in placeholders:
+                struct.pack_into('<H',e,loc,rng.choice(common))
             if steal:
                 if s('steal_rate')=='Improved':e[0x88+k]=128+min(63,2*(rate&63))
                 if s('steal_rate')=='Guaranteed':e[0x88+k]=191
@@ -86,8 +91,9 @@ def edit_enemies(scenes,settings,seed,bosses):
             slot=next((i for i in range(4) if e[0x88+i]==255),None)
             if slot is not None:
                 e[0x88+slot]=63
-                struct.pack_into("<H",e,0x8c+slot*2,rng.choice(COMMON))
-        if s('morphs') and struct.unpack_from('<H',e,0xa0)[0]!=65535:
+                struct.pack_into("<H",e,0x8c+slot*2,rng.choice(common))
+        morph=struct.unpack_from('<H',e,0xa0)[0]
+        if (s('morphs') and morph!=65535) or morph in placeholders:
             struct.pack_into('<H',e,0xa0,rng.choice(valid_items))
 
 def edit_equipment(kernel,settings,seed):

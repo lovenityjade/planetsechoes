@@ -5,6 +5,7 @@ from engine.settings import allowed_materia,stream
 from engine.plan import PRICES
 from .native import payload,symbol
 from .title import jump,words
+from .equipment import reserved
 
 PATH="MENU/SHOPMENU.MNU"
 START=0x4714
@@ -39,6 +40,7 @@ def vendors(raw,p):
         2:[(1,MATERIA[m]) for m in allowed_materia(o)]}
     allowed=set(options[2])
     mixed=options[0]+options[1]+options[2]
+    placeholders=reserved(o)
     for k,r in p.routes.items():
         ident=AREAS[k].shop
         if ident is None:continue
@@ -51,7 +53,7 @@ def vendors(raw,p):
             kind,num=orig
             group=2 if kind else int(num>=128)
             pick=orig
-            if o["random_shops"] or (kind==1 and orig not in allowed) or orig in choices or (
+            if o["random_shops"] or (not kind and num in placeholders) or (kind==1 and orig not in allowed) or orig in choices or (
                     o["exclude_ultimates"] and kind==0 and num in ULTIMATES.values()):
                 pool=options[group] if o["preserve_shop"] else mixed
                 avail=[x for x in pool if x not in choices]
