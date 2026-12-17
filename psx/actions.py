@@ -138,17 +138,22 @@ def gate(s,keys,failure,trick="",simulated=False):
                 s.message("Shortcut available\n{YELLOW}"+trick+"{WHITE}")
             else:s.message("Requires {YELLOW}"+k+"{WHITE}").goto(failure)
 
-def puzzle(s,plan,key,leave):
+def puzzle_steps(plan,key):
     choices=plan.puzzles[key]
     rng=stream(plan.digest,"clue/"+key)
     values={"safe":[str(i) for i in range(5,100)],"piano":["Do","Re","Mi","Fa","Sol","La","Si"],
             "password":["Mako","Reactor","Core","Midgar","Hojo","President"],
             "rocket_code":["Circle","Square","Cross","Triangle"],"dig":["North","South","East","West"]}[key]
-    for i,n in enumerate(choices):
+    for n in choices:
         options=rng.sample([x for x in values if x!=n],3)+[n]
         rng.shuffle(options)
+        yield options,options.index(n)
+
+def puzzle(s,plan,key,leave):
+    choices=plan.puzzles[key]
+    for i,(options,answer) in enumerate(puzzle_steps(plan,key)):
         s.ask(options+["Cancel"],title=heading(f"Step {i+1} of {len(choices)}"))
-        with s.when(5,240,1,options.index(n)+1):
+        with s.when(5,240,1,answer+1):
             s.message("Try the local notice board.").goto(leave)
 
 def charge(s,plan,c,leave):
@@ -190,7 +195,10 @@ def check(s,plan,index,landing,leave):
             with s.when(5,240,0,3):s.goto(leave)
             with s.when(5,240,0,2):s.goto("finish/"+label)
         if mode==1:s.emit(st.invoke(10))
-        s.emit(setb(3,st.PENDING,mode+1),game(mode,landing,128 if mode==3 else 0))
+        # The Gold Saucer snowboard has an immediate Exit command. The
+        # original descent from Icicle has no quit menu and ends at the lake.
+        launch=2 if mode==6 and plan.o["minigames"]=="Required" else mode
+        s.emit(setb(3,st.PENDING,mode+1),game(launch,landing,128 if mode==3 else 0))
         s.goto(leave)
         s.label("finish/"+label).emit(setb(3,st.PENDING,0))
     if c.kind=="npc":s.message(line("Thank you for helping us keep this place safe."))

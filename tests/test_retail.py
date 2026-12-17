@@ -205,7 +205,21 @@ def test_early_guardian_scripts(mode,restricted,diamond,ruby):
     previous=[bytes(b) for b in scenes.entries]
     adjust(scenes,dict(scaling=mode,**restricted))
     changed={i for i,b in enumerate(scenes.entries) if previous[i]!=b}
-    assert changed=={71,115,120}|({245} if ruby else set())
+    assert changed=={71,103,115,120,195}|({245} if ruby else set())
+    for formation,actor,attack in ((412,0,0x15c),(480,0,0x142),(780,1,0x2ee),(780,2,0x2ea)):
+        def read_turn(data):
+            base=0xe80+struct.unpack_from("<H",data,0xe80+2*actor)[0]
+            return data[base+struct.unpack_from("<H",data,base+2)[0]:]
+        old=read_turn(previous[formation//4])
+        turn=read_turn(scenes.entries[formation//4])
+        assert turn[0]==0x72
+        offset=struct.unpack_from("<H",turn,1)[0]
+        assert turn[offset:offset+3]==bytes.fromhex("02a020")
+        assert turn[offset+14]==0x70
+        resume=struct.unpack_from("<H",turn,offset+15)[0]
+        assert turn[resume-5:resume]==b"\x61"+struct.pack("<H",attack)+b"\x92\x73"
+        assert turn[resume:resume+6]==old[:3]+b"\x72\x03\x00"
+        assert turn[3:offset]==old[3:offset]
     for n in (287,460,461):
         b=scenes.entries[n//4]
         assert struct.unpack_from("<H",b,0x120+96*(n%4))[0]==1

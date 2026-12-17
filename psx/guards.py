@@ -5,7 +5,41 @@ No AI program or model is shipped here.
 """
 import struct
 
+def protect_last_fighter(scene,actor,attack):
+    """Don't take the last available party member out of the command queue.
+
+    Extend the AI record at its tail. Only its first (three-byte) instruction
+    is moved. Every existing relative branch still targets the same offset.
+    """
+    table=0xe80
+    starts=list(struct.unpack_from("<3H",scene,table))
+    base=starts[actor]
+    turn=struct.unpack_from("<H",scene,table+base+2)[0]
+    pc=table+base+turn
+    first=scene[pc:pc+3]
+    if first not in (bytes.fromhex("104001"),bytes.fromhex("026020")):
+        raise ValueError("Unexpected prison AI prologue")
+    end=min([table+i for i in starts if base<i<65535]+[len(scene.rstrip(b"\xff"))])
+    if end<pc+3:raise ValueError("Unexpected actor AI boundary")
+    dest=end-pc
+    # Count opponents with Imprisoned clear. With 2+ targets the displaced
+    # instruction resumes the stock attack script, including captures.
+    count=bytes.fromhex("02a020 001f40 80 6000 40 83 6002 45")
+    # Set target to one available opponent and use the actor's normal attack.
+    normal=bytes.fromhex("127020 02a020 001f40 80 6000 40 82 90 6020 61")+struct.pack("<H",attack)+b"\x92\x73"
+    extra=(count+b"\x70"+struct.pack("<H",dest+len(count)+3+len(normal))+normal+
+           first+bytes.fromhex("720300"))
+    if len(extra)&1:extra+=b"\xff"
+    if scene[-len(extra):]!=b"\xff"*len(extra):raise ValueError("No space for last survivor AI")
+    scene[pc:pc+3]=b"\x72"+struct.pack("<H",dest)
+    scene[end+len(extra):]=scene[end:-len(extra)]
+    scene[end:end+len(extra)]=extra
+    for i,off in enumerate(starts):
+        if base<off<65535:struct.pack_into("<H",scene,table+2*i,off+len(extra))
+
 def adjust(scenes,o):
+    for n,actor,attack in ((412,0,0x15c),(480,0,0x142),(780,1,0x2ee),(780,2,0x2ea)):
+        protect_last_fighter(scenes.entries[n//4],actor,attack)
     # Ultimate Weapon's final appearance expects previous pursuit battles to
     # have populated three story bytes. In exploration each copy is independent.
     # Use the scene HP, jump to the ordinary turn and retain Shadow Flare.
