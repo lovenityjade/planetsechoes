@@ -779,3 +779,34 @@ def test_reapply_scaling_in_later_phases():
             pos=ACTORS+104*(4+j)
             assert g.get(pos+9,1)==12
             assert g.get(pos+44)==g.get(pos+48)==expected
+
+@pytest.mark.parametrize("slot",[0,1,2])
+@pytest.mark.parametrize("role",["no_limits","vanilla","sephiroth","materia_addict"])
+def test_full_gauge_on_entry(slot,role):
+    enabled=role=="vanilla"
+    opts={role:True} if not enabled else {}
+    g=in_formation(**opts)
+    g.set(PARTY+slot,10 if role=="sephiroth" else slot,1)
+    g.set(0xf5e68+slot*52,0x00ff00ff)
+    g.set(0x9d866+slot*0x440,0xff00,2)
+    g.set(0x163762,7,2)
+    menu=0x9d898+slot*0x440
+    g.write(menu,b"\xff"*96)
+    g.write(menu,[20,6,255,0,0,0])
+    g.write(0xf39f0+6*slot,[1,7,35,0,0,0])
+    g.write(0x9d954+slot*0x440,b"\xff"*448)
+    g.call("rules",slot)
+    assert g.get(0xf5e68+slot*52)==(0x00ff00ff if enabled else 0)
+    assert g.get(0x9d866+slot*0x440,2)==(0xff00 if enabled else 0)
+    assert g.get(0x163762,2)==(7 if enabled else 7^(1<<slot))
+    assert g.get(menu,1)==(20 if enabled else 2 if role=="materia_addict" else 1)
+
+@pytest.mark.parametrize("disabled",[True,False])
+def test_damage_cannot_rearm_no_limits(disabled):
+    g=in_battle(no_limits=disabled)
+    for i in range(3):
+        g.set(0xf5e68+i*52,0x00ff00ff)
+    g.call("frame")
+    for i in range(3):
+        assert g.get(0xf5e68+i*52)==(0 if disabled and i<2 else 0x00ff00ff)
+

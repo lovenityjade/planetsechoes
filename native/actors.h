@@ -39,7 +39,9 @@ static inline void update_enemy(int i,u32 hp) {
 #define FORM (*(volatile u16*)0x800f83cc)
 #define GUEST(fn) ((void (*)(void))fn)
 #define LIMIT(i) (*(volatile u16*)(0x800f5e76+52*(i)))
-#define GAUGE(i) (*(volatile u8*)(0x800f5e6a+52*(i)))
+/* Two halfwords: pending gauge, then gauge copied to the HUD each tick. */
+#define GAUGES(i) (*(volatile u32*)(0x800f5e68+52*(i)))
+#define HUD_GAUGE(i) (*(volatile u16*)(0x8009d866+0x440*(i)))
 #define COMMANDS(i) ((volatile u8*)(0x8009d898+0x440*(i)))
 #define SWAP (*(volatile u32*)0x800f8368)
 #define ARENA (*(volatile u16*)0x8016376a)

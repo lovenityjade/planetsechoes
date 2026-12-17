@@ -26,7 +26,7 @@ void prepare(void) {
 }
 
 __attribute__((noinline)) static void disable_limits(int i,int id){
-    GAUGE(i)=HEROES[id].gauge=0;
+    GAUGES(i)=HEROES[id].gauge=0;
     *(volatile u16*)0x80163762&=~(1u<<i);
 }
 

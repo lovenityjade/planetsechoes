@@ -61,6 +61,17 @@ __attribute__((noinline)) static void ensure_magic(int slot){
 
 void rules(int slot){
     volatile u8 *menu=COMMANDS(slot);
+    /* BatIni can arrive from a previous phase with a full Limit meter
+       and the Limit command already selected, even if the save has none. */
+    if(CFG.limits||CFG.atk||MEMBER(slot)==10){
+        GAUGES(slot)=0;
+        HUD_GAUGE(slot)=0;
+        *(volatile u16*)0x80163762&=~(1u<<slot);
+        if(menu[0]==20){
+            volatile u8 *attack=(volatile u8*)(0x800f39f0+6*slot);
+            for(int i=0;i<6;i++)menu[i]=attack[i];
+        }
+    }
     int empty=-1,sense=0,magic=0;
     for(int j=0;j<16;j++){
         volatile u8 *c=menu+6*j;
