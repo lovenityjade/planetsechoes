@@ -57,7 +57,8 @@ def package(directory,output,progress=lambda stage,n:None):
     expected=track.stat().st_size
     with zipfile.ZipFile(output,"x",allowZip64=True) as z:
         for path in sorted(directory.iterdir()):
-            if path.suffix not in (".bin",".cue",".json") or path.is_symlink():raise ValueError("Unrecognized build output")
+            allowed=path.suffix in (".bin",".cue",".json") or path.name in ("playthrough.txt","spheres.txt")
+            if not allowed or path.is_symlink() or not path.is_file():raise ValueError("Unrecognized build output")
             meta=zipfile.ZipInfo(path.name,(1997,1,31,0,0,0))
             meta.external_attr=0o600<<16
             with path.open("rb") as src,z.open(meta,"w") as dst:
@@ -94,7 +95,10 @@ def build(paths,out,seed,settings,progress=lambda stage,n:None):
         save("disc.json",report)
         save("tracker.json",p.manifest()|{"abi":state.abi(p)})
         if not p.o["race"]:save("seed.json",envelope(seed,settings))
-        if log:=p.spoiler():save("spoiler.json",log)
+        if log:=p.spoiler():
+            from engine.walkthrough import texts
+            save("spoiler.json",log)
+            for name,content in texts(log):(out/name).write_text(content,encoding="utf-8")
         progress("verified",.95)
         return report
     except BaseException:

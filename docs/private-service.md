@@ -23,3 +23,14 @@ Ouvrir [le générateur privé](http://127.0.0.1:17879/ff7pe/). Pour un autre po
 
 Les tests synthétiques couvrent les erreurs, les expirations à l’horloge simulée, les transferts interrompus et le redémarrage. Le test `PE_RETAIL=1 make test` utilise en plus trois pistes personnelles sous `.tmp/pristine/ff7-{1,2,3}.bin` sur une connexion HTTP locale réelle. Le service web ne puise jamais dans ce répertoire de test.
 
+
+## Journaux facultatifs
+
+Les deux options de progression ajoutent des fichiers texte en français, avec les noms anglais des menus du jeu. Elles sont indépendantes de la quantité de placements révélés par Partial Spoiler Log. Elles peuvent donc dévoiler des récompenses qu'un journal partiel aurait laissées secrètes.
+
+- **Playthrough Log** ajoute `playthrough.txt`. Il propose un chemin jusqu'à la victoire et identifie les PNJ à qui parler. Chaque trajet indique l'entrée à sélectionner sur le Highwind, la destination réelle et les prérequis. Le calcul commence avec l'inventaire de départ, retire les checks inutiles, puis vérifie à nouveau les accès et les quotas. Il privilégie les routes qui évitent les combats et les achats. Il suppose réussis les combats et les mini-jeux conservés.
+- **Sphere Log** ajoute `spheres.txt`. Une sphère regroupe ce qui est accessible avant de prendre les récompenses du groupe. La sphère suivante prend en compte leurs effets, y compris les véhicules progressifs. Ce fichier révèle les récompenses accessibles.
+- **Race Mode** supprime ces deux fichiers, le journal JSON privé et le fichier de configuration de la seed dans l'archive. Conserve la recette de tournoi à part si tu organises la course.
+
+Le fichier `spoiler.json` garde les champs historiques et expose les mêmes données sous `playthrough.actions` et `sphere_details` quand les options correspondantes sont activées.
+

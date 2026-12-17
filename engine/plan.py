@@ -62,12 +62,16 @@ class Plan:
             result["placements"]=entries
             if o["spoilers"]=="Full":
                 result.update(answers=self.puzzles,secrets=self.secrets,traps=self.traps,costs=self.costs)
-        if o["spheres"]:result["spheres"]=self.spheres
+        if o["spheres"]:
+            from .walkthrough import sphere_details
+            result["spheres"]=self.spheres
+            result["sphere_details"]=list(sphere_details(self))
         if o["playthrough"]:
-            important=set(KEYS)|set(VEHICLES)|set(HEROES)|{"Vehicle","Planet Shard"}|set(RELICS)
-            result["path"]=[[k,self.rewards[k].label()] for sphere in self.spheres for k in sphere
-                            if self.rewards[k].name in important]
-            result["turn_in"]=[(GOALS[g].npc,GOALS[g].area,self.targets(g)) for g in o["goals"]]
+            from .walkthrough import walkthrough
+            route=walkthrough(self)
+            result["playthrough"]=route
+            result["path"]=[[a["check"]["id"],a["check"]["reward"]] for a in route["actions"] if a["action"]=="collect"]
+            result["turn_in"]=[(GOALS[g].npc,GOALS[g].area,self.targets(g)) for g in route["goals"]]
         return result if len(result)>3 else None
 
 def starters(o,seed):
