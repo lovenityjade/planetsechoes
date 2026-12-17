@@ -1,0 +1,73 @@
+<!doctype html><html lang="fr"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planet’s Echoes · Compagnon BizHawk</title>
+<style>
+*{box-sizing:border-box}body{max-width:1060px;margin:auto;padding:24px 16px;background:#050818;color:#fff;font:17px/1.45 system-ui;text-shadow:1px 2px #000}header,section{background:linear-gradient(140deg,#172da2,#080e50 70%);border:3px ridge #ddd;border-radius:9px;padding:16px;margin:10px 0;box-shadow:0 3px 0 #000}h1,h2,p{margin:0 0 8px}h1{font-size:29px;letter-spacing:-1px}h2{font-size:19px;color:#80fff1}small,summary{color:#bfceff}summary{cursor:pointer}button{font:inherit;border:1px solid #8299e0;border-radius:5px;padding:6px 10px;background:#0b175f;color:white;cursor:pointer;text-align:left}button:hover,button:focus-visible{border-color:#ffe68c;color:#ffe68c}button[aria-pressed=true]{background:#184f59;border-color:#54fbcd}button:disabled{cursor:default;border-color:transparent;color:inherit}button i{display:inline-block;background:#9da8d5;width:14px;height:14px;border:2px solid black;margin-right:8px}button[aria-pressed=true] i{background:#58ffad}.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}main{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;align-items:start}#items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:5px}#checks button{display:block;width:100%;margin:4px 0}strong,#status{color:#ffdf83}#party{font-size:20px}code{overflow-wrap:anywhere}@media(max-width:770px){main{display:block}section,header{padding:10px}body{font-size:15px;padding:6px}}
+</style>
+<header><div class="row"><small>FINAL FANTASY VII　 /　 PS1 US</small><span role="status" id="status">Connexion…</span></div>
+<h1>Planet’s Echoes</h1>
+<div class="row"><div><small>Équipe active</small><div id="party">—</div></div><button id="preview">Simuler des changements</button></div>
+<p id="notice"></p>
+<details open id="help"><summary>Connexion locale à BizHawk</summary>
+<p>Ouvre FFVII PS1 américain dans BizHawk, puis charge <code>tracker/echoes.lua</code> dans la console Lua. Reprends ta partie. La détection de la version du jeu reste manuelle.</p>
+<small>Prototype en lecture seule · La simulation fige une copie des données jusqu’au retour au direct. Aucun changement dans le jeu.</small></details></header>
+<main><section><div class="row"><h2>Objets clés</h2><strong id="total"></strong></div><div id="items"></div></section>
+<section><div class="row"><h2>Trésors suivis</h2><strong id="count"></strong></div><div id="checks"></div>
+<small>Vert = obtenu · Gris = non marqué<br>Ces huit emplacements constituent un échantillon. Les couleurs indiquent la collecte, pas l’accessibilité.</small></section></main>
+<footer><small>TheLovenityJade　 /　 Compagnon facultatif · Données locales</small></footer>
+<script>
+const el=id=>document.getElementById(id)
+let data, snapshot=null, sim=null, previous='', status='waiting'
+function render(){
+ const shown=sim||snapshot
+ el('notice').textContent=sim?'Simulation locale · Clique sur un carré pour modifier la copie.':status!=='live'&&snapshot?'Dernière lecture conservée · Données potentiellement périmées.':''
+ el('status').textContent=({live:'BizHawk · Données reçues',paused:'En pause ou déconnecté',waiting:'En attente de la partie',error:'Passerelle indisponible'})[status]
+ el('preview').textContent=sim?'Quitter la simulation':'Simuler des changements'
+ el('party').textContent=shown?.party.join('  ·  ')||'—'
+ const flags=shown?.flags||[]
+ const n=data.keys.length
+ el('total').textContent=(shown?flags.slice(0,n).filter(Boolean).length:'—')+' / '+n
+ el('count').textContent=(shown?flags.slice(n).filter(Boolean).length:'—')+' / '+data.checks.length
+ document.querySelectorAll('main button').forEach((button,i)=>{
+   button.disabled=!sim
+   button.setAttribute('aria-pressed',String(!!flags[i]))
+ })
+}
+async function get(url){
+ const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(2200)})
+ if(!r.ok)throw Error()
+ return r.json()
+}
+async function poll(){
+ try{
+ const state=await get('/state')
+ const encoded=JSON.stringify(state)
+ if(previous!==encoded){
+   status=state.status
+   if(status==='live'){
+     if(!snapshot)el('help').open=false
+     snapshot=state
+   }
+   previous=encoded
+   render()
+ }
+ }catch{status='error';previous='';render()}
+ setTimeout(poll,750)
+}
+async function init(){
+ data=await get('/catalog')
+ const labels=data.keys.concat(data.checks.map(x=>x.join(' · ')))
+ labels.forEach((label,i)=>{
+   const btn=document.createElement('button')
+   btn.append(document.createElement('i'),label)
+   btn.onclick=()=>{if(sim){sim.flags[i]=!sim.flags[i];render()}}
+   el(i<data.keys.length?'items':'checks').append(btn)
+ })
+ el('preview').onclick=()=>{
+   sim=sim?null:structuredClone(snapshot||{party:[],flags:labels.map(()=>false)})
+   render()
+ }
+ render();poll()
+}
+init().catch(()=>el('status').textContent='Lance bridge.py et ouvre son adresse locale.')
+</script></html>
