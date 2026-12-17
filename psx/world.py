@@ -118,9 +118,20 @@ def crew(layout,t,p,cast,songs):
             if room==72:menus.bridge(s,p,t)
             else:
                 s.label("menu")
-                s.select([("Back to bridge","bridge"),("Flight routes","flight"),("Mission briefing","mission"),
-                          ("Crew tracker","ledger"),("Back","resume")],title=actions.heading(title))
+                options=[("Back to bridge","bridge"),("Flight routes","flight"),("Mission briefing","mission"),
+                         ("Crew tracker","ledger")]
+                if p.o["skill_locations"]:options.append(("Enemy Skill practice","practice"))
+                s.select(options+[("Back","resume")],title=actions.heading(title))
                 s.label("bridge").emit(jump(*DECK))
+                if p.o["skill_locations"]:
+                    sessions=[n for n in BATTLE_LOBBY if n not in (313,374)]
+                    rows=[("Exercise "+str(j+1),"lesson/"+str(n)) for j,n in enumerate(sessions)]
+                    s.label("practice").message("Equip Enemy Skill. Take a hit\nfrom each species to learn.\nThese fights are real!").goto("lessons")
+                    menus.pages(s,"lessons","Crew practice",rows,"menu")
+                    for n in sessions:
+                        s.label("lesson/"+str(n)).emit(setb(3,219,12),setb(3,225,12))
+                        actions.fight(s,p,n,"resume",escape=True)
+                        s.goto("menu")
                 menus.flight(s,p,t)
                 menus.contracts(s,p,"menu")
                 menus.tracker_link(s,room)

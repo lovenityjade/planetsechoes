@@ -91,7 +91,7 @@ def give(s,plan,r):
     if k=="Figurine":
         s.emit(item(95),add(3,st.FIGURES))
     elif r.kind=="materia":
-        ap=0xffffff if plan.o["materia_level"]=="Instant" else 0
+        ap=0xffffff if plan.o["materia_level"]=="Instant" and MATERIA[k]!=44 else 0
         s.emit(materia(MATERIA[k],ap),st.plus("materia"))
     elif r.kind=="item":s.emit(item((ALL_ITEMS|EXTRA)[k],r.qty))
     elif r.kind=="gil":s.emit(money(r.qty))

@@ -128,6 +128,13 @@ def edit_equipment(kernel,settings,seed):
         spell[24:26]=b"\0\0"
         spell[27]|=2
     mat=kernel.parts[8]
+    if s("summons"):
+        from engine.data import MATERIA,SUMMONS
+        from engine.settings import allowed_materia
+        orbs=[MATERIA[m] for m in SUMMONS if m in allowed_materia(settings)]
+        spells=[mat[i*20+14] for i in orbs]
+        stream(seed,"invocations").shuffle(spells)
+        for i,spell in zip(orbs,spells):mat[i*20+14]=spell
     level=s('materia_level','Vanilla')
     for i in range(0,len(mat)-19,20):
         for pos in range(i,i+8,2):

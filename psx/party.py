@@ -93,7 +93,7 @@ def initial(kernel,plan):
             exists=kernel.parts[part][index*stride+start+slot%8]!=0
             if not exists or rec[pos] not in [MATERIA[n] for n in permitted]:
                 rec[pos:pos+4]=b"\xff"*4
-            elif o["materia_level"]=="Instant":rec[pos+1:pos+4]=b"\xff"*3
+            elif o["materia_level"]=="Instant" and rec[pos]!=44:rec[pos+1:pos+4]=b"\xff"*3
         if o["materia_addict"]:
             kernel.parts[5][44*rec[28]+28]=5
             rec[64:68]=bytes([MATERIA["Fire"],0,0,0])
@@ -115,7 +115,7 @@ def initial(kernel,plan):
             i+=1
         if name in permitted:
             for _ in range(qty):
-                ap=0xffffff if o["materia_level"]=="Instant" else 0
+                ap=0xffffff if o["materia_level"]=="Instant" and MATERIA[name]!=44 else 0
                 struct.pack_into("<I",state,0x728+4*j,MATERIA[name]|ap<<8)
                 j+=1
 

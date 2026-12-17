@@ -92,6 +92,9 @@ def apply(d,p):
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
     raw[CONFIG:CONFIG+32]=config(p)
+    if p.o["enemy_skills"] or p.o["skill_locations"]:
+        from . import study
+        study.apply(raw,p,Scenes(d.read("BATTLE/SCENE.BIN")))
     if p.o["steal_rate"]=="Guaranteed":
         # Use the routine's guaranteed branch only after its stock checks for
         # a steal table and an actor that has not already been looted.

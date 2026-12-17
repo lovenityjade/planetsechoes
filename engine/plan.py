@@ -137,6 +137,8 @@ def required_loot(o,goals,keys,party,seed):
     stuff.extend(heroes)
     stuff.extend(keys)
     if o["avalanche"]:stuff.extend(SUPPORTS)
+    if (o["enemy_skills"] or o["skill_locations"]) and "Enemy Skill" not in o["inventory"]:
+        stuff.append("Enemy Skill")
     if o["silver"]:stuff.append("Silver Feather")
     if o["sephiroth"]:stuff.extend(["Figurine"]*5+["Dis Pair"])
     if o["chair"] and not o["chair_only"]:stuff.append("Chair")

@@ -102,3 +102,26 @@ def test_guarantees_and_zero_rate():
                 found.add(n)
     assert found==bosses
 
+
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires US disc data")
+def test_skill_and_summon_distribution():
+    from engine.plan import generate
+    from engine.data import BATTLE_LOBBY
+    from psx.study import mappings
+    p=generate("study",dict(enemy_skills=True,skill_locations=True,
+                            summons=True,banned_materia=["Shiva"]))
+    with Disc(identify_inputs(Path(".tmp/pristine").glob("ff7-?.bin"))[0]) as d:
+        scenes=Scenes(d.read("BATTLE/SCENE.BIN"))
+        kernel=Kernel(d.read("INIT/KERNEL.BIN"))
+    data=mappings(p,scenes)
+    training=[n for n in BATTLE_LOBBY if n not in (313,374)]
+    subjects=combat.enemy_ids(scenes,training)
+    assert {data[k] for k in subjects}==set(range(72,96))
+    assert set(data[384:])==set(range(72,96))
+    assert "Enemy Skill" in [x.name for x in p.rewards.values()]
+    before=kernel.parts[8][74*20+14:90*20:20]
+    combat.edit_equipment(kernel,p.o,p.digest)
+    after=kernel.parts[8][74*20+14:90*20:20]
+    assert sorted(before)==sorted(after) and before!=after and before[1]==after[1]
+

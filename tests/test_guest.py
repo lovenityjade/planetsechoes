@@ -440,3 +440,23 @@ def test_live_loot(percent):
         samples.add(g.get(slot+6,2))
     assert len(samples)>30
 
+
+
+@pytest.mark.parametrize("species,command,ability,learnt",[
+    (False,13,72,95),(False,1,0,None),(False,13,96,None),
+    (True,1,0,91),(True,13,72,91)])
+def test_technique_replacement(species,command,ability,learnt):
+    g=Guest("study")
+    g.set(0x63014,0x800f6000)
+    g.set(0xf6000,4)
+    g.set(0xf6028,command)
+    g.set(0xf602c,ability)
+    g.set(ACTORS+4*104+36,212,2)
+    if species:g.set(0xf24e0+212,76,1)
+    g.write(0xf24e0+384,range(95,71,-1))
+    observed=[]
+    g.stub(0x800ab788,lambda *_:observed.append(g.get(0xf602c)))
+    g.call("entry")
+    assert observed==([] if learnt is None else [learnt])
+    assert g.get(0xf6028)==command and g.get(0xf602c)==ability
+

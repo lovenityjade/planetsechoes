@@ -176,6 +176,8 @@ export function issues(settings) {
   add(o.no_materia&&(o.free_sense||o.progressive_materia||o.skill_locations||o.enemy_skills||o.summons),"Défis","No Materia exclut les pouvoirs liés aux matérias.");
   add(o.materia_addict&&(o.no_magic||o.no_materia||o.banned_materia.includes("Fire")),"Wacky Modes","Materia Addict nécessite Fire et la magie.");
   add(o.free_sense&&o.banned_materia.includes("Sense"),"Matérias","Free Sense requiert Sense.");
+  add((o.enemy_skills||o.skill_locations)&&o.banned_materia.includes("Enemy Skill"),"Matérias","Les techniques ennemies requièrent Enemy Skill.");
+  add(o.summons&&(o.no_summons||C.summons.filter(m=>!o.banned_materia.includes(m)).length<2),"Matérias","Il faut deux invocations disponibles pour les mélanger.");
   add(o.pacifist&&(o.reward!=="Victory"||o.minigames==="Required"||goals.some(k=>C.goals[k].combat||k==="heart"||k==="hybrid"&&o.hybrid_bosses||k==="checks"&&o.all_checks)),"Victoire","Pacifist exige une fin directe sans combats obligatoires.");
   add(goals.includes("hybrid")&&!(o.hybrid_roster||o.hybrid_checks||o.hybrid_bosses),"Victoire","Hybrid nécessite au moins un quota.");
   add(goals.includes("games")&&o.minigames==="None"||goals.includes("rumors")&&!o.rumors,"Exploration","Une activité requise par un objectif est désactivée.");

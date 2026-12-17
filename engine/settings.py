@@ -191,6 +191,8 @@ def resolve(seed,raw):
     require(not o["solo"] or o["legends"] or o["start"]!="Aerith","Le défi solo avec Aerith requiert Legends Never Die.")
     require(not o["materia_addict"] or (not o["no_magic"] and not o["no_materia"] and "Fire" in allowed_materia(o)),"Materia Addict requiert la magie, les matérias et Fire.")
     require(not o["no_materia"] or not any(o[k] for k in ("free_sense","progressive_materia","skill_locations","enemy_skills","summons")),"No Materia exclut les pouvoirs et techniques liés aux matérias.")
+    require(not (o["enemy_skills"] or o["skill_locations"]) or "Enemy Skill" in allowed_materia(o),"Les techniques ennemies requièrent la matéria Enemy Skill.")
+    require(not o["summons"] or len(set(SUMMONS)&set(allowed_materia(o)))>=2,"Il faut deux invocations disponibles pour les mélanger.")
     require(not o["free_sense"] or "Sense" in allowed_materia(o),"Free Sense nécessite Sense.")
     require(not o["pacifist"] or not any(GOALS[g].combat or g=="heart" or (g=="hybrid" and o["hybrid_bosses"]) for g in o["goals"]),"Pacifist interdit les objectifs de combat.")
     require(not o["pacifist"] or o["reward"]=="Victory","Pacifist nécessite une victoire directe.")
