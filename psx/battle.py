@@ -40,6 +40,16 @@ def results(d,p):
         raw[0x16a8:0x16ac]=words(0x28624e21)
         raw[0x16b4:0x16b8]=words(0x34034e20)
     overlay.write()
+    if p.o["fast_results"]:
+        # Start the gauge animation immediately and use its native fast
+        # path. Do not synthesize a confirmation on the item/level screens.
+        for addr,before,after in ((0x21f90,0x94842d7c,0x34040001),
+                                  (0x22a7c,0x94632d7c,0x34030001),
+                                  # Move the whole pending gil amount once.
+                                  (0x21548,0x2442ffff,0x00402821),
+                                  (0x21554,0xac620000,0xac600000),
+                                  (0x21560,0x24420001,0x00451021)):
+            d.patch("SCUS_941.63",addr-0xf800,words(after),expect=words(before))
     if p.o["break_hp"]:
         # The engine holds signed 16-bit stats. Keep headroom for percentages.
         d.patch("SCUS_941.63",0x800+0xb2ec,words(0x28424e21),expect=words(0x28422710))
