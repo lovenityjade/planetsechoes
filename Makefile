@@ -14,7 +14,7 @@ setup:
 .tmp/libsector.so: psx/sector.c psx/lz.c
 	mkdir -p .tmp
 	$(CC) -std=c11 -Wall -Wextra -Werror -O3 -shared -fPIC $^ -o $@
-test: .tmp/libsector.so
+test: native
 	$(PYTHON) -m pytest -q -o cache_dir=.tmp/pytest tests
 	$(PYTHON) tracker/test_tracker.py
 audit: .tmp/libsector.so

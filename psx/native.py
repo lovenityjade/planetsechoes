@@ -9,7 +9,9 @@ FIELD_BASE=0x800a0000
 CLOCK_SLOT=0x3a5b8+92*24+8
 # Retired debug rooms BLACKBG* and WHITEBG*. Neither a real room nor a world
 # transition can use these table slots in a generated adventure.
-MODULES={"field":(FIELD_BASE+CLOCK_SLOT,24*24-8)}
+MODULES={"field":(FIELD_BASE+CLOCK_SLOT,24*24-8),
+         # Shop IDs 76 through 99 are unreachable from this edition's fields.
+         "shop":(0x801d6000,0x854)}
 def build(name):
     address,capacity=MODULES[name]
     OUT.mkdir(exist_ok=True,parents=True)
