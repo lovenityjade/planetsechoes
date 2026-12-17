@@ -1,0 +1,38 @@
+# Tracker de la version PlayStation
+
+Depuis une zone de jeu, R1 ouvre le tracker. Carré ouvre le menu de la zone, qui contient aussi Tracker. Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteur US de FFVII. Il fonctionne hors connexion.
+
+| Commande | Effet |
+| --- | --- |
+| L1 et R1 | Changer d’onglet. |
+| Haut et bas | Choisir un lieu, un check ou un objet. |
+| Gauche et droite | Changer de page ou de salle dans le détail. |
+| Rond | Ouvrir une région puis une salle. Une fois la liste des checks ouverte, marquer un check comme vu. |
+| Select | Parcourir les destinations au même point sur la carte du monde. |
+| Carré | Afficher l’endroit actuel depuis Map. Depuis un autre onglet, revenir à Map. |
+| L2 et R2 | Réduire ou agrandir la carte autour de la sélection, de 1× à 4×. |
+| Croix | Revenir en arrière. |
+| Start | Reprendre immédiatement la partie. |
+
+Dans Items et Crew, Rond simule la prise ou la perte d’un objet ou d’une recrue. La mention Sim apparaît en haut et le carré de l’entrée modifiée devient violet. L’onglet Map recalcule alors l’accessibilité. Triangle annule la simulation. Quitter le tracker oublie à la fois la simulation et les marques « vu ». Seuls les véritables ramassages et validations en jeu sont enregistrés sur la carte mémoire.
+
+| Carré à bord noir | Signification |
+| --- | --- |
+| Vert | Accessible avec les objets et les personnages actuels. |
+| Jaune | Une partie des checks restants est ouverte. |
+| Rouge | Une condition manque. |
+| Violet | Raccourci autorisé par la logique Glitch. |
+| Orange | Combat. |
+| Bleu | Achat. |
+| Gris | Terminé. |
+| Blanc | Marqué comme vu pendant cette consultation. |
+
+Le point de position est bleu avec un centre blanc. La sélection possède un cadre blanc supplémentaire. La disponibilité d’un combat n’indique pas sa difficulté.
+
+## Intégration
+
+Le générateur décode la texture de la carte du monde dans le fichier WM0.TXZ du joueur et les tuiles des décors à partir des fichiers DAT et MIM. Les coordonnées du joueur et des objets sont projetées sur les images à l’aide de la caméra de la scène. Les miniatures statiques ne reproduisent pas les animations, l’éclairage dynamique ou les effets de transparence de chaque décor.
+
+Les données de navigation excluent les personnages secrets et les emplacements désactivés. Le fichier maps.json privé contient les cartes pour le compagnon HTML. Le fichier tracker.json contient la logique et les adresses de lecture. Le disque fonctionne seul, sans ces fichiers.
+
+Le module invité est chargé par le menu de sélection forcée d’équipe, que les nouveaux scripts de terrain ont remplacé. Le menu de formation standard et l’écran de nommage conservent leurs propres entrées. Les outils de compilation contrôlent la taille du module, le jeu d’instructions du R3000A et le nombre de secteurs par carte.

@@ -104,7 +104,8 @@ def party_menu(s,p,back):
 def tracker_link(s,room):
     # A dedicated native overlay consumes the generated ledger, with a direct
     # per-field return so tracking never changes the player's location.
-    s.label("ledger").emit(st.show("checks",0),st.show("bosses",1),st.show("roster",2)).message(heading("Tracker")+"\nChecks  {NUM}\nBosses  {NUM}\nRecruits  {NUM}").goto("resume")
+    s.label("ledger").emit(0x33,1,0x4a,0,setw(4,st.LAST_ROOM,room),
+                           0x75,0x44,0x44,0,198,200,202,204,0x49,0,7,0).goto("resume")
 
 def bridge(s,p,t):
     o=p.o

@@ -15,7 +15,7 @@ from .base import make_cue
 from .disc import Disc,LIMIT,RAW,check_sectors,sha
 from .merge import identify_inputs,merge
 
-def edit(d,p,progress=lambda stage,n:None):
+def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     """All writes are to a private scratch copy created by merge()."""
     if not d.scratch:raise ValueError("Expected a new private track")
     icons=title.apply(d,p.digest)
@@ -31,7 +31,8 @@ def edit(d,p,progress=lambda stage,n:None):
     d.replace("INIT/KERNEL.BIN",kernel.build())
     progress("shops",.33)
     vendors=shops.apply(d,p)
-    info=world.apply(d,p,progress=lambda x:progress("world" if x<.70 else "routes",.35+.43*x))
+    info=world.apply(d,p,save_maps=save_maps,progress=lambda x:progress(
+        "world" if x<.42 else "atlas" if x<.70 else "routes",.35+.43*x))
     info.update(vendors=len(vendors),checks=len(p.checks),icons=icons,hash=p.seal,version=VERSION)
     progress("parity",.79)
     info["modified"]=d.finish()
@@ -67,7 +68,7 @@ def build(paths,out,seed,settings,progress=lambda stage,n:None):
         progress("merge",.09)
         target=out/f"Planets-Echoes-{p.seal}.bin"
         merge(ordered,target,lambda x:progress("merge",.09+.14*x))
-        with Disc(target,scratch=True) as d:report=edit(d,p,progress)
+        with Disc(target,scratch=True) as d:report=edit(d,p,progress,lambda maps:save("maps.json",maps))
         if target.stat().st_size!=report["sectors"]*RAW or report["sectors"]>LIMIT:
             raise ValueError("Output would not fit one CD")
         progress("verify",.80)

@@ -99,3 +99,17 @@ class Layout:
         self.overlay.write()
         return {"files":self.total,"expanded":len(self.growth),"sectors":self.d.count,"margin":LIMIT-self.d.count}
 
+
+def append_sectors(d,data):
+    """Reserve private CD sectors addressed by the guest module, outside ISO files."""
+    if not d.scratch or not data:raise ValueError("Expected scratch track and nonempty payload")
+    blocks=(len(data)+BLOCK-1)//BLOCK
+    if d.count+blocks>LIMIT:raise ValueError("This seed would exceed one CD")
+    lba=d.count
+    d.count+=blocks
+    d.mm.resize(d.count*RAW)
+    for j in range(blocks):
+        pos=(lba+j)*RAW
+        d.mm[pos:pos+RAW]=new_sector(lba+j,data[BLOCK*j:BLOCK*(j+1)])
+    d.change(16*RAW+24+80,both(d.count))
+    return lba,blocks*BLOCK

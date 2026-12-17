@@ -3,6 +3,7 @@ import struct,math
 from collections import defaultdict
 from engine.data import AREAS
 from .vm import u16,place
+from . import atlas
 
 DECK=(72,-369,-3911,14,100)
 
@@ -38,21 +39,30 @@ class Mesh:
                             q.append(j)
                 for j in group:self.components[j]=group
         self.biggest=max(self.components.values(),key=len)
+        self.field=field
+        self.bounds=atlas.bounds(field)
+        self.view={i for i,c in enumerate(self.centers) if self.area[i] and self.visible((*c[:2],i,64))}
+
+    def visible(self,point):
+        x,y=atlas.project(self.field,point,self.bounds)
+        return .05<x<.95 and .12<y<.92
 
     def landing(self,options):
         valid=[(x,y,i,d) for x,y,i,d in options if i in self.components and self.area[i] and
-               len(self.components[i])>=max(1,len(self.biggest)//3) and dist((x,y),self.centers[i])<1400]
+               len(self.components[i])>=max(1,len(self.biggest)//3) and dist((x,y),self.centers[i])<1400 and i in self.view]
         if valid:
             x,y,i,d=valid[0]
             # The game uses gateway lines at the edge of the landing triangle. Step inside.
             a,b,_=self.centers[i]
-            return (round((a+x)/2),round((b+y)/2),i,d)
-        i=max(sorted(self.biggest),key=lambda k:(min(3,len(self.adj[k])),self.area[k]))
+            inside=(round((a+x)/2),round((b+y)/2),i,d)
+            if self.visible(inside):return inside
+            return a,b,i,d
+        i=max(sorted(self.biggest&self.view or self.biggest),key=lambda k:(min(3,len(self.adj[k])),self.area[k]))
         return (*self.centers[i][:2],i,64)
 
     def target(self,landing,occupied,scale,near=False):
         x,y,i,d=landing
-        allowed=self.components[i]
+        allowed=self.components[i]&self.view or self.components[i]
         ideal=max(50,round(scale*(.30 if near else .93)))
         def score(k):
             p=self.centers[k]
@@ -98,6 +108,7 @@ class Terrain:
         self.points={}
         self.meshes={}
         self.world=[]
+        self.markers={}
         incoming=defaultdict(list)
         binary=layout.d.read("WORLD/FIELD.TBL")
         for i in range(128):

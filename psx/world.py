@@ -5,7 +5,7 @@ from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,bit,place,u16,number
-from . import state as st,travel,menus,events,actions
+from . import state as st,travel,menus,events,actions,atlas,ledger
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates
 from .layout import Layout
 from .native import patch_field
@@ -168,6 +168,8 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         if c.kind=="recruit":
             # Visually anonymous rendezvous until the player talks to the traveler.
             add_actor((335,10),c.id,st.done(i))
+        action=c.id if c.id in commands else "contact" if c.kind in ("shop","npc") else ""
+        t.markers[c.id]=objects[commands.index(action)][0] if action in commands else landing[1:]
     if room==311 and p.o["zack_prayer"]:add_actor((311,6),"Zack")
     if room==181 and p.o["zack_prayer"] and not p.o["legends"]:add_actor((438,1),"Ghost")
     if room==a.entry:
@@ -204,7 +206,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     field.actor(0,init,s.build())
     layout.install(room)
 
-def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True):
+def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,save_maps=None):
     if not isinstance(plan,Plan):plan=generate(seed,plan)
     layout=Layout(disc)
     t=Terrain(layout,plan.routes)
@@ -219,7 +221,10 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True):
     for j,(room,key) in enumerate(t.locations.items()):
         try:destination(layout,t,plan,room,key,index[key],cast,songs)
         except Exception as exc:raise ValueError(f"Field {room} {key}: {exc}") from exc
-        progress(.08+.62*(j+1)/len(t.locations))
+        progress(.08+.34*(j+1)/len(t.locations))
+    charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
+    if save_maps and pack["maps"]:save_maps(pack)
+    ledger.apply(disc,plan,charts)
     if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
     patch_field(layout)
     stats=layout.finish()
