@@ -132,42 +132,7 @@ void synchronise_orbs(void){
 
 void roster(void){
     if(!CFG.perma&&!LOST_AERITH)return;
-    unsigned alive=living()|((SECRET&&!(FALLEN&1024))?1024:0);
-    if(SECRET&&(FALLEN&1024))*extra(44)=*extra(45)=0;
-    unsigned n=0;
-    for(int i=0;i<9;i++){
-        if(!(FALLEN&(1u<<i)))continue;
-        HEROES[i].hp=0;
-        /* Prevent revival through the PHS or a field restore. */
-        BYTES[0x10a6+(i>>3)]&=~(1u<<(i&7));
-    }
-    if(CFG.showdown && (FALLEN&1))OVER=1;
-    for(int i=0;i<3;i++){
-        unsigned id=MEMBER(i);
-        if(!playable(id))continue;
-        if(!(alive&(1u<<id)))continue;
-        if(MEMBER(n)!=id)REFORM=1;
-        MEMBER(n++)=id;
-        alive&=~(1u<<id);
-    }
-    if(CFG.replace){
-        for(int i=0;i<9 && n<CFG.capacity;i++){
-            if(!(alive&(1u<<i))||!HEROES[i].hp)continue;
-            MEMBER(n++)=i;
-            REFORM=1;
-        }
-        if((alive&1024)&&n<CFG.capacity&&(*extra(44)||*extra(45))){
-            MEMBER(n++)=10;
-            REFORM=1;
-        }
-    }
-    if(n==0)OVER=1;
-    EV[180]=n;
-    while(n<3){
-        if(MEMBER(n)!=255)REFORM=1;
-        MEMBER(n++)=255;
-    }
-    for(int i=0;i<3;i++)EV[240+i]=MEMBER(i)==255?254:MEMBER(i);
+    form_living_party(CFG.showdown,CFG.replace,CFG.capacity);
 }
 __attribute__((noinline)) static void steps(void) {
     u32 xy=WORD(198)|((u32)WORD(200)<<16);

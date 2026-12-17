@@ -810,3 +810,35 @@ def test_damage_cannot_rearm_no_limits(disabled):
     for i in range(3):
         assert g.get(0xf5e68+i*52)==(0 if disabled and i<2 else 0x00ff00ff)
 
+
+@pytest.mark.parametrize("last,showdown,reserves,result,leader",[
+    (True,False,2,8,1),(True,True,2,1,0),(False,False,2,1,0),
+    (True,False,0,1,0),(True,False,0x100,8,8)])
+def test_last_fighter_ko(last,showdown,reserves,result,leader):
+    g=results(permadeath=True,last_standing=last,showdown=showdown,party_size=1)
+    g.stub(0x801b0000)
+    g.write(0x163790,[0,255,255,19])
+    g.set(0x707be,1,2)
+    g.set(EV+167,1|reserves,2)
+    g.set(EV+232,1,2)
+    for i in (1,8):g.set(SAVES+i*132+44,200,2)
+    g.call("depart")
+    assert g.get(0x707be,2)==result
+    assert g.get(0x163790,4)==0x13ffff00|leader
+    assert g.get(EV+232,2)==1
+    if result==8:
+        assert g.get(EV+180,1)==g.get(EV+239,1)==1
+        assert g.get(PARTY,3)==0xffff00|leader
+
+@pytest.mark.parametrize("last,leader,second",[(False,8,255),(True,8,2)])
+def test_surviving_party_returns_after_a_win(last,leader,second):
+    g=results(permadeath=True,last_standing=last,party_size=2)
+    g.stub(0x801b0000)
+    g.write(0x163790,[0,8,255,0])
+    g.set(EV+167,0x105,2)
+    g.set(EV+232,1,2)
+    g.set(SAVES+2*132+44,200,2)
+    g.call("depart")
+    assert g.get(0x707be,2)==0
+    assert g.get(0x163790,3)==0xff0000|second<<8|leader
+

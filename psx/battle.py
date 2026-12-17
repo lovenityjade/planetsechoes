@@ -20,7 +20,7 @@ def result_config(p):
     o=p.o
     return bytes([o["exp_split"]=="Divide",o["shared_exp"],o["level_cap"],
         o["one_hp"],o["tax"],o["permadeath"],o["no_limits"],o["random_limits"]])+b"".join(
-        bytes(limit_order(p.digest,i)).ljust(8,b"\xff") for i in range(9))+bytes([o["maximum_knowledge"]])
+        bytes(limit_order(p.digest,i)).ljust(8,b"\xff") for i in range(9))+bytes([o["maximum_knowledge"],o["last_standing"],o["party_size"],o["showdown"]])
 
 def results(d,p):
     overlay=Overlay(d,BATRES)
@@ -151,6 +151,7 @@ def apply(d,p):
     hook(raw,0x1337c,0x800c61c0,symbol("battle","prepare"))
     hook(raw,0x181c8,0x800d8a88,symbol("battle","frame"))
     hook(raw,0xc080,0x800ace14,symbol("battle","damage"))
+    if p.o["permadeath"]:hook(raw,0x172c,0x801b0000,symbol("results","depart"))
     chained_phases(d,raw)
     # Embed one-shot initialization in the zero-filled part of BATTLE.X.
     # The loader restores the original BSS before the first battle call.

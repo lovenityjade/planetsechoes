@@ -76,3 +76,44 @@ static inline void place_members(void){
     GUEST_MAP=slot;
 }
 
+
+/* Both field events and post-combat transitions use the same reserve order.
+   Call between restore_members() and place_members() for the hidden guest. */
+static inline void form_living_party(int showdown,int replace,unsigned capacity) {
+    unsigned alive=living()|((SECRET&&!(FALLEN&1024))?1024:0);
+    if(SECRET&&(FALLEN&1024))*extra(44)=*extra(45)=0;
+    unsigned n=0;
+    for(int i=0;i<9;i++){
+        if(!(FALLEN&(1u<<i)))continue;
+        HEROES[i].hp=0;
+        /* Prevent revival through the PHS or a field restore. */
+        ((volatile u8*)0x8009d78a)[i>>3]&=~(1u<<(i&7));
+    }
+    if(showdown && (FALLEN&1))EV[238]=1;
+    for(int i=0;i<3;i++){
+        unsigned id=MEMBER(i);
+        if(!playable(id))continue;
+        if(!(alive&(1u<<id)))continue;
+        if(MEMBER(n)!=id)EV[239]=1;
+        MEMBER(n++)=id;
+        alive&=~(1u<<id);
+    }
+    if(replace){
+        for(int i=0;i<9 && n<capacity;i++){
+            if(!(alive&(1u<<i))||!HEROES[i].hp)continue;
+            MEMBER(n++)=i;
+            EV[239]=1;
+        }
+        if((alive&1024)&&n<capacity&&(*extra(44)||*extra(45))){
+            MEMBER(n++)=10;
+            EV[239]=1;
+        }
+    }
+    if(n==0)EV[238]=1;
+    EV[180]=n;
+    while(n<3){
+        if(MEMBER(n)!=255)EV[239]=1;
+        MEMBER(n++)=255;
+    }
+    for(int i=0;i<3;i++)EV[240+i]=MEMBER(i)==255?254:MEMBER(i);
+}

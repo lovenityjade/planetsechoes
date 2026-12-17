@@ -4,7 +4,7 @@
 typedef struct {
     u8 split,shared,cap,onehp,tax,perma,no_limits,random_limits;
     u8 order[9][8];
-    u8 knowledge;
+    u8 knowledge,last,capacity,showdown;
 } Options;
 #define CFG (*(volatile const Options*)0x801b1f00)
 #define REWARD (*(volatile u32*)0x8009d7d8)
@@ -96,4 +96,40 @@ unsigned learns(volatile Record *h,int kills,int uses) {
     }
     h->limits=next;
     return next^previous;
+}
+
+/* BATTLE.X restores its saved party immediately after BATRES.X returns.
+   Resolve attrition here, before the main program can enter Game Over.
+   On a wipe with surviving reserves, use the unsuccessful return path.
+   No XP, items or check are awarded and the same fight can be retried. */
+void depart(void){
+    ((void(*)(void))0x801b0000)();
+    volatile u8 *saved=(volatile u8*)0x80163790;
+    volatile u16 *outcome=(volatile u16*)0x800707be;
+    if(!CFG.perma)return;
+    unsigned deployed=0;
+    for(unsigned i=0;i<3;i++){
+        unsigned id=saved[i];
+        MEMBER(i)=id;
+        if(playable(id))deployed|=1u<<id;
+    }
+    if(!(deployed&FALLEN))return;
+    if(CFG.showdown && (FALLEN&1)){
+        *outcome=(*outcome&~8u)|1;
+        EV[238]=1;
+        return;
+    }
+    if(*outcome&1){
+        /* A scripted defeat or petrification with no KOs is not a substitution. */
+        if(!CFG.last||(deployed&~FALLEN))return;
+    }
+    restore_members();
+    form_living_party(CFG.showdown,CFG.last,CFG.capacity);
+    place_members();
+    if(!EV[180]||EV[238]){
+        *outcome=(*outcome&~8u)|1;
+        return;
+    }
+    for(unsigned i=0;i<3;i++)saved[i]=MEMBER(i);
+    if(*outcome&1)*outcome=(*outcome&~1u)|8;
 }
