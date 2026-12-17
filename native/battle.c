@@ -24,12 +24,18 @@ void prepare(void) {
     CFG.active=1;
 }
 
+__attribute__((noinline)) static void disable_limits(int i,int id){
+    GAUGE(i)=HEROES[id].gauge=0;
+    *(volatile u16*)0x80163762&=~(1u<<i);
+}
+
 static void health(void){
     u32 current=0;
     for(int i=0;i<3;i++){
         volatile Actor *a=ACTORS+i;
         unsigned id=MEMBER(i);
         if(id>=9||a->id==255||!a->level)continue;
+        if(CFG.limits||CFG.atk)disable_limits(i,id);
         if(CFG.perma){
             if(a->status&KO)FALLEN|=1u<<id;
             if((FALLEN&(1u<<id))||(CFG.solo&&(FALLEN&1))){

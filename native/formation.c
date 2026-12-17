@@ -12,12 +12,94 @@ static int power(int n,int src,int dst){
     if(!n)return 0;
     return limit(n*(dst+8)/(src+8),1,255);
 }
+__attribute__((noinline)) static int blocked(int id){
+    return (CFG.magic && (id==2||id==21)) ||
+           (CFG.items && (id==4||id==23)) ||
+           (CFG.atk && (id==1||id==10||id==17||id==24||id==25||id==26||id==27));
+}
+
+__attribute__((noinline)) static void ensure_magic(int slot){
+    /* Weapons can be swapped and materia can be removed. Build a temporary
+       entry in the per-battle spell list, never in the saved inventory. */
+    volatile u8 *spell=(volatile u8*)(0x8009d954+slot*0x440);
+    int empty=-1;
+    for(int i=0;i<56;i++){
+        if(spell[i*8]==27)return;
+        if(empty<0&&spell[i*8]==255)empty=i;
+    }
+    if(empty<0)return;
+    volatile u8 *p=spell+8*empty;
+    p[0]=27;p[1]=p[2]=p[3]=p[4]=p[6]=p[7]=0;p[5]=3;
+}
+
+void rules(int slot){
+    volatile u8 *menu=COMMANDS(slot);
+    int empty=-1,sense=0,magic=0;
+    for(int j=0;j<16;j++){
+        volatile u8 *c=menu+6*j;
+        int id=c[0];
+        if(blocked(id)){
+            /* A blank command must also clear its cursor and modifier bytes. */
+            c[0]=c[2]=255;c[3]=1;c[1]=c[4]=c[5]=0;
+            id=255;
+        }
+        if(id==6)sense=1;
+        if(id==2||id==21)magic=1;
+        if(id==255&&empty<0)empty=j;
+    }
+    if(CFG.atk){
+        ensure_magic(slot);
+        if(!magic&&empty>=0){
+            volatile u8 *c=menu+6*empty;
+            c[0]=2;c[1]=1;c[2]=35;c[3]=c[4]=c[5]=0;
+            while(empty<16&&menu[empty*6]!=255)empty++;
+            if(empty==16)empty=-1;
+        }
+    }
+    if(CFG.free_sense&&!sense&&empty>=0){
+        volatile u8 *c=menu+6*empty;
+        c[0]=6;c[1]=0;c[2]=31;c[3]=c[4]=c[5]=0;
+    }
+    if(menu[0]==255){
+        for(int i=1;i<16;i++){
+            if(menu[i*6]==255)continue;
+            for(int k=0;k<6;k++){
+                u8 tmp=menu[k];
+                menu[k]=menu[i*6+k];
+                menu[i*6+k]=tmp;
+            }
+            break;
+        }
+    }
+    if(CFG.atk){
+        /* The battle menu rebuilds its first slot from two six-byte shadows
+           each turn (normal attacks and command replacements). */
+        volatile u8 *base=(volatile u8*)(0x800f39f0+6*slot);
+        for(int k=0;k<6;k++)base[k]=base[20+k]=menu[k];
+        ((void(*)(int,int))0x800a4f60)(slot,1);
+    }
+}
+
+void escape_rules(void) {
+    /* EV[226] is reserved for exceptional encounters. */
+    int special=EV[226];
+    if(special==2){ARENA|=8;return;}
+    if(special!=1&&(EV[218]||FORM==924))return;
+    if(special==1 || CFG.flee){
+        ARENA&=~8;
+        *(volatile u16*)0x800f7db2=0;
+        *(volatile u16*)0x800f7db6=1;
+    }else if(CFG.stay)ARENA|=8;
+}
+
 __attribute__((section(".entry"))) void entry(void) {
     CFG.roll=(*(volatile u32*)&EV[212]) ^ (*(volatile u32*)0x8009d264) ^ FORM;
+    escape_rules();
     int sum=0,count=0;
     for(int i=0;i<3;i++) {
         volatile Actor *a=&ACTORS[i];
         if(a->id==255||!a->level)continue;
+        rules(i);
         sum+=a->level;count++;
         if(CFG.break_damage)LIMIT(i)=32766;
         if(CFG.onehp){a->maxhp=1;if(a->hp)a->hp=1;}
@@ -36,6 +118,10 @@ __attribute__((section(".entry"))) void entry(void) {
     }
     for(int i=4;i<10;i++){
         volatile Actor *a=&ACTORS[i];
+        if(CFG.show_hp && a->id!=255){
+            ((void(*)(int))0x800a7090)(i);
+            *(volatile u8*)0x8009d7bf|=0x40;
+        }
         if(a->id==255||!a->level||a->maxhp<2||a->maxhp>=10000000)continue;
         int original=a->level;
         int level=location?location:original;
@@ -68,7 +154,7 @@ __attribute__((section(".entry"))) void entry(void) {
         }
         max=limit(max,1,1000000);
         max=limit((max*pct+50)/100,1,9999999);
-        a->hp=ratio(a->hp,a->maxhp,max);
+        update_enemy(i,ratio(a->hp,a->maxhp,max));
         a->maxhp=max;
     }
     if(FORM==924&&CFG.solo&&MEMBER(0)==0&&MEMBER(1)==255&&MEMBER(2)==255&&CFG.finale){

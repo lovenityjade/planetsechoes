@@ -70,9 +70,15 @@ def config(p):
     scale=["Location","Player","Hybrid","Vanilla"].index(o["scaling"])
     return struct.pack("<HHBb6B",o["boss_hp"],o["enemy_hp"],scale,o["scale_bias"],
                        *(int(o[k]) for k in OPTIONS))+bytes(o[k] for k in RULES)+bytes(
-                   [o["reroll_battle"],["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],0])
+                   [o["reroll_battle"],["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],o["free_sense"]])
 
 def apply(d,p):
+    if p.o["no_intro"]:
+        # Keep scene and GTE setup. Skip the distorted frame copy and VBlank
+        # animator. The battle code enables display once its assets are ready.
+        d.patch("SCUS_941.63",0x800+0x41f4,
+            words(jump(0x80043938,True),0x00002021,jump(0x800144a4),0),
+            expect=words(0x3c028007,0x94425dec,0x3c01801a,0xac20daa0))
     overlay=Overlay(d,BATTLE)
     raw=overlay.data
     if any(raw[PAD:PAD+4096]) or raw[PAD+4096:PAD+4104]!=words(0x03e00008,0):raise ValueError("Unexpected US battle pad")
@@ -80,6 +86,10 @@ def apply(d,p):
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
     raw[CONFIG:CONFIG+32]=config(p)
+    if p.o["boss_sense"]:
+        # The retail check rejects targets with at least 30,000 max HP.
+        if raw[0x86fc:0x8700]!=words(0x2c427530):raise ValueError("Sense handler mismatch")
+        raw[0x86fc:0x8700]=words(0x34020001)
     if p.o["showdown"]:
         from . import prayers
         struct.pack_into("<II",raw,CONFIG+32,*prayers.install(d,p.o))

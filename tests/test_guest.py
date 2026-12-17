@@ -5,7 +5,7 @@ import struct
 from types import SimpleNamespace
 import pytest
 from unicorn import Uc,UC_ARCH_MIPS,UC_MODE_MIPS32,UC_MODE_LITTLE_ENDIAN,UC_HOOK_CODE
-from unicorn.mips_const import (UC_MIPS_REG_A0, UC_MIPS_REG_PC, UC_MIPS_REG_RA,
+from unicorn.mips_const import (UC_MIPS_REG_A0, UC_MIPS_REG_GP, UC_MIPS_REG_PC, UC_MIPS_REG_RA,
                                  UC_MIPS_REG_SP, UC_MIPS_REG_V0)
 from engine.settings import typed
 from psx.native import MODULES,payload,symbol
@@ -42,11 +42,13 @@ class Guest:
         addr=symbol(self.name,routine) if isinstance(routine,str) else routine
         end=0x80010100
         uc.reg_write(UC_MIPS_REG_RA,end)
+        uc.reg_write(UC_MIPS_REG_GP,0x80062d44)
         uc.reg_write(UC_MIPS_REG_SP,0x801fffe0)
         for i,v in enumerate(args):
             uc.reg_write(UC_MIPS_REG_A0+i,v&0xffffffff)
         uc.emu_start(addr,end,count=limit)
         assert uc.reg_read(UC_MIPS_REG_PC)==end
+        assert uc.reg_read(UC_MIPS_REG_GP)==0x80062d44
         return uc.reg_read(UC_MIPS_REG_V0)
 
 def settings(**options):
@@ -287,4 +289,72 @@ def test_prayer_damage(effect,target,value,expected):
     g.call("damage",target)
     assert g.get(0xf6214)==expected&0xffffffff
     assert bool(g.get(ACTORS+target*104)&8)==(expected==9999)
+
+
+
+def in_formation(**options):
+    from psx.battle import config
+    g=Guest("formation")
+    g.write(BATTLE_RULES,config(settings(**options)))
+    g.stub(0x800a4f60)
+    g.stub(0x800a7090)
+    g.write(0x9d898,b"\xff"*96)
+    return g
+
+@pytest.mark.parametrize("options,commands",[
+    (dict(materia_addict=True,no_items=True), [2,3]),
+    (dict(no_magic=True,free_sense=True,no_items=True),[1,6,3]),
+    (dict(no_items=True),[1,2,3]),
+    ({},[1,2,3,4])])
+def test_commands(options,commands):
+    g=in_formation(**options)
+    for i in range(4):g.write(0x9d898+6*i,[i+1,0,i+16,0,0,0])
+    g.call("rules",0)
+    ids=[g.get(0x9d898+6*i,1) for i in range(16)]
+    assert [i for i in ids if i!=255]==commands
+    if options.get("materia_addict"):
+        assert g.get(0xf39f0,6)==g.get(0xf3a04,6)==g.get(0x9d898,6)
+    if options.get("free_sense"):
+        g.call("rules",0)
+        assert sum(g.get(0x9d898+6*i,1)==6 for i in range(16))==1
+
+@pytest.mark.parametrize("options,special,boss,expect",[
+    (dict(no_escape=True),0,0,8),(dict(no_escape=True),1,1,0),
+    (dict(free_escape=True),2,0,8),(dict(free_escape=True),0,1,8),
+    (dict(free_escape=True),0,0,0)])
+def test_escape(options,special,boss,expect):
+    g=in_formation(**options)
+    g.set(0x16376a,0x20|(8 if boss or special==1 else 0),2)
+    g.set(EV+218,boss,1)
+    g.set(EV+226,special,1)
+    g.call("escape_rules")
+    assert g.get(0x16376a,2)==0x20|expect
+    if not expect:assert g.get(0xf7db6,2)==1
+
+@pytest.mark.parametrize("mode,expected",[("Location",800),("Player",5240),
+                                         ("Hybrid",3020),("Vanilla",8400)])
+def test_scaled_health(mode,expected):
+    g=in_formation(scaling=mode,show_hp=True)
+    g.write(ACTORS+8,[0,22])
+    g.set(EV+218,1,1)
+    g.set(EV+219,12,1)
+    g.set(EV+220,800)
+    enemy=ACTORS+104*4
+    g.write(enemy+8,[1,38])
+    g.set(enemy+44,8400)
+    g.set(enemy+48,8400)
+    g.set(0xf5d04,8400,2)
+    g.call("entry")
+    assert g.get(enemy+44)==g.get(enemy+48)==g.get(0xf5d04,2)==expected
+
+
+
+def test_lost_fire_materia_still_has_a_spell():
+    g=in_formation(materia_addict=True,no_items=True,free_sense=True)
+    g.write(0x9d954,b"\xff"*448)
+    g.write(0x9d898,[1,0,0,0,0,0,4,0,0,0,0,0])
+    g.call("rules",0)
+    assert g.get(0x9d898,6)==0x230102
+    assert g.get(0x9d89e,1)==6
+    assert g.get(0x9d954,8)==0x3000000001b
 

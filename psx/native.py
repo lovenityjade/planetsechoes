@@ -53,6 +53,14 @@ SECTIONS {{
         end=image.get_section_by_name(".symtab").get_symbol_by_name("__code_end")[0]["st_value"]
         for i in range(0,end-address,4):
             ins=struct.unpack_from("<I",code,i)[0]
+            # Retail code, including the VBlank path, relies on a permanent
+            # $gp. LLVM sometimes allocates it as scratch with -mno-abicalls.
+            # Fail before a guest can silently corrupt globals across a call.
+            op=ins>>26
+            if ((op==0 and ins>>11&31==28) or
+                    (op in (*range(8,16),*range(32,40),48) and ins>>16&31==28) or
+                    (op in (16,17,18) and ins>>21&31 in (0,2) and ins>>16&31==28)):
+                raise ValueError(f"Clobbered game $gp in {name} at {address+i:#x}")
             # LLVM can emit MIPS II conditional traps even for mips1 division.
             if ins>>26==0 and ins&63 in (48,49,50,51,52,54):
                 raise ValueError(f"Invalid R3000A trap at {address+i:#x}")

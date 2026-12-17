@@ -29,7 +29,7 @@ static void hit(unsigned dmg){
         volatile Actor *foe=ACTORS+i;
         if(foe->id==255 || !foe->hp || foe->status&1)continue;
         /* The engine must process the real killing blow and death script. */
-        foe->hp=foe->hp>dmg?foe->hp-dmg:1;
+        update_enemy(i,foe->hp>dmg?foe->hp-dmg:1);
     }
 }
 void effect(int n){

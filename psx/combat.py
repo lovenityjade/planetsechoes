@@ -75,6 +75,10 @@ def edit_enemies(scenes,settings,seed,bosses):
 
 def edit_equipment(kernel,settings,seed):
     s=settings.get
+    if s("no_items") or s("no_healing"):
+        # Set only the battle restriction, retaining menu and shop usability.
+        for i in range(128 if s("no_items") else 8):
+            kernel.parts[4][i*28+10]|=2
     for k,stride,growth,slots in ((5,44,6,28),(6,36,17,9)):
         part=kernel.parts[k]
         for i in range(0,len(part),stride):
@@ -99,6 +103,13 @@ def edit_equipment(kernel,settings,seed):
         for pos in range(4,min(28*72,len(kernel.parts[1])),28):
             cost=struct.unpack_from('<H',kernel.parts[1],pos)[0]
             if 0<cost<1000:struct.pack_into('<H',kernel.parts[1],pos,rng.randint(max(1,cost//4),min(999,cost*2)))
+    if s("materia_addict"):
+        # Fire is the fallback when all physical commands are disabled.
+        # An early Materia Keeper absorbs Fire and some foes cast Reflect.
+        spell=memoryview(kernel.parts[1])[27*28:28*28]
+        spell[4:6]=b"\0\0"
+        spell[24:26]=b"\0\0"
+        spell[27]|=2
     mat=kernel.parts[8]
     level=s('materia_level','Vanilla')
     for i in range(0,len(mat)-19,20):
