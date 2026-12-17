@@ -1,0 +1,25 @@
+# Service privé de génération
+
+Le serveur et le site statique sont séparés. Le service de test écoute seulement sur la boucle locale, en un seul processus. Un verrou protège son répertoire des redémarrages simultanés. Lancer les commandes depuis la racine du dépôt sur la machine de génération, sous un compte dédié sans privilèges, avec un stockage temporaire privé hors de toute sauvegarde automatique.
+
+```sh
+umask 077
+mkdir -p .tmp/cache
+export TMPDIR="$PWD/.tmp" XDG_CACHE_HOME="$PWD/.tmp/cache" PYTHONDONTWRITEBYTECODE=1
+make setup native
+.tmp/venv/bin/python -m server
+```
+
+Ouvrir [le générateur privé](http://127.0.0.1:17879/ff7pe/). Pour un autre poste, utiliser une redirection locale SSH du port 17879 sur le compte de test autorisé. Garder le lien de téléchargement pour soi. Toute personne possédant le lien peut télécharger le résultat et le supprimer.
+
+## Cycle des fichiers
+
+* Le configurateur peut faire valider la logique avant de sélectionner un seul disque.
+* Après acceptation, le service crée une capacité aléatoire de 32 octets. Le secret du lien est dans le [fragment de l’URL](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment). L’API l’attend dans l’en-tête Authorization, sans compte ni cookie. Seule son empreinte nomme le répertoire de travail.
+* Chaque transfert est un [flux de requête](https://www.starlette.io/requests/) de taille fixe. Les trois pistes doivent correspondre aux tailles et SHA-256 nord-américains autorisés. Aucun nom de fichier fourni par le joueur ne sert de chemin local. Le service limite la concurrence à quatre dossiers et un seul générateur actif. Ces protections suivent les [recommandations OWASP sur les téléversements](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+* Les copies serveur des trois entrées sont effacées dès la fin de la fabrication, y compris en cas d’échec. Après vérification et emballage, seuls l’archive et son état subsistent. La piste d’origine sur le poste du joueur reste intacte.
+* Le lien cesse de fonctionner 24 heures après la mise à disposition. Le service purge les fichiers toutes les 15 secondes et au démarrage. Une interruption de service décale la purge physique jusqu’au redémarrage. Les transferts abandonnés expirent après une heure d’inactivité. Le bouton de suppression interrompt aussi une génération en cours.
+* Les journaux HTTP d’accès sont désactivés. Aucun dossier de travail ne doit être accessible via un serveur de fichiers, Git, un CDN ou une télémétrie. L’effacement supprime les fichiers du système de fichiers, sans promettre d’effacement physique de secteurs SSD.
+
+Les tests synthétiques couvrent les erreurs, les expirations à l’horloge simulée, les transferts interrompus et le redémarrage. Le test `PE_RETAIL=1 make test` utilise en plus trois pistes personnelles sous `.tmp/pristine/ff7-{1,2,3}.bin` sur une connexion HTTP locale réelle. Le service web ne puise jamais dans ce répertoire de test.
+
