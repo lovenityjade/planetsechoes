@@ -1,5 +1,5 @@
 import { C } from "./catalog.js";
-import { activeAreas, activeChecks, clone, defaults, different, full, inventoryLimit, weightFields } from "./seed.js";
+import { activeAreas, activeChecks, clone, defaults, canonical, full, inventoryLimit, weightFields } from "./seed.js";
 import { $, actions, ascii, button, choice, close, crystal, el, heading, help, input,
   kinds, modal, notify, number, optionName, placeName, run } from "./site.js";
 import { label } from "./disc.js";
@@ -13,18 +13,39 @@ const fieldGroup=Object.fromEntries(Object.entries(C.sections).flatMap(([g,keys]
 const fields=Object.values(C.fields);
 const displayKey=k=>["include","exclude","fixed_entrances","start_area"].includes(k)?optionName:k==="sell_price"?x=>x+" %":x=>x;
 
+function baseline(d,t,key) {
+  return C.presets[d][t][key]??defaults[key];
+}
+
+// A PE2 tournament export records the full rules. Match an imported set to
+// the closest preset for comparison only. Never rewrite a player's values.
+export function matchingPreset(o) {
+  let best=Infinity,profile;
+  C.presets.forEach((lengths,d)=>lengths.forEach((_,t)=>{
+    const count=Object.keys(o).filter(k=>canonical(o[k])!==canonical(baseline(d,t,k))).length;
+    if(count<best){profile={level:d,length:t};best=count;}
+  }));
+  return profile;
+}
 export function settingsPane(state,onChange) {
   const sheet=$("#sheet"), nav=$("#sections");
   let group=FIRST;
   const current=()=>state.o;
-  const changed=()=>{onChange();mark();};
+  const original=k=>baseline(state.level,state.length,k);
+  const modified=k=>canonical(state.o[k])!==canonical(original(k));
+  const differences=()=>Object.keys(state.o).filter(modified);
+  const changed=()=>{mark();onChange();};
   function mark() {
-    const count=Object.keys(state.o).filter(k=>different(k,state.o[k])).length;
+    const count=differences().length;
+    state.custom=count>0;
     for(const b of nav.children) {
       b.setAttribute("aria-current",b.dataset.section===group?"true":"false");
-      b.classList.toggle("modified",(C.sections[b.dataset.section]||[]).some(k=>different(k,state.o[k])));
+      b.classList.toggle("modified",(C.sections[b.dataset.section]||[]).some(modified));
     }
     $("#edited-count").textContent=count;
+    $("#edited-label").textContent=count>1?"réglages personnalisés":"réglage personnalisé";
+    $("#edit-actions").hidden=!count;
+    $("#comparison").textContent=C.levels[state.level]+" · "+C.lengths[state.length];
   }
   function enter(g,focus=true) {
     if(!groups.includes(g))return;
@@ -52,7 +73,6 @@ export function settingsPane(state,onChange) {
       o.goal_count=Math.max(1,Math.min(o.goals.length,o.goal_count));
       o.required=Math.max(1,Math.min(o.required,o.random_goals?o.goal_count:o.goals.length));
     }
-    state.custom=true;
     if(repaint)render();
     changed();
   }
@@ -234,7 +254,7 @@ export function settingsPane(state,onChange) {
     const o=current(),f=C.fields[key],value=o[key],heart=o.goals.includes("heart");
     const line=el("div","field"),body=el("div","field-desc",el("h3","",f.label),help(f.help));
     line.id="field-"+key;
-    line.classList.toggle("changed",different(key,value));
+    line.classList.toggle("changed",modified(key));
     if(f.secret)body.prepend(el("span","gold small","SECRET"));
     let control;
     const update=v=>{
@@ -349,6 +369,26 @@ export function settingsPane(state,onChange) {
     node.oninput=paint;paint();
     modal("Rechercher un réglage",node,results);node.focus();
   }
+  function describe(k,v) {
+    if(typeof v==="boolean")return v?"ON":"OFF";
+    if(typeof v==="number")return v+(C.fields[k].unit?" "+C.fields[k].unit:"");
+    if(Array.isArray(v))return v.map(x=>C.goals[x]?.name||displayKey(k)(x)).join(", ")||"Aucun";
+    if(typeof v==="object")return Object.entries(v).map(([a,b])=>
+      (C.goals[a]?.name||a)+" × "+(typeof b==="object"?canonical(b):b)).join(", ")||"Aucun";
+    return displayKey(k)(v)||"Par défaut";
+  }
+  $("#changes").onclick=()=>{
+    const list=el("div","change-list");
+    for(const k of differences()){
+      const base=original(k);
+      const before=el("small","",describe(k,base));
+      const after=el("span","teal",describe(k,state.o[k]));
+      const reset=button("Rétablir",()=>{close();change(k,clone(base));},"link");
+      reset.setAttribute("aria-label","Rétablir "+C.fields[k].label);
+      list.append(el("div","diff-row",el("div","",el("strong","",C.fields[k].label),before,after),reset));
+    }
+    modal("Mes modifications",help("Valeurs du préréglage "+$("#comparison").textContent+" en gris, choix actuels en turquoise."),list);
+  };
   $("#find").onclick=search;
   $("#reset").onclick=()=>modal("Réinitialiser les options",help("Restaurer le préréglage "+C.levels[state.level]+" · "+C.lengths[state.length]+" en gardant le numéro de seed ?"),actions(
     button("Annuler",close),button("Restaurer",()=>{close();state.custom=false;applyPreset(state.level,state.length);enter(FIRST);},"primary")));

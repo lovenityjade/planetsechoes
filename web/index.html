@@ -67,8 +67,10 @@
           <input type="file" accept=".json,application/json" id="import-file" hidden>
         </section>
         <section class="window memory">
-          <div class="tinyline"><b id="edited-count">0</b> réglages personnalisés</div>
-          <button id="reset" class="link">Réinitialiser</button>
+          <div class="tinyline"><b id="edited-count">0</b> <span id="edited-label">réglage personnalisé</span></div>
+          <div id="comparison"></div>
+          <div id="edit-actions" hidden><button id="changes" class="link">Détails</button>
+          <button id="reset" class="link">Réinitialiser</button></div>
         </section>
       </aside>
     </div>

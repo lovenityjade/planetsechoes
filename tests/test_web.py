@@ -14,7 +14,7 @@ import uvicorn
 
 from engine.export import TARGET, source
 from engine.plan import generate
-from engine.settings import parse_flags, flags
+from engine.settings import parse_flags, flags, envelope, preset
 from psx.qualify import tests as profiles
 from server.app import create_app
 
@@ -65,6 +65,33 @@ def test_preview_matches_python(tab):
         assert expected["hash"]==preview["hash"],name
         if expected["race"]:assert "tracker" not in preview
         else:assert preview["tracker"]==expected,name
+
+@browser
+def test_compare_edited_preset_and_import(tab):
+    p,_=tab
+    count=p.locator("#edited-count")
+    assert count.inner_text()=="0"
+    assert p.locator("#comparison").inner_text()=="Moyen · Standard"
+    assert not p.locator("#changes").is_visible()
+    p.locator('[data-section="Confort"]').click()
+    p.locator("#field-auto_sort button").click()
+    assert count.inner_text()=="1"
+    assert p.locator("#field-auto_sort.changed").count()==1
+    p.locator("#changes").click()
+    assert "Auto Sort Inventory" in p.locator(".diff-row").inner_text()
+    p.locator(".diff-row button").click()
+    assert count.inner_text()=="0"
+    assert p.locator("[data-section].modified").count()==0
+    settings=preset("Facile","Épopée")
+    settings["auto_sort"]=True
+    doc=envelope("Jade",settings)
+    p.set_input_files("#import-file",{"name":"b.json","mimeType":"application/json",
+                                      "buffer":json.dumps(doc).encode()})
+    p.get_by_text("Facile · Épopée",exact=True).first.wait_for()
+    assert p.locator("#comparison").inner_text()=="Facile · Épopée"
+    assert count.inner_text()=="1"
+    p.locator("#validation.good").wait_for()
+    assert p.locator("#hash").inner_text()==generate("Jade",settings).seal
 
 @browser
 def test_sections_and_storage(tab, tmp_path):

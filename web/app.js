@@ -1,5 +1,5 @@
 import { C } from "./catalog.js";
-import { FIRST, settingsPane } from "./settings.js";
+import { FIRST, matchingPreset, settingsPane } from "./settings.js";
 import { assert, canonical, derive, full, issues, makeFlags, parseFlags, parseTournament, simulate,
   tournament, typed } from "./seed.js";
 import { clearSkin, discNumber, label, loadSkin } from "./disc.js";
@@ -113,9 +113,10 @@ function requireReady() {
   assert(verified&&canonical(d)===snapshot,"Vérifie les réglages avant de continuer.");
   return d;
 }
-function restore(doc,level=2,length=1,custom=true) {
-  const cfg=parseTournament(doc);
-  Object.assign(state,{seed:cfg.seed,o:typed(cfg.settings),level,length,custom});
+function restore(doc,level,length) {
+  const cfg=parseTournament(doc),o=typed(cfg.settings);
+  const profile=C.presets[level]?.[length]?{level,length}:matchingPreset(o);
+  Object.assign(state,{seed:cfg.seed,o,...profile});
   $("#seed").value=state.seed;page("generator");pages.enter(FIRST,false);update();
 }
 function publicTracker(event) {
@@ -184,8 +185,8 @@ function library() {
     const date=new Date(s.created).toLocaleDateString("fr-CA");
     section.append(el("article","library-entry",
       el("div","",el("h3","",s.name),help(date+" · "+s.id+" · "+s.doc.seed+" · v"+s.doc.version)),
-      actions(button("Rejouer",run(()=>restore(s.doc,s.level,s.length,s.custom)),"primary"),
-        button("Nouveau numéro",run(()=>restore({...s.doc,seed:randomId()},s.level,s.length,s.custom))),
+      actions(button("Rejouer",run(()=>restore(s.doc,s.level,s.length)),"primary"),
+        button("Nouveau numéro",run(()=>restore({...s.doc,seed:randomId()},s.level,s.length))),
         button("Exporter",()=>exportSeed(s.doc,s.id)),
         button("Supprimer",()=>modal("Retirer cette seed ?",help(s.name),actions(
           button("Annuler",close),button("Supprimer",()=>{
@@ -438,7 +439,7 @@ async function start() {
   if(!saved("draft",null,sessionStorage)&&!fragments.has("flags"))update();
   else if(!fragments.has("flags")) {
     const draft=saved("draft",null,sessionStorage);
-    try{restore(draft.cfg,draft.level,draft.length,draft.custom);}catch{update();}
+    try{restore(draft.cfg,draft.level,draft.length);}catch{update();}
   }
   if(location.hostname==="localhost"||location.hostname==="127.0.0.1") {
     try{service=(await api("status")).version===C.version;}catch{service=false;}

@@ -339,3 +339,9 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+#comparison{color:var(--aqua);font-size:.92em}
+#edit-actions .link{margin:6px 6px 0}
+.change-list{max-height:56dvh;overflow:auto}
+.diff-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #bedcff45}
+.diff-row small,.diff-row span{display:block;overflow-wrap:anywhere}
+.diff-row small{color:var(--muted)}
