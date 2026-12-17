@@ -44,3 +44,38 @@ def test_retail(tmp_path):
     assert check_sectors(track)==[]
     assert identify_inputs(paths)==paths
 
+
+@pytest.mark.skipif(os.getenv('PE_RETAIL')!='1',reason='private FFVII disc needed')
+def test_terrain():
+    from engine.data import AREAS
+    from engine.plan import generate
+    from psx.layout import Layout
+    from psx.terrain import Terrain
+    from psx.models import Cast,CHEST,ORB,POTION
+    from psx.compress import compress,unpack
+    from psx.travel import edit_script
+    p=generate("Map coverage")
+    with Disc(".tmp/pristine/ff7-3.bin") as d:
+        layout=Layout(d)
+        terrain=Terrain(layout,p.routes)
+        assert len(terrain.meshes)==sum(len(a.rooms) for a in AREAS.values())==175
+        for i,mesh in terrain.meshes.items():
+            r,x,y,t,face=terrain.points[i]
+            assert i==r and 0<=face<=255 and t in mesh.components
+            assert mesh.area[t]>0
+            dest=mesh.target((x,y,t,face),[(x,y)],layout[i].ev.scale)
+            assert dest[2] in mesh.components[t]
+        assert len(terrain.world_table(p.routes))==1536
+        refs=[(438,i) for i in range(9)]+[CHEST,ORB,POTION,(541,8)]
+        data,models=Cast(layout).compose(refs,512)
+        assert len(data)==4+8*len(refs)
+        raw=unpack(models)
+        assert len(raw)==int.from_bytes(raw[:4],'little')
+        for j in "0123456789A":
+            for tag in ("","S"):
+                src=d.read(f"WORLD/WM{j}{tag}.TXZ")
+                raw=unpack(src)
+                start,end=struct.unpack_from("<II",raw,20)
+                edit_script(raw,start+4,end-start-4,p.o)
+                assert len(compress(raw))<=len(src)
+

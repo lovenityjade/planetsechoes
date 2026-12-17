@@ -1,0 +1,121 @@
+"""Assemble small PSX model banks from the original BSX resources in a player's dump.
+
+Indices, not model bytes, live here. Skeleton and animation references have
+different origins on PSX, so rebuild both tables instead of concatenating files.
+"""
+from dataclasses import dataclass
+import struct
+from .compress import compress,unpack
+
+# IDs in the BCX model bank differ from the battle and party order.
+PARTY_BCX=(0,2,3,1,4,6,7,8,5)
+# Slot 438 contains all nine stock field models with only their built-in animations.
+BASE_MODELS=438
+CHEST=(340,3)
+POTION=(351,3)
+ORB=(351,4)
+
+def u32(buf,pos):return struct.unpack_from("<I",buf,pos)[0]
+def put(buf,pos,value):struct.pack_into("<I",buf,pos,value)
+
+@dataclass
+class Model:
+    meta:bytes
+    header:bytes
+    body:bytes
+    pointers:dict
+    texture:bytes
+
+class Source:
+    def __init__(self,layout,room):
+        self.room=room
+        self.info=bytes(layout[room].map.sections[6])
+        data=unpack(layout.d.read("FIELD/"+layout.names[room]+".BSX"))
+        self.data=data
+        self.start=u32(data,4)
+        self.amount=u32(data,self.start+4)
+        self.texture=self.start+u32(data,self.start+8)
+        self.buffer=u32(data,self.start+12)
+        if len(data)!=u32(data,0) or len(self.info)!=4+self.amount*8:
+            raise ValueError(f"Model count mismatch in {room}")
+        self.models=[]
+        offsets={self.start}
+        for i in range(self.amount):
+            p=self.start+16+48*i
+            header=data[p:p+48]
+            bones,parts,anims=header[23],header[35],header[47]
+            body_at=p+u32(header,4)
+            body=data[body_at:body_at+4*bones+32*parts+16*anims]
+            refs={}
+            for j in range(parts):
+                k=bones*4+32*j+24
+                refs[k]=u32(body,k)&0x7fffffff
+            for j in range(anims):
+                k=bones*4+parts*32+16*j+12
+                refs[k]=u32(body,k)&0x7fffffff
+            offsets.update(refs.values())
+            if any(not 8<=n<self.start for n in refs.values()):raise ValueError(f"Bad mesh offset in {room}")
+            textured=any(body[bones*4+32*j+3] for j in range(parts))
+            model=Model(self.info[4+i*8:12+i*8],header,body,refs,bytes(data[self.texture:]) if textured else b"")
+            self.models.append(model)
+        positions=sorted(offsets)
+        self.ends=dict(zip(positions,positions[1:]))
+
+class Cast:
+    def __init__(self,layout):
+        self.layout=layout
+        self.sources={}
+        self.cache={}
+    def source(self,room):
+        if room not in self.sources:self.sources[room]=Source(self.layout,room)
+        return self.sources[room]
+
+    def compose(self,refs,scale):
+        key=(tuple(refs),scale)
+        if key in self.cache:return self.cache[key]
+        if len(refs)>16:raise ValueError("Too many visible field objects")
+        blobs=bytearray(8)
+        headers=bytearray()
+        bones=bytearray()
+        meta=bytearray(struct.pack("<HH",4+8*len(refs),len(refs)))
+        textures=None
+        moved={}
+        for i,(room,ident) in enumerate(refs):
+            source=self.source(room)
+            model=source.models[ident]
+            if model.texture:
+                if textures is not None and textures!=model.texture:raise ValueError(f"Conflicting texture sheets on {refs}")
+                textures=model.texture
+            h=bytearray(model.header)
+            body=bytearray(model.body)
+            meta.extend(model.meta)
+            struct.pack_into("<H",h,2,scale)
+            put(h,4,48*(len(refs)-i)+len(bones))
+            for field,old in model.pointers.items():
+                if (room,old) not in moved:
+                    moved[room,old]=len(blobs)
+                    blobs.extend(source.data[old:source.ends[old]])
+                put(body,field,0x80000000+moved[room,old])
+            headers.extend(h)
+            bones.extend(body)
+        if textures is None:textures=struct.pack("<II",20,0)+bytes(12)
+        start=len(blobs)
+        # Use the same GPU allocation class as the nine-hero field plus two NPCs.
+        blobs.extend(struct.pack("<4I",0x80000000+start,len(refs),16+len(headers)+len(bones),294736))
+        blobs.extend(headers)
+        blobs.extend(bones)
+        blobs.extend(textures)
+        put(blobs,0,len(blobs))
+        put(blobs,4,start)
+        result=(bytes(meta),compress(blobs))
+        self.cache[key]=result
+        return result
+
+    def assign(self,room,refs):
+        field=self.layout[room]
+        info,bsx=self.compose(refs,field.ev.scale)
+        field.map.sections[6]=info
+        field.ev.numModels=len(refs)
+        field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]
+        self.layout.install(room,"BSX",bsx)
+

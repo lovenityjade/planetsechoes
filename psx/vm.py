@@ -14,6 +14,12 @@ def setb(bank,index,value):return bytes([0x80,bank<<4,index,value])
 def setw(bank,index,value):return bytes([0x81,bank<<4,index])+u16(value)
 def bit(bank,index,number,on=True):return bytes([0x82 if on else 0x83,bank<<4,index,number])
 def add(bank,index,value=1):return bytes([0x85,bank<<4,index,value])
+def addw(bank,index,value=1):return bytes([0x86,bank<<4,index])+u16(value)
+def number(bank,index,slot=0,window=0):return bytes([0x41,bank,window,slot,index])
+def money(amount):return bytes([0x39 if amount>=0 else 0x3a,0])+abs(amount).to_bytes(4,'little')
+def place(x,y,tri,d=0):return b'\xa6\0\0'+u16(x)+u16(y)+u16(tri)+bytes([0xb3,0,d])
+def movie(n):return bytes([0xf8,n,0xf9])
+def game(n,landing,style=0):return bytes([0x20])+jump(*landing)[1:-1]+bytes([style,n])
 def party(ids):
     if not 1<=len(ids)<=3:raise ValueError('Party must have 1 to 3 members')
     return bytes([0xca])+bytes(ids).ljust(3,b'\xff')
@@ -53,6 +59,25 @@ class Script:
         struct.pack_into('<H',self.buf,addr,len(self.buf)-addr)
 
     @contextmanager
+    def word(self,bank,index,op,value):
+        self.emit(0x19,bank<<4,u16(index),u16(value),op)
+        addr=len(self.buf)
+        self.emit(0,0)
+        yield
+        struct.pack_into('<H',self.buf,addr,len(self.buf)-addr)
+
+    def test(self,flag,on=True):
+        bank,index,n=flag
+        return self.when(bank,index,9 if on else 10,n)
+
+    def select(self,options,*,title=None,**kwargs):
+        """Jump directly on match, before a nested menu can change the answer."""
+        self.ask([name for name,_ in options],title=title,**kwargs)
+        for i,(_,label) in enumerate(options,1 if title else 0):
+            with self.when(5,kwargs.get('index',240),0,i):self.goto(label)
+        return self.goto(options[-1][1])
+
+    @contextmanager
     def key(self,mask):
         self.emit(0x31,u16(mask))
         addr=len(self.buf)
@@ -63,6 +88,7 @@ class Script:
     def string(self,text):
         raw=encode(text,True,False)
         if raw not in self.texts:self.texts.append(raw)
+        if len(self.texts)>256:raise ValueError('Field string table exceeds a byte')
         return self.texts.index(raw)
 
     def dialog(self,lines,width=274,top=12,window=0):
@@ -77,7 +103,7 @@ class Script:
 
     def ask(self,options,*,index=240,title=None,**kwargs):
         first=1 if title else 0
-        n=self.dialog(([title] if title else [])+['    '+i for i in options],**kwargs)
+        n=self.dialog(([title] if title else [])+['{CHOICE}'+i for i in options],**kwargs)
         return self.emit(0x48,5,kwargs.get('window',0),n,first,first+len(options)-1,index)
 
     def build(self):

@@ -1,7 +1,8 @@
 """Edit FFVII field bytecode; maintain the original models, walkmesh and backgrounds."""
 from io import BytesIO
+import struct
 from .ff7.field import MapData, instructionSize
-from .vm import Script
+from .compress import compress
 
 class Field:
     def __init__(self,disc,name):
@@ -30,7 +31,7 @@ class Field:
         self.set(i,0,init+b'\0'+tick)
         if talk:self.set(i,1,talk)
 
-    def write(self):
+    def binary(self):
         e=self.ev
         base=32+len(e.actorNames)*72+len(e.extras)*4
         e.actorScripts=[[base]*32 for _ in e.actorNames]
@@ -43,9 +44,17 @@ class Field:
             i,k=key
             e.actorScripts[i][k]=cache[script]
         self.map.setEventSection(e)
-        out=BytesIO()
-        self.map.writeToFile(out)
-        binary=out.getvalue()
+        pos=self.map.basePointer
+        raw=bytearray()
+        for section in self.map.sections:
+            raw.extend(struct.pack('<I',pos))
+            pos+=len(section)
+        raw.extend(b''.join(self.map.sections))
+        if len(raw)>0x13000:raise ValueError(f'{self.name} would exceed decompression space')
+        return compress(raw)
+
+    def write(self):
+        binary=self.binary()
         self.disc.replace(self.path,binary)
         return len(binary)
 
