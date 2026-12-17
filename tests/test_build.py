@@ -33,11 +33,29 @@ def test_generate_and_package(tmp_path):
     progress=[]
     output=tmp_path/"secret"
     source=list(ROOT.glob("ff7-?.bin"))
-    o=dict(race=True,spoilers="Full",limited_stock=True,shopsanity="Cheap")
+    o=dict(race=True,spoilers="Full",limited_stock=True,shopsanity="Cheap",
+           sephiroth=True,sapphire=True,red_army=True)
     report=build(source,output,"Jade",o,lambda s,p:progress.append(p))
     assert report["sectors"]<=LIMIT
     assert report["sha256"]==sha(next(output.glob("*.bin")))
     assert report["hash"]==generate("Jade",o).seal
+    from psx.archive import Kernel,Scenes
+    from psx.legends import SAPPHIRE,ARMY,SPELL,SUPERNOVA
+    from psx.ff7.ff7text import decodeField
+    with Disc(next(output.glob("*.bin"))) as game:
+        k=Kernel(game.read("INIT/KERNEL.BIN"))
+        s=Scenes(game.read("BATTLE/SCENE.BIN"))
+        for part,id in ((18,SPELL),(23,SUPERNOVA)):
+            names=k.parts[part]
+            pos=struct.unpack_from("<H",names,id*2)[0]
+            assert decodeField(names[pos:])=="Supernova"
+        for form,n,name in ((SAPPHIRE,1,"Sapphire Weapon"),(ARMY,4,"Red Chocobo")):
+            entry=s.entries[form//4]
+            members=[entry[i:i+2] for i in range(0x118,0x178,16)]
+            assert members[:n]==[entry[:2]]*n and members[n:]==[b"\xff\xff"]*(6-n)
+            assert decodeField(entry[0x298:0x2b8])==name
+        assert k.parts[5][127*44+14]&1
+        assert k.parts[8][20*SUPERNOVA+14]==SPELL
     assert not (output/"seed.json").exists() and not (output/"spoiler.json").exists()
     assert "rewards" not in json.loads((output/"tracker.json").read_text())
     with pytest.raises(FileExistsError):build(source,output,"Jade",o)

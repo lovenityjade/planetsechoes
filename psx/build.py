@@ -9,7 +9,7 @@ import zipfile
 from engine.data import VERSION, BOSSES
 from engine.plan import generate
 from engine.settings import parse_flags,parse_envelope,envelope,canonical
-from . import combat,party,shops,title,world,state,battle,equipment
+from . import combat,party,shops,title,world,state,battle,equipment,legends
 from .archive import Kernel,Scenes
 from .base import make_cue
 from .disc import Disc,LIMIT,RAW,check_sectors,sha
@@ -26,6 +26,7 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     if len(kernel.parts)!=27 or len(scenes.entries)!=256:raise ValueError("Unexpected game revision")
     equipment.edit(kernel,p.o)
     if p.o["chair"]:equipment.install_chair(d)
+    legends.install(d,kernel,scenes,p.o)
     combat.edit_equipment(kernel,p.o,p.digest)
     party.initial(kernel,p)
     p.references=battle.references(scenes)

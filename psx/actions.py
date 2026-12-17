@@ -125,9 +125,11 @@ def fight(s,plan,formation,leave,*,escape=False,reference=0):
     s.emit(0x22,flags.to_bytes(4,"little"),battle(formation),0x23,6,228)
     s.emit(setb(3,218,0),0x80,0x33,219,225)
     if plan.o["permadeath"]:refresh(s,plan.o)
-    # The return word, including the escaped bit, is authoritative.
-    with s.word(6,228,6,0x1001):
-        s.message("Battle not won. Try again.").goto(leave)
+    # The US main loop tests bit 3 for escape and bit 0 for defeat.
+    # A real L1+R1 escape leaves 0008 in the result at 800707be.
+    with s.word(6,228,6,9):
+        if not escape:s.message("Battle not won. Try again.")
+        s.goto(leave)
 
 def gate(s,keys,failure,trick="",simulated=False):
     for k in keys:

@@ -116,7 +116,8 @@ def field_config(p):
     return bytes([["Average","Highest","Original","Random"].index(o["recruitment_level"]),
         o["level_cap"],o["permadeath"],o["showdown"],o["last_standing"],o["party_size"],
         *(o[k] for k in ("one_hp","no_limits","progressive_materia","auto_sort","fast_battle",
-                         "instant_text","remember_cursor","lava","ironman","no_duplication"))])
+                         "instant_text","remember_cursor","lava","ironman","no_duplication",
+                         "sapphire","red_army"))])
 
 def patch_field(layout,rooms,plan):
     dst=layout.overlay.data
@@ -126,7 +127,7 @@ def patch_field(layout,rooms,plan):
     if plan.o["sephiroth"]:
         from .archive import Kernel
         from .party import secret_member
-        dst[CONFIG+16:CONFIG+148]=secret_member(Kernel(layout.d.read("INIT/KERNEL.BIN")))
+        dst[CONFIG+32:CONFIG+164]=secret_member(Kernel(layout.d.read("INIT/KERNEL.BIN")))
     ptr=0x40228+4*0x5f
     if struct.unpack_from("<I",dst,ptr)[0]!=0x800c0be8:raise ValueError("Unexpected field NOP handler")
     payload_bytes=payload("field")

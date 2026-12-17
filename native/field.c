@@ -3,6 +3,7 @@
 typedef struct {
     u8 recruitment,cap,perma,showdown,replace,capacity,onehp,no_limits;
     u8 progressive,sort,fast,text,cursor,lava,ironman,no_duplication;
+    u8 sapphire,army;
 } Options;
 #define CFG (*(volatile const Options*)0x800dc680)
 #define BYTES ((volatile u8 *)0x8009c6e4u)
@@ -144,11 +145,19 @@ void roster(void){
     }
     for(int i=0;i<3;i++)EV[240+i]=MEMBER(i)==255?254:MEMBER(i);
 }
-static void steps(void) {
-    if(!CFG.lava)return;
+__attribute__((noinline)) static void steps(void) {
     u32 xy=WORD(198)|((u32)WORD(200)<<16);
     if(xy==*(volatile u32*)&EV[244])return;
     *(volatile u32*)&EV[244]=xy;
+    if((CFG.sapphire||CFG.army)&&!EV[226]){
+        /* One draw per moving sample. Mix a persistent counter and the
+         * seed so pacing in the same place cannot force a specific roll. */
+        u32 roll=(++WORD(214)^*(volatile u32*)&EV[208]^xy)*0x9e3779b1u;
+        roll^=roll>>16;
+        if(CFG.sapphire&&!(EV[173]&8)&&!(roll&32767))EV[226]=1;
+        else if(CFG.army&&!(EV[173]&16)&&(roll&8191)==1)EV[226]=2;
+    }
+    if(!CFG.lava)return;
     for(int i=0;i<3;i++){
         unsigned id=MEMBER(i);
         if(!playable(id))continue;
@@ -191,7 +200,7 @@ __attribute__((section(".entry"))) int entry(void) {
         place_members();
     }
     if(op==6&&!SECRET){
-        volatile const u8 *initial=(volatile const u8*)0x800dc690;
+        volatile const u8 *initial=(volatile const u8*)0x800dc6a0;
         for(unsigned i=0;i<132;i++)*extra(i)=initial[i];
         EV[169]=1;
     }

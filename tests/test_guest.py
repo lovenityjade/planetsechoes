@@ -205,6 +205,22 @@ def test_sort_settings_and_lava():
         g.call("entry")
         assert g.get(SAVES+44,2)==hp
 
+@pytest.mark.parametrize("name,mode,mask,value",[("sapphire",1,32767,0),("red_army",2,8191,1)])
+def test_rare_movement_roll(name,mode,mask,value):
+    def match(i):
+        roll=((1^i)*0x9e3779b1)&0xffffffff
+        return (roll^(roll>>16))&mask==value
+    xy=next(i for i in range(1,1<<20) if match(i))
+    for enabled,won in ((False,False),(True,False),(True,True)):
+        g=on_field(**{name:enabled},frequency=0)
+        g.set(EV+173,(4<<mode) if won else 0,1)
+        g.set(EV+198,xy)
+        for _ in range(2):
+            g.set(EV+236,1,1)
+            g.call("entry")
+            assert g.get(EV+226,1)==(mode if enabled and not won else 0)
+            assert g.get(EV+214,2)==int(enabled)
+
 def in_battle(**options):
     from psx.battle import config
     g=Guest("battle")
@@ -466,7 +482,7 @@ def test_guest_switch_preserves_all_nine_records():
     g=on_field(sephiroth=True)
     records=[bytes([i])+bytes((i*31+k)%256 for k in range(131)) for i in range(11)]
     for i in range(9):g.write(SAVES+132*i,records[i])
-    g.write(0xdc690,records[10])
+    g.write(0xdc6a0,records[10])
     def change(op):
         g.set(EV+236,op,1)
         g.call("entry")

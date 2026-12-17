@@ -5,7 +5,7 @@ from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
-from . import state as st,travel,menus,events,actions,atlas,ledger
+from . import state as st,travel,menus,events,actions,atlas,ledger,legends
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates
 from .layout import Layout
 from .native import patch_field
@@ -52,7 +52,9 @@ def npc(field,i,point,command,*,opened=None,chest=False):
     s.label("hold").emit(wait(12)).goto("hold")
     field.actor(i+1,init,s.build(),setb(5,239,command))
 
-def loop(s,commands,room,options):
+def loop(s,commands,room,p):
+    options=p.o
+    hunt=options["sapphire"] or options["red_army"]
     s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
     actions.refresh(s,options)
     s.label("release").emit(wait(1))
@@ -63,15 +65,20 @@ def loop(s,commands,room,options):
         s.emit(add(3,st.LINK_TICKS))
         with s.when(3,st.LINK_TICKS,0,30):
             s.emit(setb(3,st.LINK_TICKS,0),0x75,0x44,0x44,0,198,200,202,204,st.invoke(1))
-    if options["lava"]:tick()
+    if options["lava"] or hunt:tick()
     else:
         with s.test(st.COMPANION):tick()
+    if hunt:
+        with s.when(3,226,1,0):s.goto("special")
     with s.key(128,held=True):s.goto("menu")
     with s.key(8,held=True):s.goto("ledger")
     for i,target in enumerate(commands,1):
         with s.when(5,239,0,i):
             s.emit(setb(5,239,0),0x33,1,0x4a,1).goto(target)
     s.goto("idle")
+    if hunt:
+        s.label("special")
+        legends.check(s,p)
 
 def opening(layout,t,plan):
     field=layout[116]
@@ -115,7 +122,7 @@ def crew(layout,t,p,cast,songs):
             s.emit(wait(18))
             with s.when(3,st.WELCOME,0,0):
                 s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
-            loop(s,["mission","flight","menu"],room,p.o)
+            loop(s,["mission","flight","menu"],room,p)
             if room==72:menus.bridge(s,p,t)
             else:
                 s.label("menu")
@@ -220,7 +227,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         c=p.checks[i]
         if c.kind=="game":
             with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
-    loop(s,commands,room,p.o)
+    loop(s,commands,room,p)
     menus.local_menu(s,p,t,room,key,all_checks)
     if room==menus.contact(key):menus.contact_menu(s,p,t,key)
     events.extras(s,p,t,room,key)
