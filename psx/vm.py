@@ -78,8 +78,8 @@ class Script:
         return self.goto(options[-1][1])
 
     @contextmanager
-    def key(self,mask):
-        self.emit(0x31,u16(mask))
+    def key(self,mask,held=False):
+        self.emit(0x30 if held else 0x31,u16(mask))
         addr=len(self.buf)
         self.emit(0)
         yield
@@ -104,6 +104,7 @@ class Script:
     def ask(self,options,*,index=240,title=None,**kwargs):
         first=1 if title else 0
         n=self.dialog(([title] if title else [])+['{CHOICE}'+i for i in options],**kwargs)
+        if not getattr(self.texts,'remember',False):self.emit(setb(5,index,first))
         return self.emit(0x48,5,kwargs.get('window',0),n,first,first+len(options)-1,index)
 
     def build(self):

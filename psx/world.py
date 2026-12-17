@@ -1,35 +1,228 @@
-from .fields import Field
-from .vm import Script, setb, setw, bit, add, jump, party, wait, item, materia, battle
+"""Compile a self-contained adventure from the authenticated North American fields."""
+from collections import defaultdict
+import struct
+from engine.data import AREAS, HEROES, BATTLE_LOBBY
+from engine.plan import Plan,generate
+from engine.settings import stream
+from .vm import Script,wait,jump,add,setb,bit,place,u16,number
+from . import state as st,travel,menus,events,actions
+from .terrain import DECK,Terrain,Mesh,connect,marker,gates
+from .layout import Layout
+from .native import patch_field
+from .models import Cast,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
 
-def apply(disc,settings,seed):
-    start=Field(disc,'MD1STIN')
-    start.ev.extras=[]
-    s=Script(start.text)
+def theme(field):
+    return next((x for x in field.ev.extras if x[:4]==b"AKAO" and len(x)>80),None)
+
+def music(field,key,plan,alternatives):
+    song=theme(field)
+    if plan.o["random_music"] and alternatives:
+        song=stream(plan.o["cosmetic_seed"] or plan.digest,"music/"+key).choice(alternatives)
+    if not song:song=alternatives[0]
+    field.ev.extras=[song]
+
+def controller(s,location,o,*,allow_gates=False):
+    out=Script(s.texts)
+    out.emit(0x43,s.string(location),0x71,1,0xd2,int(not allow_gates),0x33,0,0x4a,0,0xf0,0)
+    if o["frequency"]:
+        with out.test(st.OPTION["encounters"]):out.emit(0x71,0)
+    return out.build()
+
+def player(field,plan):
+    for i in range(9):
+        init=bytes([0xa1,i,0xa0,PARTY_BCX.index(i)])
+        if plan.o["fast_field"]:init+=bytes([0xb2,0])+u16(1536)
+        field.actor(i+1,init)
+
+def npc(field,i,point,command,*,opened=None,chest=False):
+    talk_range=max(48,min(720,field.ev.scale//2))
+    init=bytes([0xa1,i])+place(*point)+bytes([0xd6,0])+u16(talk_range)+bytes([0xc7,1,0x7e,0,0xa4,1])
+    s=Script(field.text)
+    s.label("loop")
+    if opened:
+        if chest:s.emit(0xbc,0,0,0,1)
+        with s.test(opened):s.goto("done")
+        s.label("monitor").emit(wait(2))
+        with s.test(opened,False):s.goto("monitor")
+        if chest:s.emit(0xbc,0,0,29,1)
+        s.label("done").emit(0x7e,1)
+        if chest:s.emit(0xbc,0,29,29,1)
+        else:s.emit(0xa4,0)
+    s.label("hold").emit(wait(12)).goto("hold")
+    field.actor(i+1,init,s.build(),setb(5,239,command))
+
+def loop(s,commands):
+    s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0)
+    s.label("release").emit(wait(1))
+    for key in (128,8):
+        with s.key(key,held=True):s.goto("release")
+    s.label("idle").emit(wait(1))
+    with s.key(128,held=True):s.goto("menu")
+    with s.key(8,held=True):s.goto("ledger")
+    for i,target in enumerate(commands,1):
+        with s.when(5,239,0,i):
+            s.emit(setb(5,239,0),0x33,1,0x4a,1).goto(target)
+    s.goto("idle")
+
+def opening(layout,t,plan):
+    field=layout[116]
+    field.ev.extras=[]
+    s=Script(field.text)
     n=s.string("Midgar")
-    init=bytes([0x43,n,0x71,1,0x33,1,0x4a,1])
-    s.emit(wait(5),party([0]),0xcd,1,0,0xcf,0,0x3f,bit(1,69,0),jump(72,-369,-3911,14,100))
-    start.actor(0,init,s.build())
-    start.actor(1,bytes.fromhex('a100a000a50000470e286b36011900b30080'))
-    start.write()
-    deck=Field(disc,'FSHIP_25')
-    deck.ev.extras=[deck.ev.extras[0]]
-    s=Script(deck.text)
-    n=s.string('Highwind')
-    init=bytes([0x43,n,0x71,1,0xd2,1,0x33,0,0x4a,0,0xf0,0])
-    s.emit(wait(25)).message("Welcome to Planet's Echoes!\nPress Square to plan a flight.")
-    s.label('wait').emit(wait(1))
-    with s.key(128):s.goto('board')
-    s.goto('wait').label('board').emit(0x33,1)
-    s.ask(['Return to deck','Open a chest','Recruit Barret','Battle','Save'],title='Highwind')
-    with s.when(5,240,0,2):s.emit(item(0,5)).message('Found 5 Potions!')
-    with s.when(5,240,0,3):s.emit(0xcd,1,1,0xc8,1).message('Barret joined!')
-    with s.when(5,240,0,4):s.emit(battle(301))
-    with s.when(5,240,0,5):s.emit(0x49,0,14,0)
-    s.emit(0x33,0).goto('wait')
-    deck.actor(0,init,s.build())
-    for i in range(6,14):deck.actor(i,deck.initial(i))
-    for i in (14,15,16):
-        msg=Script(deck.text).message('Our next stop is Kalm.')
-        deck.actor(i,deck.initial(i),talk=msg.build())
-    deck.write()
+    start=bytes([0x43,n,0x71,1,0x33,1,0x4a,1,0xd2,1])
+    s.emit(wait(5))
+    actions.start_party(s,plan)
+    if plan.o["opening"]:events.optional_movie(s,53,"Opening","open")
+    dest=DECK if plan.start=="Highwind" else t.points[AREAS[plan.start].entry]
+    s.emit(jump(*dest))
+    field.actor(0,start,s.build())
+    field.actor(1,bytes.fromhex("a100a000a50000470e286b36011900b30080"))
+    layout.install(116)
+
+def crew(layout,t,p,cast,songs):
+    for n in (74,768):t.points[n]=(n,*Mesh(layout[n]).landing([]))
+    for room in (72,74,768):
+        field=layout[room]
+        mesh=Mesh(field)
+        if room!=72:t.points[room]=(room,*mesh.landing([]))
+        title={72:"Highwind",74:"Crew quarters",768:"Heart of the Crater"}[room]
+        music(field,title,p,songs)
+        s=Script(field.text)
+        init=field.background()+controller(s,title,p.o)
+        if room==768:
+            cast.assign(room,party_models())
+            player(field,p)
+            s.emit(wait(16))
+            events.ending(s,p,t)
+        else:
+            cast.assign(room,party_models()+[(72,8),(72,9),(72,10)])
+            player(field,p)
+            start=t.points[room][1:]
+            used=[start]
+            for i in range(3):
+                pos=mesh.target(start,used,field.ev.scale,near=i==0)
+                used.append(pos)
+                npc(field,9+i,pos,1+i)
+            s.emit(wait(18))
+            with s.when(3,st.WELCOME,0,0):
+                s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
+            loop(s,["mission","flight","menu"])
+            if room==72:menus.bridge(s,p,t)
+            else:
+                s.label("menu")
+                s.select([("Back to bridge","bridge"),("Flight routes","flight"),("Mission briefing","mission"),
+                          ("Crew tracker","ledger"),("Back","resume")],title=actions.heading(title))
+                s.label("bridge").emit(jump(*DECK))
+                menus.flight(s,p,t)
+                menus.contracts(s,p,"menu")
+                menus.tracker_link(s,room)
+        field.actor(0,init,s.build())
+        layout.install(room)
+
+def encounters(field,p,room,area):
+    options=p.o
+    rate=options["frequency"]
+    data=bytearray(field.map.sections[5])
+    for k in (0,24):
+        if rate==0:data[k]=0
+        if data[k]==0:continue
+        data[k+1]=min(255,max(1,round(data[k+1]*100/max(rate,1))))
+        rng=stream(p.digest,"encounters/"+str(room)+"/"+str(k))
+        if options["enemizer"] or options["tonberries"]:
+            for i in range(10):
+                loc=k+2+2*i
+                original=struct.unpack_from("<H",data,loc)[0]
+                if original>>10:
+                    choice=738 if options["tonberries"] else rng.choice(BATTLE_LOBBY)
+                    struct.pack_into("<H",data,loc,(original&0xfc00)|choice)
+    field.map.sections[5]=data
+
+def destination(layout,t,p,room,key,all_checks,cast,songs):
+    a=AREAS[key]
+    landing=t.points[room]
+    field=layout[room]
+    scale=field.ev.scale
+    mesh=t.meshes[room]
+    t.gates(room,p.routes)
+    encounters(field,p,room,key)
+    music(field,str(room),p,songs)
+    slots=[i for i in all_checks if p.checks[i].room==room]
+    refs=party_models()
+    objects=[]
+    commands=[]
+    def add_actor(model,action,opened=None,chest=False,near=False):
+        point=mesh.target(landing[1:],[landing[1:],*(z[0] for z in objects)],scale,near=near)
+        refs.append(model)
+        objects.append((point,opened,chest))
+        commands.append(action)
+    if room==menus.contact(key):
+        add_actor(CONTACTS.get(key,(72,8)),"contact",near=True)
+    for i in slots:
+        c=p.checks[i]
+        if c.kind in ("ground","chest"):
+            r=p.rewards[c.id]
+            model=CHEST if c.kind=="chest" else (ORB if r.kind=="materia" else POTION)
+            if model==CHEST and len(refs)>9:
+                if any(len(cast.source(n).models[j].texture)>20 for n,j in refs[9:]):model=POTION
+            add_actor(model,c.id,st.done(i),model==CHEST)
+        if c.kind=="recruit":
+            # Visually anonymous rendezvous until the player talks to the traveler.
+            add_actor((335,10),c.id,st.done(i))
+    if room==311 and p.o["zack_prayer"]:add_actor((311,6),"Zack")
+    if room==181 and p.o["zack_prayer"] and not p.o["legends"]:add_actor((438,1),"Ghost")
+    if room==a.entry:
+        for name,dest in p.secrets.items():
+            if dest==key and name not in ("Zack","Ghost"):
+                model={"Sephiroth":(311,5),"Reno":(515,9),"Rude":(515,10),"Elena":(515,11),
+                       "Tseng":(72,10),"Silver Chocobo":(343,3)}[name]
+                if len(cast.source(model[0]).models[model[1]].texture)>20 and any(
+                  len(cast.source(n).models[j].texture)>20 for n,j in refs[9:]):model=(335,9)
+                add_actor(model,"hidden/"+name)
+    cast.assign(room,refs)
+    player(field,p)
+    for j,(point,opened,is_chest) in enumerate(objects):
+        npc(field,9+j,point,j+1,opened=opened,chest=is_chest)
+    s=Script(field.text)
+    title=next(n for i,n in a.rooms if i==room)
+    init=field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=True)
+    s.emit(wait(5))
+    route=p.routes[key]
+    if not route.shortcut:actions.gate(s,route.needs,"home")
+    with s.test(st.VISITED[key],False):
+        s.emit(bit(*st.VISITED[key]),st.plus("visits"))
+        if a.group=="North":s.emit(st.plus("northern"))
+        if p.o["entrances"]!="Vanilla":s.message(actions.heading(a.name)+"\nRoute from "+AREAS[route.origin].name)
+    for i in slots:
+        c=p.checks[i]
+        if c.kind=="game":
+            with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
+    loop(s,commands)
+    menus.local_menu(s,p,t,room,key,all_checks)
+    if room==menus.contact(key):menus.contact_menu(s,p,t,key)
+    events.extras(s,p,t,room,key)
+    for i in slots:actions.check(s,p,i,landing,"resume")
+    field.actor(0,init,s.build())
+    layout.install(room)
+
+def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True):
+    if not isinstance(plan,Plan):plan=generate(seed,plan)
+    layout=Layout(disc)
+    t=Terrain(layout,plan.routes)
+    for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
+    cast=Cast(layout)
+    songs=[song for n in (335,72,541,125,353,428,311,617,450,284,525,557) if (song:=theme(layout[n]))]
+    index=defaultdict(list)
+    for i,c in enumerate(plan.checks):index[c.area].append(i)
+    opening(layout,t,plan)
+    crew(layout,t,plan,cast,songs)
+    progress(.08)
+    for j,(room,key) in enumerate(t.locations.items()):
+        try:destination(layout,t,plan,room,key,index[key],cast,songs)
+        except Exception as exc:raise ValueError(f"Field {room} {key}: {exc}") from exc
+        progress(.08+.62*(j+1)/len(t.locations))
+    if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
+    patch_field(layout)
+    stats=layout.finish()
+    progress(1)
+    return stats
 

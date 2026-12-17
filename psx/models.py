@@ -83,7 +83,7 @@ class Cast:
         for i,(room,ident) in enumerate(refs):
             source=self.source(room)
             model=source.models[ident]
-            if model.texture:
+            if model.texture and len(model.texture)>20:
                 if textures is not None and textures!=model.texture:raise ValueError(f"Conflicting texture sheets on {refs}")
                 textures=model.texture
             h=bytearray(model.header)
@@ -118,4 +118,16 @@ class Cast:
         field.ev.numModels=len(refs)
         field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]
         self.layout.install(room,"BSX",bsx)
+
+
+CONTACTS={
+    "cosmo":(541,8),"kalm":(335,7),"farm":(345,3),"mine":(330,6),"fort":(356,9),
+    "junon":(429,7),"underwater":(405,8),"slums":(154,6),"reactor":(117,2),
+    "church":(189,5),"market":(210,4),"highway":(117,4),"corel":(450,10),"prison":(511,8),
+    "saucer":(502,13),"gongaga":(335,7),"gi":(546,9),"nibel":(284,10),"rocket":(558,9),
+    "pagoda":(586,13),"temple":(600,9),"bone":(617,4),"cliff":(686,8),
+    "crater":(744,1),"weapons":(72,8),"maze":(700,8),"mideel":(712,9),
+}
+def party_models():
+    return [(BASE_MODELS,j) for j in range(9)]
 

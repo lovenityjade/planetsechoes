@@ -4,6 +4,9 @@ import struct
 from .ff7.field import MapData, instructionSize
 from .compress import compress
 
+class Dialogues(list):
+    remember=False
+
 class Field:
     def __init__(self,disc,name):
         self.disc=disc
@@ -14,7 +17,7 @@ class Field:
         self.old=self.ev.scriptCode
         self.original=[row[:] for row in self.ev.actorScripts]
         self.scripts={}
-        self.text=[]
+        self.text=Dialogues()
         self.ev.stringData=self.text
 
     def initial(self,i):
@@ -23,6 +26,17 @@ class Field:
         while self.old[pos]:
             pos+=instructionSize(self.old,pos)
         return bytes(self.old[offset:pos])
+
+    def background(self):
+        """Retain constant layer masks, without running cutscene conditionals."""
+        out=bytearray()
+        for addresses in self.original:
+            pos=addresses[0]-self.ev.scriptBaseAddress
+            while pos+2<len(self.old) and self.old[pos] in (0xe0,0xe1,0xe4,0xe5) and self.old[pos+1]==0:
+                n=instructionSize(self.old,pos)
+                out.extend(self.old[pos:pos+n])
+                pos+=n
+        return bytes(out)
 
     def set(self,i,slot,content):
         self.scripts[(i,slot)]=bytes(content)+b'\0'

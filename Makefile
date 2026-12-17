@@ -19,3 +19,6 @@ test: .tmp/libsector.so
 	$(PYTHON) tracker/test_tracker.py
 audit: .tmp/libsector.so
 	$(PYTHON) -m psx.audit .tmp/pristine/ff7-?.bin > .tmp/audit.json
+.PHONY: native
+native: .tmp/libsector.so
+	$(PYTHON) -m psx.native

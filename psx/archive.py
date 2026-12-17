@@ -5,7 +5,7 @@ from zopfli.gzip import compress as squeeze
 def pack(data,tight=False):
     raw=bytes(data)
     if tight:
-        result=squeeze(raw,numiterations=5)
+        result=squeeze(raw,numiterations=1,blocksplitting=False)
     else:
         enc=zlib.compressobj(9,zlib.DEFLATED,31,6)
         result=enc.compress(raw)+enc.flush()
