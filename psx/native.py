@@ -14,6 +14,7 @@ MODULES={"field":(FIELD_BASE+CLOCK_SLOT,24*24-8),
          "companion":(FIELD_BASE+LINK_SLOT,23*24-16),
          "tracker":(0x801d0000,0x9000),
          "battle":(0x800d1540,0x324f0-0x31540),
+         "results":(0x801b2000,0x4000),
          # Shop IDs 76 through 99 are unreachable from this edition's fields.
          "shop":(0x801d6000,0x854)}
 def build(name):

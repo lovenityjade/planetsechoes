@@ -47,7 +47,7 @@ def plus(key,n=1):return addw(4,COUNTS[key],n)
 def show(key,slot=0):return number(4,COUNTS[key],slot)
 def clear(seed,encounters):
     raw=bytearray()
-    for bank,lo,hi in ((4,96,206),(4,208,248),(12,128,256),(2,64,72)):
+    for bank,lo,hi in ((4,96,206),(4,208,248),(12,96,256),(2,64,72)):
         for i in range(lo,hi,2):raw.extend(setw(bank,i,0))
     for i,b in enumerate(b"PE"+bytes.fromhex(seed[:8])):raw.extend(setb(3,SEAL+i,b))
     if encounters:raw.extend(bit(*OPTION["encounters"]))

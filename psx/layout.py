@@ -9,6 +9,10 @@ from .fields import Field
 FIELD="FIELD/FIELD.BIN"
 WORLD="WORLD/WORLD.BIN"
 SCUS="SCUS_941.63"
+YAMADA="INIT/YAMADA.BIN"
+OVERLAYS={FIELD:(SCUS,0x39524),WORLD:(SCUS,0x3952c),
+          "BATTLE/BATTLE.X":(YAMADA,40),"BATTLE/BATINI.X":(YAMADA,48),
+          "BATTLE/BATRES.X":(YAMADA,64)}
 
 class Overlay:
     def __init__(self,d,name):
@@ -22,16 +26,17 @@ class Overlay:
 
     def write(self):
         extent=self.d[self.name]
+        header=struct.pack("<I",len(self.data))+self.header[4:]
         for squeeze in (False,True):
-            raw=self.header+pack(self.data,squeeze)
+            raw=header+pack(self.data,squeeze)
             if len(raw)<=extent.size:break
         if unpack(raw[8:])!=self.data:raise ValueError("Bad overlay encoding")
         if len(raw)>extent.size:
-            if self.name not in (FIELD,WORLD):raise ValueError(f"{self.name} exceeds overlay budget")
-            address={FIELD:0x39524,WORLD:0x3952c}[self.name]
+            if self.name not in OVERLAYS:raise ValueError(f"{self.name} exceeds overlay budget")
+            index,address=OVERLAYS[self.name]
             install(self.d,extent,raw)
             current=self.d[self.name]
-            self.d.patch(SCUS,address,struct.pack("<II",current.lba,current.size),
+            self.d.patch(index,address,struct.pack("<II",current.lba,current.size),
                          expect=struct.pack("<II",extent.lba,extent.size))
         else:self.d.replace(self.name,raw)
         return len(raw)

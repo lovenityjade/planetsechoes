@@ -8,5 +8,6 @@ pyelftools==0.33
 pytest==9.2.0
 python-multipart==0.0.36
 python-xlib==0.33
+unicorn==2.1.4
 ziglang==0.14.1
 zopfli==0.4.3

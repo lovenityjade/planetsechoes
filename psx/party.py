@@ -8,6 +8,11 @@ START_WEAPONS=(0,32,16,62,48,87,101,114,73)
 START_ARMOR=(0,0,0,0,3,4,1,6,6)
 HP=(218,222,219,177,221,201,210,202,223)
 MP=(19,15,16,23,17,18,19,18,15)
+def limit_order(seed,i):
+    slots=[0,3,6,9] if i==7 else [0,3] if i==6 else [0,1,3,4,6,7,9]
+    stream(seed,f"limits/{i}").shuffle(slots)
+    return slots
+
 def rank(n):
     return max(0,min(7,(n-1)//10 if n<=60 else (n-61)//20+6))
 
@@ -76,8 +81,7 @@ def initial(kernel,plan):
         if o["no_limits"]:rec[34:36]=b"\0\0"
         if o["random_limits"] and not o["no_limits"]:
             # Limit sets have slots 0/1, 3/4, 6/7, and 9. Vincent learns one per tier.
-            slots=[0,3,6,9] if i==7 else [0,3] if i==6 else [0,1,3,4,6,7,9]
-            tier=rng.choice(slots)
+            tier=limit_order(plan.digest,i)[0]
             rec[14]=tier//3+1
             struct.pack_into("<H",rec,34,1<<tier)
         struct.pack_into("<HHHH",rec,44,hp,hp,mp,mp)

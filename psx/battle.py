@@ -5,12 +5,40 @@ from .native import payload,symbol
 from .title import jump,words
 from .archive import Scenes
 from .combat import enemy_ids
+from .party import limit_order
 from engine.data import BOSSES
 
 BATTLE="BATTLE/BATTLE.X"
 PAD=0x31530
 CONFIG=0x324f0
 OPTIONS=("one_hp","frogs","showdown","boss_sense","permadeath","fast_battle")
+BATRES="BATTLE/BATRES.X"
+
+def result_config(p):
+    o=p.o
+    return bytes([o["exp_split"]=="Divide",o["shared_exp"],o["level_cap"],
+        o["one_hp"],o["tax"],o["permadeath"],o["no_limits"],o["random_limits"]])+b"".join(
+        bytes(limit_order(p.digest,i)).ljust(8,b"\xff") for i in range(9))
+
+def results(d,p):
+    overlay=Overlay(d,BATRES)
+    raw=overlay.data
+    if (len(raw),struct.unpack_from("<I",overlay.header,4)[0])!=(0x193c,4):
+        raise ValueError("Unexpected results overlay")
+    # Preserve the four-byte stock BSS before storing any new data.
+    raw.extend(bytes(0x1f00-len(raw)))
+    raw.extend(result_config(p).ljust(256,b"\0"))
+    raw.extend(payload("results"))
+    for pos,was,label in ((0x7c8,0x800254d8,"entry"),(0x89c,0x801b0ef8,"award"),
+                          (0x8bc,0x801b17cc,"learns"),(0x93c,0x801b0d14,"reserves"),
+                          (0xf5c,0x801b1204,"growth")):
+        hook(raw,pos,was,symbol("results",label))
+    overlay.write()
+    if p.o["no_duplication"]:
+        # Weapon and armour mastery each have their own newborn call.
+        # Leave the rank-up mask and mastered AP word untouched.
+        for pos in (0x7444,0x761c):
+            d.patch("SCUS_941.63",0x800+pos,words(0),expect=words(jump(0x80025514,True)))
 
 def references(scenes):
     tables={}
@@ -39,3 +67,4 @@ def apply(d,p):
     struct.pack_into("<HHBb6B",raw,CONFIG,o["boss_hp"],o["enemy_hp"],scale,o["scale_bias"],*(int(o[k]) for k in OPTIONS))
     hook(raw,0x1337c,0x800c61c0,symbol("battle","entry"))
     overlay.write()
+    results(d,p)
