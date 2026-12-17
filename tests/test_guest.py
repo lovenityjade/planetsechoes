@@ -417,3 +417,26 @@ def test_reserve_requires_recruit(found,finale,hit):
     g.call("frame")
     assert g.get(ACTORS+104*4+44)==(250 if hit else 400)
 
+
+@pytest.mark.parametrize("percent",[0,100])
+def test_live_loot(percent):
+    from psx.battle import loot_table,RARE
+    g=in_formation(reroll_battle=True,steals=True,drops=True,rare_steal=percent)
+    g.write(0x1f7c00,loot_table())
+    g.write(0xf5f44,b"\xff"*(184*3))
+    slot=0xf5f44+136
+    g.write(slot,struct.pack("<4B4H",140,12,255,255,20,1,65535,65535))
+    g.set(slot+24,77,2)
+    g.set(EV+218,1,1)
+    g.call("loot")
+    assert g.get(slot+4,2)==20 and not g.get(EV+230,2)
+    g.set(EV+218,0,1)
+    samples=set()
+    for i in range(50):
+        g.call("loot")
+        assert g.get(EV+230,2)==i+1
+        assert (g.get(slot+4,2) in RARE)==bool(percent)
+        assert g.get(slot+24,2)==77 and g.get(slot+8)==0xffffffff
+        samples.add(g.get(slot+6,2))
+    assert len(samples)>30
+

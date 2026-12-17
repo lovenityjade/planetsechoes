@@ -4,7 +4,7 @@ from .layout import Overlay
 from .native import payload,symbol
 from .title import jump,words
 from .archive import Scenes
-from .combat import enemy_ids
+from .combat import enemy_ids,COMMON,RARE
 from .party import limit_order
 from engine.data import BOSSES
 
@@ -68,9 +68,15 @@ def hook(raw,pos,was,to):
 def config(p):
     o=p.o
     scale=["Location","Player","Hybrid","Vanilla"].index(o["scaling"])
+    reroll=sum(1<<i for i,key in enumerate(("drops","steals","morphs")) if o[key])
     return struct.pack("<HHBb6B",o["boss_hp"],o["enemy_hp"],scale,o["scale_bias"],
                        *(int(o[k]) for k in OPTIONS))+bytes(o[k] for k in RULES)+bytes(
-                   [o["reroll_battle"],["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],o["free_sense"]])
+                   [(reroll or 7) if o["reroll_battle"] else 0,
+                    ["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],o["free_sense"]])
+
+def loot_table():
+    values=(len(COMMON),len(RARE),*COMMON,*RARE)
+    return struct.pack(f"<{len(values)}H",*values).ljust(0x400,b"\0")
 
 def apply(d,p):
     if p.o["no_intro"]:
@@ -86,6 +92,11 @@ def apply(d,p):
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
     raw[CONFIG:CONFIG+32]=config(p)
+    if p.o["steal_rate"]=="Guaranteed":
+        # Use the routine's guaranteed branch only after its stock checks for
+        # a steal table and an actor that has not already been looted.
+        if raw[0x2a78:0x2a7c]!=words(0x00003021):raise ValueError("Steal handler mismatch")
+        raw[0x2a78:0x2a7c]=words(0x34060001)
     if p.o["boss_sense"]:
         # The retail check rejects targets with at least 30,000 max HP.
         if raw[0x86fc:0x8700]!=words(0x2c427530):raise ValueError("Sense handler mismatch")
@@ -102,7 +113,8 @@ def apply(d,p):
     # The loader restores the original BSS before the first battle call.
     if struct.unpack("<II",overlay.header)!=(0x538ac,0x741d8):
         raise ValueError("Battle layout mismatch")
-    raw.extend(payload("formation").ljust(0x4000,b"\0"))
+    raw.extend(payload("formation").ljust(0x3c00,b"\0"))
+    raw.extend(loot_table())
     overlay.header=struct.pack("<II",len(raw),0x741d8-0x4000)
     overlay.write()
     results(d,p)

@@ -17,7 +17,7 @@ MODULES={"field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
          "companion":(FIELD_BASE+LINK_SLOT,FIELD_END-LINK_SLOT),
          "tracker":(0x801d0000,0x9000),
          "battle":(0x800d1540,0x324f0-0x31540),
-         "formation":(0x801f4000,0x4000),
+         "formation":(0x801f4000,0x3c00),
          "prayers":(0x80121200,0x2000),
          "results":(0x801b2000,0x4000),
          # Shop IDs 76 through 99 are unreachable from this edition's fields.

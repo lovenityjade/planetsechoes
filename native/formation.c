@@ -1,5 +1,32 @@
 #include "actors.h"
 enum { LOCATION,PLAYER,HYBRID,VANILLA };
+#define LOOT ((const u16*)0x801f7c00)
+#define VISIT (*(volatile u16*)&EV[230])
+
+/* Only the active scene copy is altered. The counter is part of the memory
+ * card and allows a replay to reproduce the same sequence without wall time. */
+static unsigned reward(int steal) {
+    unsigned normal=LOOT[0], rare=LOOT[1];
+    if(steal && roll()*100u<CFG.rare*65536u)return LOOT[2+normal+roll()%rare];
+    return LOOT[2+roll()%(steal?normal:normal+rare)];
+}
+
+void loot(void){
+    unsigned mode=CFG.reroll;
+    if(!mode||EV[218]||FORM==924||EV[226])return;
+    CFG.roll=(*(volatile u32*)&EV[208])^(*(volatile u16*)&EV[212])^FORM^(++VISIT*0x9e3779b9u);
+    for(int i=0;i<3;i++){
+        volatile u8 *foe=(volatile u8*)(0x800f5f44+184*i);
+        for(int j=0;j<4;j++){
+            int rate=foe[136+j];
+            volatile u16 *item=(volatile u16*)(foe+140+2*j);
+            if(rate==255||*item==65535)continue;
+            if(mode&(rate&128?2:1))*item=reward(rate&128);
+        }
+        volatile u16 *morph=(volatile u16*)(foe+160);
+        if((mode&4)&&*morph!=65535)*morph=reward(0);
+    }
+}
 
 static int limit(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 static u32 ratio(u32 value,u32 source,u32 target) {
@@ -93,6 +120,7 @@ void escape_rules(void) {
 }
 
 __attribute__((section(".entry"))) void entry(void) {
+    loot();
     CFG.roll=(*(volatile u32*)&EV[212]) ^ (*(volatile u32*)0x8009d264) ^ FORM;
     escape_rules();
     int sum=0,count=0;

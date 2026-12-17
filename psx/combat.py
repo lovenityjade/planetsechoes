@@ -1,6 +1,10 @@
 """Data-side changes for US KERNEL and SCENE. Keep encounter AI and camera scripts intact."""
 import hashlib, random, struct
 from .archive import Scenes, Kernel
+from engine.data import ULTIMATES
+
+RARE=(*ULTIMATES.values(),284,296,304,318,6)
+COMMON=tuple(i for i in (*range(77),*range(128,255),*range(256,320)) if i not in RARE)
 
 def stream(seed,key):
     return random.Random(int.from_bytes(hashlib.sha256(f'{seed}::{key}'.encode()).digest(),'big'))
@@ -34,7 +38,7 @@ def edit_enemies(scenes,settings,seed,bosses):
         scene[offsets+7]=scene[offsets+1]
         scene[offsets+48+2*7:offsets+50+2*7]=scene[offsets+50:offsets+52]
     special=enemy_ids(scenes,bosses)
-    valid_items=list(range(0,32))+list(range(45,65))+list(range(70,94))+list(range(128,239))+list(range(256,316))
+    valid_items=COMMON+RARE
     for scene,number,e in scenes.enemies():
         boss=number in special
         rng=stream(seed,f'enemy:{number}')
@@ -57,19 +61,32 @@ def edit_enemies(scenes,settings,seed,bosses):
             mask=0x000c0bdc
             old=int.from_bytes(e[0xb0:0xb4],'little')
             e[0xb0:0xb4]=((old&~mask)|(rng.getrandbits(32)&mask)).to_bytes(4,'little')
+        has_drop=False
         for k in range(4):
             rate=e[0x88+k]
             loc=0x8c+2*k
             if rate==255 or struct.unpack_from('<H',e,loc)[0]==65535:continue
             steal=rate>=128
-            if s('steals' if steal else 'drops') or (not steal and boss and s('boss_rewards')=='Random'):
+            if steal and s("steals"):
+                rare=stream(seed,f'steal:{number}:{k}')
+                struct.pack_into('<H',e,loc,rare.choice(RARE if rare.randrange(100)<s("rare_steal",10) else COMMON))
+            elif not steal and (s('drops') or (boss and s('boss_rewards')=='Random')):
                 struct.pack_into('<H',e,loc,rng.choice(valid_items))
             if steal:
                 if s('steal_rate')=='Improved':e[0x88+k]=128+min(63,2*(rate&63))
                 if s('steal_rate')=='Guaranteed':e[0x88+k]=191
             else:
-                e[0x88+k]=min(63,(rate*s('drop_rate',100)+50)//100)
+                has_drop=True
+                # FFVII compares an inclusive 0..63 roll, so zero would still
+                # drop the item once in 64 fights. Disable a zero-rate slot.
+                count=min(64,((rate+1)*s('drop_rate',100)+50)//100)
+                e[0x88+k]=(count-1)&255
                 if boss and s('boss_rewards')=='Guaranteed':e[0x88+k]=63
+        if boss and s("boss_rewards")=="Guaranteed" and not has_drop:
+            slot=next((i for i in range(4) if e[0x88+i]==255),None)
+            if slot is not None:
+                e[0x88+slot]=63
+                struct.pack_into("<H",e,0x8c+slot*2,rng.choice(COMMON))
         if s('morphs') and struct.unpack_from('<H',e,0xa0)[0]!=65535:
             struct.pack_into('<H',e,0xa0,rng.choice(valid_items))
 

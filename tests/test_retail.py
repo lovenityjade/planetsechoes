@@ -79,3 +79,26 @@ def test_terrain():
                 edit_script(raw,start+4,end-start-4,p.o)
                 assert len(compress(raw))<=len(src)
 
+
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="private US discs")
+def test_guarantees_and_zero_rate():
+    from engine.data import BOSSES
+    from psx.combat import RARE
+    with Disc(identify_inputs(Path(".tmp/pristine").glob("ff7-?.bin"))[0]) as d:
+        scenes=Scenes(d.read("BATTLE/SCENE.BIN"))
+    combat.edit_enemies(scenes,dict(drop_rate=0,steals=True,rare_steal=100,
+            steal_rate="Guaranteed",boss_rewards="Guaranteed"),"test",BOSSES)
+    bosses=combat.enemy_ids(scenes,BOSSES)
+    found=set()
+    for _,n,e in scenes.enemies():
+        for j,rate in enumerate(e[136:140]):
+            item=struct.unpack_from("<H",e,140+j*2)[0]
+            if rate==255 or item==65535:continue
+            if rate>=128:
+                assert rate==191 and item in RARE
+            else:
+                assert n in bosses and rate==63
+                found.add(n)
+    assert found==bosses
+
