@@ -37,6 +37,10 @@ SEAL=208
 COMPANION=(3,234,0)
 LINK_TICKS=235
 COMMAND=236
+RECIPIENT=237
+GAME_OVER=238
+REFORM=239
+def invoke(op):return setb(3,COMMAND,op)+b"\x5f"
 # Virtual changes for tracker planning. Actual key and recruit masks never change.
 SIMULATED={name:flag(216,i) for i,name in enumerate(OWN)}
 def done(n):

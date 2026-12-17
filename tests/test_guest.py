@@ -112,3 +112,93 @@ def test_limit_thresholds_not_repeated():
     assert g.call("learns",0x8009c738,1,0)==1<<second
     assert g.call("learns",0x8009c738,1,0)==0
     assert g.get(SAVES+34,2)==(1<<first)|(1<<second)
+
+def test_field_loader_every_lookup():
+    from psx.native import FIELD_TABLE, FIELD_END, FIELD_BASE, compact_fields
+    from unicorn.mips_const import UC_MIPS_REG_V1
+    # Reconstruct just the three-instruction indexing pattern on both paths.
+    dst=bytearray(FIELD_END)
+    for site in (0x1394,0x1404,0x1670):
+        dst[site:site+12]=words(0x00031040,0x00431021,0x000210c0)
+    for site in (0x1610,0xa980):
+        dst[site:site+12]=words(0x00041840,0x00641821,0x000318c0)
+    for i in range(787):
+        struct.pack_into("<6I",dst,FIELD_TABLE+i*24,*(i*6+j for j in range(6)))
+    selected=set(range(65,787,4))
+    compact_fields(dst,selected)
+    g=Guest("field")
+    g.write(FIELD_BASE,dst)
+    for i in range(787):
+        g.uc.reg_write(UC_MIPS_REG_V1,i)
+        pos=g.call(0x800dc630)
+        g.call(0x800dc650,i)
+        assert pos==g.uc.reg_read(UC_MIPS_REG_V1)
+        room=i if i<65 or i in selected or i in (72,74,116,768) else 72
+        assert struct.unpack_from("<6I",dst,FIELD_TABLE+pos)==tuple(room*6+j for j in range(6))
+
+def on_field(**options):
+    from psx.native import CONFIG,FIELD_BASE,field_config
+    g=Guest("field")
+    g.stub(0x800c0be8)
+    g.write(FIELD_BASE+CONFIG,field_config(settings(**options)))
+    g.write(PARTY,[0,255,255])
+    g.set(EV+167,1,2)
+    g.write(0x9cbe0,b"\xff"*640)
+    g.write(0x9ce60,b"\xff"*800)
+    for i in range(9):
+        g.write(SAVES+132*i+64,b"\xff"*64)
+    return g
+
+def test_copy_progression_and_non_downgrade():
+    g=on_field(progressive_materia=True)
+    for i,n in enumerate([25,170,250,400]):
+        g.set(0x730d0+53*20+i*2,n,2)
+    g.set(0x9ce60,53)
+    g.set(0x9ce64,53|(27000<<8))
+    g.set(0x9ce68,44|(0x4242<<8))
+    g.set(SAVES+64,53)
+    g.set(SAVES+132+64,53) # unrecruited
+    g.call("synchronise_orbs")
+    assert g.get(0x9ce60)>>8==g.get(SAVES+64)>>8==17000
+    assert g.get(0x9ce64)>>8==27000
+    assert g.get(0x9ce68)>>8==0x4242
+    assert g.get(SAVES+132+64)==53
+
+@pytest.mark.parametrize("rule,expected",[("Average",19),("Highest",30),("Random",8),("Original",8)])
+def test_recruitment(rule,expected):
+    g=on_field(recruitment_level=rule)
+    g.write(PARTY,[0,3,255])
+    for i,n in [(0,8),(3,30),(2,8)]:g.set(SAVES+i*132+1,n,1)
+    g.write(0x82484,bytes([50,0]*8))
+    g.call("recruit",2)
+    assert g.get(SAVES+2*132+1,1)==expected
+
+def test_permadeath_replacement():
+    g=on_field(permadeath=True,last_standing=True,party_size=2,showdown=True)
+    g.write(PARTY,[0,8,255])
+    g.set(EV+167,0x1ff,2)
+    g.set(EV+232,1,2)
+    g.set(SAVES+44,200,2)
+    g.set(SAVES+132+44,300,2)
+    g.call("roster")
+    assert g.get(PARTY,3)==0xff0108
+    assert g.get(EV+180,1)==2
+    assert g.get(SAVES+44,2)==0
+    assert g.get(EV+238,1)==1
+
+def test_sort_settings_and_lava():
+    g=on_field(auto_sort=True,lava=True,fast_battle=True,instant_text=True,remember_cursor=True)
+    g.write(0x9cbe0,struct.pack("<5H",65535,4|2<<9,304|1<<9,1|32<<9,6|9<<9))
+    g.write(0x9d7bc,bytes([128]*21))
+    g.set(EV+236,4,1)
+    g.call("entry")
+    assert g.get(0x9d7bc,2)==g.get(0x9d7d0,1)==0
+    assert g.get(0x9d7be,1)&16
+    assert [g.get(0x9cbe0+i*2,2) for i in range(5)]==[1|32<<9,4|2<<9,6|9<<9,304|1<<9,65535]
+    g.set(SAVES+44,8,2)
+    g.set(SAVES+56,500,2)
+    for x,hp in ((20,2),(20,2),(22,1),(60,1)):
+        g.set(EV+236,1,1)
+        g.set(EV+198,x,2)
+        g.call("entry")
+        assert g.get(SAVES+44,2)==hp

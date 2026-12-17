@@ -32,7 +32,14 @@ def start_party(s,plan):
         if n in plan.party:s.emit(bit(*st.HERO[n]),st.plus("roster"))
     for k in sorted(o["inventory"]):
         if k in st.OWN:own(s,k)
-    s.emit(0x3f)
+    s.emit(0x3f,st.invoke(4))
+
+def refresh(s,o):
+    s.emit(st.invoke(2))
+    if o["permadeath"] or not o["legends"]:
+        with s.when(3,st.GAME_OVER,0,1):s.emit(0xff)
+        with s.when(3,st.REFORM,0,1):
+            s.emit(0x0a,0x33,0x30,240,241,242,setb(3,st.REFORM,0))
 
 def own(s,k):
     if k not in st.OWN:return
@@ -51,6 +58,7 @@ def recruit(s,plan,name):
     with s.test(st.HERO[name]):
         s.emit(item(71),item(72)).message(name+" grew stronger!")
     with s.test(st.HERO[name],False):
+        s.emit(setb(3,st.RECIPIENT,hero),st.invoke(3))
         own(s,name)
         s.emit(0xcd,1,hero,0xcf,hero)
         if not plan.o["skip_naming"] and name!="Aerith":s.emit(0x49,0,6,hero)
@@ -117,6 +125,7 @@ def fight(s,plan,formation,leave,*,escape=False,reference=0):
         s.emit(setb(3,218,1),setb(3,219,level),setw(4,220,hp),setw(4,222,hp>>16))
     s.emit(0x22,flags.to_bytes(4,"little"),battle(formation),0x23,6,228)
     s.emit(setb(3,218,0),0x80,0x33,219,225)
+    if plan.o["permadeath"]:refresh(s,plan.o)
     # The return word, including the escaped bit, is authoritative.
     with s.word(6,228,6,0x1001):
         s.message("Battle not won. Try again.").goto(leave)

@@ -51,16 +51,20 @@ def npc(field,i,point,command,*,opened=None,chest=False):
     s.label("hold").emit(wait(12)).goto("hold")
     field.actor(i+1,init,s.build(),setb(5,239,command))
 
-def loop(s,commands,room):
+def loop(s,commands,room,options):
     s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
+    actions.refresh(s,options)
     s.label("release").emit(wait(1))
     for key in (128,8):
         with s.key(key,held=True):s.goto("release")
     s.label("idle").emit(wait(1))
-    with s.test(st.COMPANION):
+    def tick():
         s.emit(add(3,st.LINK_TICKS))
         with s.when(3,st.LINK_TICKS,0,30):
-            s.emit(setb(3,st.LINK_TICKS,0),0x75,0x44,0x44,0,198,200,202,204,setb(3,st.COMMAND,1),0x5f)
+            s.emit(setb(3,st.LINK_TICKS,0),0x75,0x44,0x44,0,198,200,202,204,st.invoke(1))
+    if options["lava"]:tick()
+    else:
+        with s.test(st.COMPANION):tick()
     with s.key(128,held=True):s.goto("menu")
     with s.key(8,held=True):s.goto("ledger")
     for i,target in enumerate(commands,1):
@@ -110,7 +114,7 @@ def crew(layout,t,p,cast,songs):
             s.emit(wait(18))
             with s.when(3,st.WELCOME,0,0):
                 s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
-            loop(s,["mission","flight","menu"],room)
+            loop(s,["mission","flight","menu"],room,p.o)
             if room==72:menus.bridge(s,p,t)
             else:
                 s.label("menu")
@@ -204,7 +208,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         c=p.checks[i]
         if c.kind=="game":
             with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
-    loop(s,commands,room)
+    loop(s,commands,room,p.o)
     menus.local_menu(s,p,t,room,key,all_checks)
     if room==menus.contact(key):menus.contact_menu(s,p,t,key)
     events.extras(s,p,t,room,key)
@@ -232,7 +236,7 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     if save_maps and pack["maps"]:save_maps(pack)
     ledger.apply(disc,plan,charts)
     if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
-    patch_field(layout)
+    patch_field(layout,t.locations,plan)
     stats=layout.finish()
     progress(1)
     return stats

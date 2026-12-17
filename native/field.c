@@ -1,29 +1,188 @@
-/* Runs inside the US field VM. All addresses refer to the original guest. */
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
+/* Field VM extension. This code runs entirely on the original console. */
+#include "roster.h"
+typedef struct {
+    u8 recruitment,cap,perma,showdown,replace,capacity,onehp,no_limits;
+    u8 progressive,sort,fast,text,cursor,lava,ironman,no_duplication;
+} Options;
+#define CFG (*(volatile const Options*)0x800dc680)
 #define BYTES ((volatile u8 *)0x8009c6e4u)
-#define S(idx) (BYTES[0xca4+(idx)])
-#define WORD(idx) (*(volatile u16*)&S(idx))
+#define WORD(idx) (*(volatile u16*)&EV[idx])
 #define CLOCK (*(volatile u32*)&BYTES[0xb80])
+#define COMMAND EV[236]
+#define RECIPIENT EV[237]
+#define OVER EV[238]
+#define REFORM EV[239]
+#define RAW ((const volatile u8*)0x80082268)
+#define THRESHOLDS ((const volatile u16*)0x800730d0)
 typedef int (*Opcode)(void);
 
-__attribute__((section(".entry"))) int entry(void) {
-    if (S(236)) {
-        S(236)=0;
-        if (S(234)&1) ((void (*)(void))0x800dc770u)();
-        return ((Opcode)0x800c0be8u)();
+/* Mirror the rank tables the US result overlay uses. Characters keep any
+ * innate stat variance, bonus points, gear and limit setup from the seed. */
+static int weight(unsigned id,unsigned stat,unsigned lv){
+    unsigned rank=lv<61?(lv?lv-1:0)/10:6+(lv-61)/20;
+    return RAW[0x21c+16*RAW[id*56+stat]+2*rank];
+}
+static unsigned xp(unsigned id,unsigned lv){
+    unsigned total=0,rate=weight(id,8,lv);
+    for(unsigned n=1;n<=lv;n++)total+=rate*n*n/10;
+    return total;
+}
+static unsigned bounded(unsigned v,unsigned cap){return v<cap?v:cap;}
+void recruit(unsigned id){
+    if(id>=9||CFG.recruitment>1)return;
+    volatile Record *h=&HEROES[id];
+    unsigned sum=0,high=0,count=0;
+    for(int i=0;i<3;i++){
+        unsigned other=MEMBER(i);
+        if(other>=9||other==id)continue;
+        unsigned lv=HEROES[other].level;
+        sum+=lv;
+        if(high<lv)high=lv;
+        count++;
     }
+    if(!count)return;
+    unsigned lv=bounded(CFG.recruitment?high:sum/count,CFG.cap);
+    unsigned start=h->level;
+    if(lv<=start)return;
+    for(unsigned i=0;i<6;i++){
+        unsigned change=weight(id,i,lv-1)*(lv-start);
+        h->stats[i]=bounded(h->stats[i]+(change+50)/100,255);
+    }
+    unsigned hp=h->basehp,mp=h->basemp;
+    for(unsigned n=start;n<lv;n++){
+        hp+=weight(id,6,n);
+        unsigned rate=weight(id,7,n);
+        mp+=rate*(n+1)/10-rate*n/10;
+    }
+    h->basehp=h->hp=h->maxhp=CFG.onehp?1:bounded(hp,9999);
+    h->basemp=h->mp=h->maxmp=bounded(mp,999);
+    h->level=lv;
+    h->xp=xp(id,lv-1);
+    h->next=lv==99?0:xp(id,lv)-h->xp;
+    h->progress=lv==99?61:0;
+}
+
+static void sort_items(void) {
+    /* Stable, in-place. Both normal and rare stacks use nine-bit IDs. */
+    for(unsigned i=1;i<320;i++){
+        u16 item=INVENTORY[i];
+        if(item==65535)continue;
+        unsigned j=i;
+        while(j && (INVENTORY[j-1]&511)>(item&511)){
+            INVENTORY[j]=INVENTORY[j-1];
+            j--;
+        }
+        if(j!=i)INVENTORY[j]=item;
+    }
+}
+static volatile u32 *orb(unsigned n){
+    if(n<200)return &MATERIA[n];
+    unsigned hero=(n-200)>>4;
+    return (living()&(1u<<hero))?&HEROES[hero].slots[(n-200)&15]:(volatile u32*)0;
+}
+void synchronise_orbs(void){
+    u8 count[96];
+    for(unsigned i=0;i<96;i++)count[i]=0;
+    /* Count bag and equipped copies once. Enemy Skill holds a spell bitfield. */
+    for(unsigned i=0;i<200+9*16;i++){
+        volatile u32 *m=orb(i);
+        if(!m)continue;
+        unsigned id=(u8)*m;
+        if(id<96&&id!=44&&count[id]<5)count[id]++;
+    }
+    for(unsigned i=0;i<200+9*16;i++){
+        volatile u32 *m=orb(i);
+        if(!m)continue;
+        unsigned id=(u8)*m;
+        if(id>=96||count[id]<2)continue;
+        u32 floor=0;
+        for(unsigned k=0;k+1<count[id];k++){
+            u16 points=THRESHOLDS[id*10+k];
+            if(points==65535)break;
+            floor=points*100;
+        }
+        if((*m>>8)<floor)*m=id|(floor<<8);
+    }
+}
+
+void roster(void){
+    if(!CFG.perma&&!LOST_AERITH)return;
+    unsigned alive=living();
+    unsigned n=0;
+    for(int i=0;i<9;i++){
+        if(!(FALLEN&(1u<<i)))continue;
+        HEROES[i].hp=0;
+        /* Prevent revival through the PHS or a field restore. */
+        BYTES[0x10a6+(i>>3)]&=~(1u<<(i&7));
+    }
+    if(CFG.showdown && (FALLEN&1))OVER=1;
+    for(int i=0;i<3;i++){
+        unsigned id=MEMBER(i);
+        if(id>=9)continue;
+        if(!(alive&(1u<<id)))continue;
+        if(MEMBER(n)!=id)REFORM=1;
+        MEMBER(n++)=id;
+        alive&=~(1u<<id);
+    }
+    if(CFG.replace){
+        for(int i=0;i<9 && n<CFG.capacity;i++){
+            if(!(alive&(1u<<i))||!HEROES[i].hp)continue;
+            MEMBER(n++)=i;
+            REFORM=1;
+        }
+    }
+    if(n==0)OVER=1;
+    EV[180]=n;
+    while(n<3){
+        if(MEMBER(n)!=255)REFORM=1;
+        MEMBER(n++)=255;
+    }
+    for(int i=0;i<3;i++)EV[240+i]=MEMBER(i);
+}
+static void steps(void) {
+    if(!CFG.lava)return;
+    u32 xy=WORD(198)|((u32)WORD(200)<<16);
+    if(xy==*(volatile u32*)&EV[244])return;
+    *(volatile u32*)&EV[244]=xy;
+    for(int i=0;i<3;i++){
+        unsigned id=MEMBER(i);
+        if(id>=9)continue;
+        volatile Record *h=&HEROES[id];
+        unsigned cost=1+h->maxhp/100;
+        if(h->hp)h->hp=h->hp<=cost?1:h->hp-cost;
+    }
+}
+static void stats(void) {
     const u32 t=CLOCK;
     WORD(188)=(u16)(t/3600);
-    S(190)=(t/60)%60;
-    S(191)=t%60;
+    EV[190]=(t/60)%60;
+    EV[191]=t%60;
     const u32 count=WORD(102);
     const u32 total=WORD(196);
     u32 percentage=total?(count*10000+total/2)/total:0;
     WORD(192)=percentage/100;
-    S(194)=percentage/10%10;
-    S(195)=percentage%10;
-    return ((Opcode)0x800c0be8u)();
+    EV[194]=percentage/10%10;
+    EV[195]=percentage%10;
 }
 
+__attribute__((section(".entry"))) int entry(void) {
+    unsigned op=COMMAND;
+    COMMAND=0;
+    if(op==0)stats();
+    if(op==1){
+        steps();
+        if(EV[234]&1)((void (*)(void))0x800ded80u)();
+    }
+    if(op==3)recruit(RECIPIENT);
+    if(op==4){
+        if(CFG.fast)BYTES[0x10d8]=BYTES[0x10d9]=0;
+        if(CFG.text)BYTES[0x10ec]=0;
+        if(CFG.cursor)BYTES[0x10da]|=16;
+    }
+    if(op==2||op==4){
+        roster();
+        if(CFG.progressive)synchronise_orbs();
+        if(CFG.sort)sort_items();
+    }
+    return ((Opcode)0x800c0be8u)();
+}

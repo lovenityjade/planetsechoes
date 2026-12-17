@@ -3,7 +3,7 @@ from engine.data import HEROES,TURKS,AREAS
 from engine.settings import stream
 from .vm import bit,number,party,jump,wait,movie,item,add,setb,addw,setw,u16
 from . import state as st
-from .actions import heading,gate,fight,line
+from .actions import heading,gate,fight,line,refresh
 from .terrain import DECK
 
 def optional_movie(s,n,label,tag):
@@ -20,10 +20,13 @@ def extras(s,p,t,room,key):
         s.label("fate")
         with s.test(st.OWN["Fate"]):s.message("The water is still.").goto("resume")
         gate(s,["Aerith"],"resume")
+        if o["permadeath"]:
+            with s.test(st.flag(232,3)):s.message("Aerith lives in our memories.").goto("resume")
         with s.when(3,st.PARTY_COUNT,5,1):
             s.message("Bring another companion.").goto("resume")
         optional_movie(s,50,"A prayer for the Planet","fate")
         s.emit(bit(*st.OWN["Fate"]),0xc9,3,0xcd,0,3)
+        refresh(s,o)
         optional_movie(s,51,"Farewell","funeral")
         s.goto("resume")
     if room==489 and o["date"]:
