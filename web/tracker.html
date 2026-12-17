@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070a23">
+  <meta name="referrer" content="no-referrer">
+  <title>Tracker • Planet’s Echoes</title>
+  <link rel="icon" href="assets/planets-echoes.png">
+  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="tracker.css">
+  <script type="module" src="tracker.js"></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="stars"></div><div class="arc"></div></div>
+<div class="shell atlas">
+  <header class="top">
+    <a class="brand" href="./"><img src="assets/planets-echoes.png" width="300" height="144" alt="Final Fantasy VII — Planet’s Echoes"></a>
+    <nav class="topnav" aria-label="Navigation">
+      <a href="./">Générateur</a><a href="tracker.html" aria-current="page">Tracker</a>
+      <button id="instructions">Aide</button>
+    </nav>
+  </header>
+  <main id="main">
+    <section class="window toolbar">
+      <div class="identity"><span class="small">Seed</span><b id="id">—</b></div>
+      <div id="seal" class="seal"></div>
+      <div class="identity"><span class="small">Checks</span><b id="collected">—</b></div>
+      <div class="identity"><span class="small">Rapports</span><b id="reports">—</b></div>
+      <div class="identity"><span class="small">Logique</span><b id="logic">—</b></div>
+      <div class="buttons">
+        <button id="load">Importer</button>
+        <button id="connect" class="primary">Relier l’émulateur</button>
+      </div>
+    </section>
+    <div class="statusline"><span id="status" role="status">Simulation</span><span id="team"></span>
+      <button id="disconnect" class="link" hidden>Déconnecter</button>
+      <button id="reset-sim" class="link">Annuler la simulation</button>
+    </div>
+    <div class="panes">
+      <section class="window tokens">
+        <nav class="token-tabs" aria-label="Trackers" id="token-tabs"></nav>
+        <div id="tokens"></div>
+      </section>
+      <section class="window map-pane">
+        <div class="map-head">
+          <div class="buttons">
+            <button id="globe">Monde</button>
+            <button id="local">Ici</button>
+          </div>
+          <select id="areas" aria-label="Changer de région"></select>
+          <select id="rooms" aria-label="Changer de salle"></select>
+        </div>
+        <div class="title-row">
+          <h1 id="location" tabindex="-1">Carte du monde</h1>
+          <div class="zoom">
+            <button id="out" class="square" aria-label="Réduire">−</button>
+            <button id="zoom" aria-label="Revenir au zoom initial">1×</button>
+            <button id="in" class="square" aria-label="Agrandir">+</button>
+          </div>
+        </div>
+        <div class="viewport" id="viewport">
+          <div id="map-root"></div>
+        </div>
+        <div id="legend" class="legend"></div>
+        <div id="point-panel"></div>
+      </section>
+      <section class="window destinations">
+        <div class="title-row"><h2>Emplacements</h2><b id="remaining" class="teal"></b></div>
+        <input type="search" id="search" aria-label="Rechercher un lieu ou une condition" placeholder="Lieu, check, clé…">
+        <div class="form-row">
+          <select id="filter" aria-label="Filtrer par statut">
+            <option value="">Tous les statuts</option>
+            <option value="open">Accessibles</option>
+            <option value="missing">Restants</option>
+            <option value="locked">Bloqués</option>
+            <option value="glitch">Glitch</option>
+            <option value="combat">Combats</option>
+            <option value="cost">Achats</option>
+            <option value="seen">Vus</option>
+            <option value="done">Terminés</option>
+          </select>
+          <select id="type" aria-label="Filtrer par catégorie"><option value="">Tous les types</option></select>
+        </div>
+        <div id="locations"></div>
+      </section>
+    </div>
+    <section id="start" class="window empty" hidden></section>
+  </main>
+  <input type="file" id="source" multiple accept=".json" hidden>
+  <input type="file" id="skin" accept=".bin" hidden>
+  <input type="file" id="card" accept=".mcd,.mcr,.mc" hidden>
+  <input type="file" id="static-log" accept=".log,.txt" hidden>
+</div>
+<dialog class="window modal" id="modal" aria-labelledby="modal-title">
+  <div class="title-row"><h2 id="modal-title"></h2><button id="close" class="square" aria-label="Fermer">×</button></div>
+  <div id="dialog-inner"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -13,13 +13,21 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 ## Development status
 
-This is a work in progress. The target is the original North American PlayStation edition on three CDs. The goal is a single playable disc with a native tracker, plus an optional second screen for emulator users. Hardware support and completion of every settings combination remain unverified.
+**Experimental alpha.** The private generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable. PS1, PS2, PS3 and Vita hardware remain unverified.
 
-The experimental BizHawk companion reads a small set of flags locally. Run `python3 tracker/bridge.py` and follow the [tracker instructions](tracker/README.md). Its simulation mode never writes to the game.
+- [Prepare a seed](https://thelovenityjade.me/ff7pe/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
+- [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
+- Press **R1** in the field for the [in-game tracker](docs/native-tracker.md), or **Square** to explore a room. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Options → Web tracker** in-game for DuckStation.
+
+## Development
+
+Use an isolated Linux workspace with a C compiler and Python 3.14. Run `make setup native`, then `make test`. Build web metadata with `make web`. Chromium tests use `make test-web` after installing the browser with Playwright in the workspace. The extra environment switches `PE_RETAIL=1` and `PE_DUCK=1` enable private media and emulator tests respectively. Tests requiring real game data skip cleanly in a public checkout.
+
+Use `.tmp/venv/bin/python -m psx.build --help` for the single-disc CLI and `.tmp/venv/bin/python -m psx.qualify --extended .tmp/pristine/ff7-?.bin` for the matrix of disc builds. Keep all working files under the ignored `.tmp/` directory, separate from `web/`.
 
 ## Community and credits
 
-Created by TheLovenityJade. Inspired by [Free Enterprise](https://github.com/HungryTenor/FreeEnterprise4) and [Worlds Collide](https://github.com/ff6wc/WorldsCollide). Thanks to the FFVII reverse engineering community, [ff7tk](https://github.com/sithlord48/ff7tk) and the [FFVII technical wiki](https://ff7-mods.github.io/ff7-flat-wiki/FF7/).
+Created by TheLovenityJade. Inspired by [Free Enterprise](https://github.com/HungryTenor/FreeEnterprise4) and [Worlds Collide](https://github.com/ff6wc/WorldsCollide). Thanks to the FFVII reverse engineering community, [ff7tk](https://github.com/sithlord48/ff7tk) and the [FFVII technical wiki](https://ff7-mods.github.io/ff7-flat-wiki/FF7/). The fallback web fonts are [Barlow](web/assets/fonts/barlowsemicondensed-OFL.txt) and [Chakra Petch](web/assets/fonts/chakrapetch-OFL.txt) under the SIL Open Font License.
 
 Unofficial fan project. No affiliation with or endorsement by Square Enix. No original discs, BIOS, game builds or user saves are distributed here. Please keep them out of issues and pull requests.
 

@@ -23,13 +23,7 @@ def index(p,charts):
     grouped=defaultdict(list)
     for i,c in enumerate(p.checks):
         if not c.hidden:grouped[c.room].append((i,c))
-    crew=[h for h in HEROES if h not in o["excluded_characters"]]
-    if o["avalanche"]:crew.extend(SUPPORTS)
-    required={k for r in p.routes.values() for k in r.needs}|{k for c in p.checks for k in c.needs}
-    relevant=required|set(o["inventory"])|{r.name for r in p.rewards.values()}
-    if o["progressive_vehicles"]:relevant.update(VEHICLES)
-    if o["reward"]=="Black Materia":relevant.add("Black Materia")
-    items=[k for k in (*KEYS,*VEHICLES,*RELICS,*SUMMONS) if k in relevant]
+    items,crew,tracked_bosses=st.tracked(p)
     tokens=items+crew
     output=bytearray(40)
     strings={}
@@ -74,9 +68,8 @@ def index(p,charts):
     for k in tokens:
         icon=HEROES.index(k) if k in HEROES else 255
         icons.extend(struct.pack("<4H",name(k),flag(st.OWN[k]),icon,0))
-    for ident in BOSSES:
-        if ident in p.bosses.values():
-            bosses.extend(struct.pack("<2H",name(BOSSES[ident]),flag(st.BOSSES_WON[ident])))
+    for ident in tracked_bosses:
+        bosses.extend(struct.pack("<2H",name(BOSSES[ident]),flag(st.BOSSES_WON[ident])))
     for k in o["goals"]:
         g=GOALS[k]
         pairs=list(p.targets(k).items())

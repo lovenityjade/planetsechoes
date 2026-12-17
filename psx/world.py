@@ -4,7 +4,7 @@ import struct
 from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
 from engine.settings import stream
-from .vm import Script,wait,jump,add,setb,bit,place,u16,number
+from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
 from . import state as st,travel,menus,events,actions,atlas,ledger
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates
 from .layout import Layout
@@ -51,12 +51,16 @@ def npc(field,i,point,command,*,opened=None,chest=False):
     s.label("hold").emit(wait(12)).goto("hold")
     field.actor(i+1,init,s.build(),setb(5,239,command))
 
-def loop(s,commands):
-    s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0)
+def loop(s,commands,room):
+    s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
     s.label("release").emit(wait(1))
     for key in (128,8):
         with s.key(key,held=True):s.goto("release")
     s.label("idle").emit(wait(1))
+    with s.test(st.COMPANION):
+        s.emit(add(3,st.LINK_TICKS))
+        with s.when(3,st.LINK_TICKS,0,30):
+            s.emit(setb(3,st.LINK_TICKS,0),0x75,0x44,0x44,0,198,200,202,204,setb(3,st.COMMAND,1),0x5f)
     with s.key(128,held=True):s.goto("menu")
     with s.key(8,held=True):s.goto("ledger")
     for i,target in enumerate(commands,1):
@@ -106,7 +110,7 @@ def crew(layout,t,p,cast,songs):
             s.emit(wait(18))
             with s.when(3,st.WELCOME,0,0):
                 s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
-            loop(s,["mission","flight","menu"])
+            loop(s,["mission","flight","menu"],room)
             if room==72:menus.bridge(s,p,t)
             else:
                 s.label("menu")
@@ -200,7 +204,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         c=p.checks[i]
         if c.kind=="game":
             with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
-    loop(s,commands)
+    loop(s,commands,room)
     menus.local_menu(s,p,t,room,key,all_checks)
     if room==menus.contact(key):menus.contact_menu(s,p,t,key)
     events.extras(s,p,t,room,key)

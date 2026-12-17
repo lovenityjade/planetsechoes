@@ -143,3 +143,74 @@ def test_player_flow(tab,tmp_path):
     p.wait_for_url(url)
     assert not any((tmp_path/"jobs").iterdir())
 
+
+@browser
+def test_tracker_manual_and_shared_points(tab):
+    p,url=tab
+    p.goto(url+"tracker.html")
+    p.locator("#tokens .token").first.wait_for()
+    p.locator('[data-tab="crew"]').click()
+    assert p.locator(".token.held").count()==1
+    p.locator('[data-tab="items"]').click()
+    p.locator('[data-key="Sector 5 Key"]').click()
+    assert p.locator("#reset-sim").is_enabled()
+    p.locator("#reset-sim").click()
+    assert p.locator("#reset-sim").is_disabled()
+    p.locator('[data-tab="goals"]').click()
+    assert p.locator(".report").count()==3
+    for w in (360,820,1366):
+        p.set_viewport_size({"width":w,"height":860})
+        assert p.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+
+@browser
+@pytest.mark.skipif(os.getenv("PE_DUCK")!="1" or os.getenv("PE_RETAIL")!="1",reason="requires private emulator")
+def test_duckstation_bridge(tab,tmp_path):
+    from duck import launch
+    from psx.build import build
+    from tracker.bridge import Handler,ThreadingHTTPServer
+    p,url=tab
+    folder=tmp_path/"game"
+    report=build(list(Path(".tmp/pristine").glob("ff7-?.bin")),folder,"Jade",{
+        "opening":False,"targets":{"shards":1},"monster_box":0,
+        "plando":{"items":{"kalm.ground.335":"Planet Shard","kalm.chest.330":"Ultima Weapon"}}})
+    with ThreadingHTTPServer(("127.0.0.1",0),Handler) as bridge:
+        bridge.trace=Path(".tmp/duck/bridge-qa/run.log")
+        thread=threading.Thread(target=bridge.serve_forever,daemon=True)
+        thread.start()
+        try:
+            p.goto(f"http://127.0.0.1:{bridge.server_port}/ff7pe/tracker.html")
+            p.set_input_files("#source",[folder/"maps.json",folder/"tracker.json"])
+            p.locator(".map-stage img").wait_for(timeout=14000)
+            assert p.locator("#id").inner_text()==report["hash"]
+            p.locator('.point[data-count="7"]').first.click()
+            assert p.locator("#point-panel .group-btn").count()==7
+            p.locator("#in").click()
+            assert p.locator("#zoom").inner_text()=="1.5×"
+            with launch(next(folder.glob("*.cue")),slug="bridge-qa",speed=8) as step:
+                p.locator("#connect").click()
+                p.get_by_text("Compagnon local",exact=True).click()
+                def move(sequence):
+                    for action in sequence.split():step(action)
+                move("6 Start:.04 2.2 Up:.023 .3 Circle:.024 2.1 Circle:.037 .22 Square:.065 .25")
+                move("Down:.02 "*5+"Circle:.037 .25 Down:.02 Down:.02 Circle:.037 .25 Circle:.037 1.1")
+                p.wait_for_function("document.querySelector('#status').textContent==='Compagnon local'",timeout=8000)
+                p.locator("#local").click()
+                assert p.locator("#location").inner_text()=="Highwind"
+                move("Square:.065 .25 "+"Circle:.037 .22 "*3+"2.2")
+                p.wait_for_function("document.querySelector('#location').textContent.includes('Kalm')",timeout=12000)
+                assert p.locator("#collected").inner_text()=="0 / 270"
+                move("Square:.065 .25 Circle:.037 .22 Circle:.037 .22 Circle:.037 .8")
+                p.wait_for_function("document.querySelector('#collected').textContent==='1 / 270'",timeout=8000)
+                assert p.locator('[data-id="kalm.ground.335"]').get_attribute('aria-pressed')=="true"
+                q=p.locator("[data-area=church]")
+                assert q.get_attribute("data-status")=="locked"
+                p.locator('[data-key="Sector 5 Key"]').click()
+                assert q.get_attribute("data-status")=="available"
+                p.locator("#reset-sim").click()
+                assert q.get_attribute("data-status")=="locked"
+                p.locator('[data-tab="goals"]').click()
+                assert "1 / 1" in p.locator(".target").inner_text()
+        finally:
+            bridge.shutdown()
+            thread.join(5)
+

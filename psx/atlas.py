@@ -165,6 +165,9 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
         if export:
             catalog["maps"][str(key)]={"image":png(image),"markers":{
                 k:[round(max(0,min(1,axis)),5) for axis in v] for k,v in markers.items()}}
+            if view:
+                matrix=struct.unpack_from("<10h3iIH",layout[key].map.sections[3])
+                catalog["maps"][str(key)]["camera"]=[*matrix[:9],*matrix[10:13],matrix[14],*view]
     positions=world_positions(d)
     wm=overworld(d)
     anchors={}

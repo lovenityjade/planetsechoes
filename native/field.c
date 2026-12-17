@@ -9,6 +9,11 @@ typedef unsigned int u32;
 typedef int (*Opcode)(void);
 
 __attribute__((section(".entry"))) int entry(void) {
+    if (S(236)) {
+        S(236)=0;
+        if (S(234)&1) ((void (*)(void))0x800dc770u)();
+        return ((Opcode)0x800c0be8u)();
+    }
     const u32 t=CLOCK;
     WORD(188)=(u16)(t/3600);
     S(190)=(t/60)%60;

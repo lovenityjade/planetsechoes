@@ -1,0 +1,37 @@
+"""Produce a small allowlisted static website, never a working directory."""
+from pathlib import Path
+import hashlib
+import os
+import shutil
+import sys
+
+from .app import WEB, ASSETS, ROOT
+from engine.export import TARGET, source
+
+def export(out:Path):
+    if TARGET.read_text(encoding="utf8")!=source():
+        raise ValueError("Stale catalogue")
+    if not out.resolve().is_relative_to(ROOT/".tmp"):
+        raise ValueError("Stage under .tmp")
+    out.mkdir(mode=0o755,parents=True,exist_ok=False)
+    hashes=[]
+    for name in sorted(ASSETS):
+        src=WEB/name
+        target=out/name
+        if src.resolve()!=src or not src.is_file() or src.stat().st_size>2*1024**2:
+            raise ValueError(f"Unexpected asset {src}")
+        data=src.read_bytes()
+        if src.suffix in (".html",".css",".js"):
+            text=data.decode("utf8")
+            if "<svg" in text.lower() or "data:image/png;base64,"+"iVBORw0KGgo" in text and name!="tracker.js":
+                raise ValueError("Do not embed game graphics")
+        target.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
+        target.write_bytes(data)
+        target.chmod(0o644)
+        hashes.append(hashlib.sha256(data).hexdigest()+"  "+name)
+    return "\n".join(hashes)+"\n"
+
+if __name__=="__main__":
+    os.umask(0o022)
+    sys.stdout.write(export(Path(sys.argv[1])))
+

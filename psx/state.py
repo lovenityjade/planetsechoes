@@ -34,6 +34,9 @@ SHARDS=COUNTS["shards"]
 TIMER=188
 PROGRESS=192
 SEAL=208
+COMPANION=(3,234,0)
+LINK_TICKS=235
+COMMAND=236
 # Virtual changes for tracker planning. Actual key and recruit masks never change.
 SIMULATED={name:flag(216,i) for i,name in enumerate(OWN)}
 def done(n):
@@ -50,7 +53,19 @@ def clear(seed,encounters):
     if encounters:raw.extend(bit(*OPTION["encounters"]))
     return bytes(raw)
 
+def tracked(plan):
+    """Keep the two trackers on the same non-secret token and boss lists."""
+    required={k for r in plan.routes.values() for k in r.needs}|{k for c in plan.checks for k in c.needs}
+    relevant=required|set(plan.o["inventory"])|{r.name for r in plan.rewards.values()}
+    if plan.o["progressive_vehicles"]:relevant.update(VEHICLES)
+    if plan.o["reward"]=="Black Materia":relevant.add("Black Materia")
+    items=[k for k in (*KEYS,*VEHICLES,*RELICS,*SUMMONS) if k in relevant]
+    crew=[h for h in HEROES if h not in plan.o["excluded_characters"]]
+    if plan.o["avalanche"]:crew.extend(SUPPORTS)
+    return items,crew,[i for i in BOSSES if i in plan.bosses.values()]
+
 def abi(plan):
+    items,crew,bosses=tracked(plan)
     def single(value):
         bank,index,mask=value
         return (offset(bank,index),mask)
@@ -58,6 +73,7 @@ def abi(plan):
     return dict(base=SAVE,seal=offset(3,SEAL),
         counters={k:offset(4,v) for k,v in COUNTS.items()},flags=group(OPTION),
         approved=group(VALIDATED),areas=group({k:VISITED[k] for k in plan.routes}),
-        items=group({k:v for k,v in OWN.items() if k in (*HEROES,*VEHICLES,*KEYS,*RELICS,*SUMMONS,*SUPPORTS)}),
-        bosses=group(BOSSES_WON),locations={c.id:single(done(i)) for i,c in enumerate(plan.checks)})
+        items=group({k:OWN[k] for k in items+crew}),
+        bosses=group({i:BOSSES_WON[i] for i in bosses}),
+        locations={c.id:single(done(i)) for i,c in enumerate(plan.checks) if not c.hidden})
 

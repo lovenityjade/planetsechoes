@@ -7,9 +7,11 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/".tmp"/"native"
 FIELD_BASE=0x800a0000
 CLOCK_SLOT=0x3a5b8+92*24+8
+LINK_SLOT=0x3a5b8+359*24+16
 # Retired debug rooms BLACKBG* and WHITEBG*. Neither a real room nor a world
 # transition can use these table slots in a generated adventure.
 MODULES={"field":(FIELD_BASE+CLOCK_SLOT,24*24-8),
+         "companion":(FIELD_BASE+LINK_SLOT,23*24-16),
          "tracker":(0x801d0000,0x9000),
          "battle":(0x800d1540,0x324f0-0x31540),
          # Shop IDs 76 through 99 are unreachable from this edition's fields.
@@ -70,6 +72,12 @@ def patch_field(layout):
     payload_bytes=payload("field")
     struct.pack_into("<I",dst,ptr,MODULES["field"][0])
     dst[CLOCK_SLOT:CLOCK_SLOT+len(payload_bytes)]=payload_bytes
+    # The expedition goes straight from Fort Condor to the Junon destinations.
+    # The old chapter-only procession rooms at 359..381 are never loaded.
+    if set(layout.fields).intersection(range(359,382)):
+        raise ValueError("Companion slot would overlap a field")
+    code=payload("companion")
+    dst[LINK_SLOT:LINK_SLOT+len(code)]=code
 
 if __name__=="__main__":
     for module in sys.argv[1:] or MODULES:build(module)

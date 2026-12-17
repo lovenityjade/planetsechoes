@@ -28,7 +28,7 @@ def settings(s,o,back):
     s.goto("enc/off")
     for state in ("on","off"):
         s.label("enc/"+state)
-        rows=[("Encounters   "+state.upper(),"toggle"),("Game config","gamecfg")]
+        rows=[("Encounters   "+state.upper(),"toggle"),("Game config","gamecfg"),("Web tracker","companion")]
         if not o["frequency"]:rows=rows[1:]
         choose(s,"Options",rows,back)
     s.label("toggle")
@@ -37,6 +37,13 @@ def settings(s,o,back):
     with s.test(st.OPTION["encounters"]):s.emit(0x71,0).goto("options")
     s.emit(0x71,1).goto("options")
     s.label("gamecfg").emit(0x4a,0,0x49,0,9,0).goto("resume")
+    s.label("companion")
+    with s.test(st.COMPANION):s.goto("companion/off")
+    choose(s,"Emulator log is OFF",[("Enable local output","companion/on")],"options")
+    s.label("companion/on").emit(bit(*st.COMPANION)).goto("resume")
+    s.label("companion/off")
+    choose(s,"Emulator log is ON",[("Disable local output","companion/stop")],"options")
+    s.label("companion/stop").emit(bit(*st.COMPANION,False)).goto("resume")
 
 def flight(s,p,t):
     by_origin={r.origin:r for r in p.routes.values()}

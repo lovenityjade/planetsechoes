@@ -1,48 +1,53 @@
-import unittest, tempfile, ctypes, subprocess, json, os
+import unittest, tempfile, ctypes, time
 from pathlib import Path
-from unittest.mock import patch
 import bridge as b
 
 class TestTracker(unittest.TestCase):
     def test_reader(self):
-        # Run the actual Lua script against a mock of the two emulator APIs.
         lib=ctypes.CDLL('liblua-5.4.so')
         lib.luaL_newstate.restype=ctypes.c_void_p
         ctx=ctypes.c_void_p(lib.luaL_newstate())
         lib.luaL_openlibs(ctx)
-        with tempfile.TemporaryDirectory() as folder, patch.object(b,'ROOT',Path(folder)):
-            path=b.ROOT/'echoes.lua'
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'echoes.lua'
             path.write_text(Path(__file__).with_name('echoes.lua').read_text())
             script=f"""
             emu={{getsystemid=function() return 'PSX' end,frameadvance=function() error('done') end}}
-            local bytes={{[0x9CBDC]=2,[0x9CBDD]=3,[0x9CBDE]=255,[0x9D2CB]=32,[0x9D2B8]=8}}
-            mainmemory={{read_u8=function(addr) return bytes[addr] or 0 end}}
+            local bytes={{[0x4f8]=2,[0x4f9]=3,[0x4fa]=255,[0xd74]=80,[0xd75]=69,[0xd76]=0x42,[0xe64]=1}}
+            mainmemory={{read_u8=function(addr) return bytes[addr-0x9c6e4] or 0 end}}
             local ok,msg=pcall(dofile,[[{path}]])
             assert(string.match(msg,'done$'),msg)
             """
             self.assertEqual(lib.luaL_loadstring(ctx,script.encode()),0)
             self.assertEqual(lib.lua_pcallk(ctx,0,0,0,0,None),0)
             lib.lua_close(ctx)
-            result=b.state()
-            self.assertEqual(result['party'],['Tifa','Aerith'])
-            self.assertEqual([i for i,x in enumerate(result['flags']) if x],[7,21])
-            os.utime(b.ROOT/'live.json',(1,1))
-            self.assertEqual(b.state()['status'],'paused')
-    def test_parity(self):
-        with tempfile.TemporaryDirectory() as folder:
-            so=folder+'/native.so'
-            subprocess.run(['/usr/bin/gcc','-shared','-fPIC',str(b.ROOT/'native.c'),'-o',so],check=True)
-            lib=ctypes.CDLL(so)
-            for index,(addr,bit) in enumerate(b.FLAGS):
-                buf=bytearray(0x1100)
-                buf[0x4f8:0x4fb]=bytes([0,1,255])
-                buf[addr]=1<<bit
-                flags=b.decode([buf[i] for i in b.OFFSETS])['flags']
-                self.assertEqual(sum(1<<i for i,x in enumerate(flags) if x),1<<index)
-                self.assertEqual(lib.pe_tracker_snapshot(bytes(buf)),1<<index)
-                self.assertEqual(lib.pe_tracker_preview(1<<index,1<<index),0)
+            result=b.state(path.with_name("live.log"))
+            self.assertEqual(result["status"],"ok")
+            data=b.decode(result["frame"].encode())
+            self.assertEqual(data[:3],bytes([2,3,255]))
+            self.assertEqual(data[123:126],b"PEB")
+            self.assertEqual(data[129],1)
+
     def test_bad_input(self):
-        for v in [[],None,[0]*len(b.OFFSETS),[256]*len(b.OFFSETS)]:
-            with self.assertRaises(ValueError):
-                b.decode(v)
-if __name__=='__main__': unittest.main()
+        self.assertRaises(ValueError,b.decode,b"PE2|"+b"00"*195+b"|0000")
+        self.assertRaises(ValueError,b.decode,b"PE2|bad")
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"live.log"
+            self.assertEqual(b.state(path),{"status":"waiting"})
+            path.write_text("private unrelated text\nPE2|INCOMPLETE")
+            self.assertEqual(b.state(path),{"status":"waiting"})
+
+    def test_last_complete_frame_only(self):
+        def frame(n):
+            buf=bytearray(195)
+            buf[123:126]=bytes([80,69,n])
+            check=0
+            for v in buf:check=(33*check+v)&65535
+            return f"PE2|{buf.hex().upper()}|{check:04X}"
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"live.log"
+            path.write_text(frame(1)+"\n"+frame(2)+"\nprivate prefix\n"+frame(3)+"\n"+frame(4)[:88])
+            self.assertEqual(b.state(path)["frame"],frame(3))
+
+if __name__=="__main__":unittest.main()
+
