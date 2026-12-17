@@ -11,6 +11,7 @@ CLOCK_SLOT=0x3a5b8+92*24+8
 # transition can use these table slots in a generated adventure.
 MODULES={"field":(FIELD_BASE+CLOCK_SLOT,24*24-8),
          "tracker":(0x801d0000,0x9000),
+         "battle":(0x800d1540,0x324f0-0x31540),
          # Shop IDs 76 through 99 are unreachable from this edition's fields.
          "shop":(0x801d6000,0x854)}
 def build(name):

@@ -109,10 +109,14 @@ def tally(s,plan,c,index):
         if c.guardian in (324,364):s.emit(st.plus("reactors"))
         if c.area=="raid":s.emit(st.plus("midgar"))
 
-def fight(s,plan,formation,leave,*,escape=False):
+def fight(s,plan,formation,leave,*,escape=False,reference=0):
     flags=0 if escape else 8
     if plan.o["skip_fanfare"]:flags|=0x110
+    if formation in BOSSES or formation==924:
+        level,hp=plan.references.get(reference or formation,(0,0))
+        s.emit(setb(3,218,1),setb(3,219,level),setw(4,220,hp),setw(4,222,hp>>16))
     s.emit(0x22,flags.to_bytes(4,"little"),battle(formation),0x23,6,228)
+    s.emit(setb(3,218,0),0x80,0x33,219,225)
     # The return word, including the escaped bit, is authoritative.
     with s.word(6,228,6,0x1001):
         s.message("Battle not won. Try again.").goto(leave)
@@ -168,7 +172,7 @@ def check(s,plan,index,landing,leave):
             s.ask(["Fight","Later"],title=heading(BOSSES.get(formation,c.label)))
             with s.when(5,240,1,1):s.goto(leave)
         else:s.message("An ambush!")
-        fight(s,plan,formation,leave)
+        fight(s,plan,formation,leave,reference=c.guardian)
     if c.kind=="game":
         mode=GAMES[c.label]
         if plan.o["minigames"]=="Optional":
@@ -196,6 +200,8 @@ def show_contract(s,plan,goal,*,npc=True):
 def turn_in(s,plan,goal,leave,ending):
     g=GOALS[goal]
     with s.test(st.VALIDATED[goal]):
+        if goal=="heart":
+            s.emit(jump(*ending))
         s.message(g.name+"\n{GREEN}Already approved.{WHITE}").goto(leave)
     with s.test(st.OPTION["completed"]):
         s.message("All required reports are in.").goto(leave)

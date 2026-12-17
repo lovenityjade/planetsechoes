@@ -22,6 +22,17 @@ def enemy_ids(scenes,formations):
 
 def edit_enemies(scenes,settings,seed,bosses):
     s=settings.get
+    if s("short_supernova"):
+        scene=scenes.entries[924//4]
+        supernova=0x4c0+7*28
+        if struct.unpack_from("<H",scene,0x840+7*2)[0]!=958 or scene[supernova+13]!=0x8f:
+            raise ValueError("Unexpected Super Nova attack")
+        # Keep the attack ID, damage formula, targeting and status probabilities.
+        # Deen is already loaded by this same boss and has a short, party-wide FX.
+        scene[supernova+13]=scene[0x4c0+28+13]
+        offsets=0x298+0x38
+        scene[offsets+7]=scene[offsets+1]
+        scene[offsets+48+2*7:offsets+50+2*7]=scene[offsets+50:offsets+52]
     special=enemy_ids(scenes,bosses)
     valid_items=list(range(0,32))+list(range(45,65))+list(range(70,94))+list(range(128,239))+list(range(256,316))
     for scene,number,e in scenes.enemies():

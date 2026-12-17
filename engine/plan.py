@@ -1,6 +1,6 @@
 """Seed construction with forward placement and an independent full closure check."""
 from collections import Counter
-from dataclasses import dataclass,asdict
+from dataclasses import dataclass,asdict,field
 import hashlib,math
 from .data import *
 from .goals import GOALS,requirements as goal_requirements
@@ -27,6 +27,7 @@ class Plan:
     puzzles:dict
     arena:list
     ceilings:dict
+    references:dict=field(default_factory=dict,repr=False,compare=False)
 
     @property
     def seal(self):return self.digest[:8].upper()

@@ -9,7 +9,7 @@ import zipfile
 from engine.data import VERSION, BOSSES
 from engine.plan import generate
 from engine.settings import parse_flags,parse_envelope,envelope,canonical
-from . import combat,party,shops,title,world,state
+from . import combat,party,shops,title,world,state,battle
 from .archive import Kernel,Scenes
 from .base import make_cue
 from .disc import Disc,LIMIT,RAW,check_sectors,sha
@@ -25,10 +25,12 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     if len(kernel.parts)!=27 or len(scenes.entries)!=256:raise ValueError("Unexpected game revision")
     combat.edit_equipment(kernel,p.o,p.digest)
     party.initial(kernel,p)
-    combat.edit_enemies(scenes,p.o,p.digest,[*BOSSES,924])
+    p.references=battle.references(scenes)
+    combat.edit_enemies(scenes,p.o|{"boss_hp":100,"enemy_hp":100},p.digest,[*BOSSES,924])
     progress("battles",.28)
     d.replace("BATTLE/SCENE.BIN",scenes.build(kernel),pad=255)
     d.replace("INIT/KERNEL.BIN",kernel.build())
+    battle.apply(d,p)
     progress("shops",.33)
     vendors=shops.apply(d,p)
     info=world.apply(d,p,save_maps=save_maps,progress=lambda x:progress(

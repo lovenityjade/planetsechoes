@@ -42,6 +42,9 @@ class Mesh:
         self.field=field
         self.bounds=atlas.bounds(field)
         self.view={i for i,c in enumerate(self.centers) if self.area[i] and self.visible((*c[:2],i,64))}
+        if field.name=="LAS0_1":
+            # The Highwind hull obscures the upper part of the crater rim.
+            self.view={i for i in self.view if atlas.project(field,(*self.centers[i][:2],i,64),self.bounds)[1]>.79}
 
     def visible(self,point):
         x,y=atlas.project(self.field,point,self.bounds)

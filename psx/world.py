@@ -186,7 +186,9 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         npc(field,9+j,point,j+1,opened=opened,chest=is_chest)
     s=Script(field.text)
     title=next(n for i,n in a.rooms if i==room)
-    init=field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=True)
+    level=(8,10,22,36,52,65)[a.level]
+    init=(field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=True)
+          +setb(3,219,level)+setb(3,225,level))
     s.emit(wait(5))
     route=p.routes[key]
     if not route.shortcut:actions.gate(s,route.needs,"home")

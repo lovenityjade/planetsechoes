@@ -78,7 +78,9 @@ def ending(s,p,t):
     fight(s,p,924,"return")
     s.emit(bit(*st.OPTION["victory"]))
     total=len(p.checks)
-    s.label("credits").emit(setw(4,196,total),0x5f)
+    s.label("credits")
+    with s.test(st.OPTION["credits"],False):
+        s.emit(setw(4,196,total),0x5f,bit(*st.OPTION["credits"]))
     s.message("{CYAN}Planet's Echoes{WHITE}\nSeed "+p.seal+"\nCreated by TheLovenityJade")
     s.message(heading("With thanks")+"\nFFVII PS1 decomp team\nQhimm and FF7 Technical Wiki\nff7tools and Makou Reactor")
     s.message(heading("Inspired by")+"\nFree Enterprise\nWorlds Collide\nA Link to the Past Randomizer")
