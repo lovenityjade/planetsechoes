@@ -70,8 +70,8 @@ class Cast:
         if room not in self.sources:self.sources[room]=Source(self.layout,room)
         return self.sources[room]
 
-    def compose(self,refs,scale):
-        key=(tuple(refs),scale)
+    def compose(self,refs,scale,*,cabin=False):
+        key=(tuple(refs),scale,cabin)
         if key in self.cache:return self.cache[key]
         if len(refs)>16:raise ValueError("Too many visible field objects")
         blobs=bytearray(8)
@@ -89,7 +89,9 @@ class Cast:
             h=bytearray(model.header)
             body=bytearray(model.body)
             meta.extend(model.meta)
-            struct.pack_into("<H",h,2,scale)
+            # The gondola is framed at close range. Keep the aisle visible.
+            tiny=cabin and (room,ident)==CHEST
+            struct.pack_into("<H",h,2,scale//2 if tiny else scale)
             put(h,4,48*(len(refs)-i)+len(bones))
             for field,old in model.pointers.items():
                 if (room,old) not in moved:
@@ -115,7 +117,7 @@ class Cast:
         guest=hasattr(self.layout,"hidden_actor")
         if guest:refs=refs+[self.layout.hidden_actor]
         field=self.layout[room]
-        info,bsx=self.compose(refs,field.ev.scale)
+        info,bsx=self.compose(refs,field.ev.scale,cabin=room==489)
         field.map.sections[6]=info
         field.ev.numModels=len(refs)
         field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]

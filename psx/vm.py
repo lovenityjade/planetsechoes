@@ -17,7 +17,8 @@ def add(bank,index,value=1):return bytes([0x85,bank<<4,index,value])
 def addw(bank,index,value=1):return bytes([0x86,bank<<4,index])+u16(value)
 def number(bank,index,slot=0,window=0):return bytes([0x41,bank,window,slot,index])
 def money(amount):return bytes([0x39 if amount>=0 else 0x3a,0])+abs(amount).to_bytes(4,'little')
-def place(x,y,tri,d=0):return b'\xa6\0\0'+u16(x)+u16(y)+u16(tri)+bytes([0xb3,0,d])
+def place(x,y,tri,d=0,*,z):
+    return b'\xa5\0\0'+u16(x)+u16(y)+u16(z)+u16(tri)+bytes([0xb3,0,d])
 def movie(n):return bytes([0xf8,n,0xf9])
 def game(n,landing,style=0):return bytes([0x20])+jump(*landing)[1:-1]+bytes([style,n])
 def party(ids):

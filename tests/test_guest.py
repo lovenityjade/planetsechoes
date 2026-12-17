@@ -737,3 +737,23 @@ def test_stable_and_race_parameters(instant):
         assert g.get(EV+282,2)==g.get(base+0xee8+2*i,2)
     assert bytes(g.uc.mem_read(EV+256+128,128))==bytes(range(128))
 
+
+@pytest.mark.parametrize("roster,fallen,fate,leader,choice",[
+    (0x109,0,False,0,3), (0x109,0,True,0,8),
+    (0x109,8,False,0,8), (9,0,False,3,0),
+    (9,0,True,0,None), (1,0,False,0,None),
+])
+def test_gondola_keeps_one_living_guest(roster,fallen,fate,leader,choice):
+    from psx.models import PARTY_BCX
+    g=on_field(date=True)
+    g.set(PARTY,leader,1)
+    g.set(EV+167,roster,2)
+    g.set(EV+173,int(fate)<<5,1)
+    g.set(EV+232,fallen,2)
+    g.set(EV+93,42,1)
+    g.set(0x8357c,0x80171000)
+    g.write(0xdc744,bytes(v for i in [3,8,0,1,2,4,5,6,7] for v in (i,PARTY_BCX[i])))
+    g.set(EV+236,11,1)
+    g.call("entry")
+    assert g.get(EV+93,1)==(choice+1 if choice is not None else 0)
+    assert [i for i in range(9) if g.get(0x171005+8*PARTY_BCX[i],1)]==([] if choice is None else [choice])

@@ -208,6 +208,23 @@ __attribute__((section(".entry"))) int entry(void) {
     COMMAND=0;
     if(op==0)stats();
     if(op>=8&&op<=10)stable(op);
+    if(op==11){
+        /* On entry only. Keep one reserve model for the gondola instead
+           of letting the field loader discard all off-party actors. */
+        volatile u8 *models=*(volatile u8*volatile*)0x8008357c;
+        volatile const u8 *order=(volatile const u8*)0x800dc744;
+        u32 eligible=living()&~(1u<<(MEMBER(0)&31));
+        EV[93]=0;
+        for(int i=0;i<9;i++){
+            unsigned id=order[2*i];
+            unsigned model=order[2*i+1];
+            if(id<9&&model<9&&(eligible&(1u<<id))){
+                models[8*model+5]=1;
+                EV[93]=id+1;
+                break;
+            }
+        }
+    }
     if(op==1){
         steps();
         if(EV[234]&1)((void (*)(void))0x800ded80u)();

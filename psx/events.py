@@ -30,13 +30,7 @@ def extras(s,p,t,room,key):
         optional_movie(s,51,"Farewell","funeral")
         s.goto("resume")
     if room==489 and o["date"]:
-        s.label("date")
-        candidates=list(HEROES[1:])
-        stream(p.digest,"date").shuffle(candidates)
-        for name in candidates:
-            with s.test(st.HERO[name]):
-                s.message(name+" joined you on the ride!").goto("resume")
-        s.message("Come back with a friend.").goto("resume")
+        gondola(s,p)
     if room==345:stables(s,o)
     if room==511 and o["minigames"]!="None":
         s.label("practice-race").emit(st.invoke(10))
@@ -143,4 +137,42 @@ def stables(s,o):
         s.label(f"bird/{k}").emit(setb(3,87,k+1),number(14,68+2*k))
         s.message(names[k]+"   "+colors[k]+"\nStamina  {NUM}"+
                   ("\nVisit Chocobo Square to race." if o["minigames"]!="None" else "")).goto("breed")
+
+
+def gondola(s,p):
+    from .models import PARTY_BCX
+    lines=(
+        "You know, I almost forgot\nwhat it was like to sit still.",
+        "Marlene would love this.\nCan we go around again?",
+        "No promises tonight.\nLet's just watch the lights.",
+        "Pick one light. Now try to\nkeep an eye on it all the way\naround. Hard, isn't it?",
+        "From here, even the Saucer\nlooks like a constellation.",
+        "If I look down, I'm gonna...\nHey, is that a materia shop?",
+        "Your fortune? A quiet night.\nFor once, I hope I'm right.",
+        "It was dark when I closed\nmy eyes. Look at it now.",
+        "Wonder who built this thing.\nThat's a fine bit of work.")
+    props=[j+10 for j,c in enumerate(c for c in p.checks if c.room==489 and c.kind in ("ground","chest"))]
+    s.label("date")
+    for j in range(9):
+        name=HEROES[j]
+        if name in p.o["excluded_characters"]:continue
+        with s.when(3,93,0,j+1):
+            with s.when(3,9,1,j):
+                with s.test(st.flag(232,j),False):
+                    if j==3:
+                        with s.test(st.OWN["Fate"],False):s.goto("ride/"+name)
+                    else:s.goto("ride/"+name)
+    s.message("Come back with a friend.").goto("resume")
+    for j,name in enumerate(HEROES):
+        if name in p.o["excluded_characters"]:continue
+        actor=PARTY_BCX[j]+1
+        s.label("ride/"+name)
+        for prop in props:s.emit(0x03,prop,0x42)
+        s.emit(0x03,actor,0x42,wait(6))
+        s.message(heading(name)+"\n"+lines[j],top=154)
+        s.emit(0x03,actor,0x43).goto("lights")
+    s.label("lights")
+    optional_movie(s,6,"The lights of Gold Saucer","saucer")
+    for prop in props:s.emit(0x03,prop,0x43)
+    s.emit(bit(*st.OPTION["date"])).goto("resume")
 

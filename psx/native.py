@@ -156,6 +156,12 @@ def patch_field(layout,rooms,plan):
     movement(dst,plan.o)
     config=field_config(plan)
     dst[CONFIG:CONFIG+len(config)]=config
+    if plan.o["date"]:
+        from engine.settings import stream
+        from .models import PARTY_BCX
+        order=list(enumerate(PARTY_BCX))
+        stream(plan.digest,"date").shuffle(order)
+        dst[CONFIG+196:CONFIG+214]=bytes(v for pair in order for v in pair)
     if plan.o["sephiroth"]:
         from .archive import Kernel
         from .party import secret_member

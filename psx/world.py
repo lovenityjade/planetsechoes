@@ -36,7 +36,11 @@ def player(field,plan):
 
 def npc(field,i,point,command,*,opened=None,chest=False):
     talk_range=max(48,min(720,field.ev.scale//2))
-    init=bytes([0xa1,i])+place(*point)+bytes([0xd6,0])+u16(talk_range)+bytes([0xc7,1,0x7e,0,0xa4,1])
+    # Stationary actors never take a walking step to update their Z.
+    # Mesh.target returns the centroid of the chosen triangle.
+    data=field.map.sections[1]
+    z=round(sum(struct.unpack_from("<h",data,8+24*point[2]+8*n)[0] for n in range(3))/3)
+    init=bytes([0xa1,i])+place(*point,z=z)+bytes([0xd6,0])+u16(talk_range)+bytes([0xc7,1,0x7e,0,0xa4,1])
     s=Script(field.text)
     s.label("loop")
     if opened:
@@ -214,13 +218,21 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
                 add_actor(model,"hidden/"+name)
     cast.assign(room,refs)
     player(field,p)
+    if room==489 and p.o["date"]:
+        for j in range(9):
+            field.set(j+1,2,place(-5150,-6903,5,0,z=815)+bytes([0xc7,1,0x7e,1,0xa4,1]))
+            field.set(j+1,3,bytes([0xa4,0]))
     for j,(point,opened,is_chest) in enumerate(objects):
         npc(field,9+j,point,j+1,opened=opened,chest=is_chest)
+        if room==489 and p.o["date"]:
+            field.set(j+10,2,bytes([0xa4,0]))
+            field.set(j+10,3,bytes([0xa4,1]))
     s=Script(field.text)
     title=next(n for i,n in a.rooms if i==room)
     level=(8,10,22,36,52,65)[a.level]
     init=(field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=True)
           +setb(3,219,level)+setb(3,225,level))
+    if room==489 and p.o["date"]:init+=st.invoke(11)
     s.emit(wait(5))
     route=p.routes[key]
     if not route.shortcut:actions.gate(s,route.needs,"home")
@@ -247,6 +259,8 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
         from . import outfits
         outfits.field(layout)
     t=Terrain(layout,plan.routes)
+    if 489 in t.points and plan.o["date"]:
+        t.points[489]=(489,-5175,-7000,4,128)
     for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
     cast=Cast(layout)
     if plan.o["sephiroth"]:
