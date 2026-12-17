@@ -88,6 +88,12 @@ class Layout:
         name=self.names[number]
         if data is None:
             if part!="DAT":raise ValueError("Missing field data")
+            if getattr(self,"costume_parts",None):
+                meta=bytearray(self[number].map.sections[6])
+                for i in range(4,len(meta),8):
+                    bcx=meta[i+7]
+                    if bcx in self.costume_parts:meta[i+2]=self.costume_parts[bcx]
+                self[number].map.sections[6]=meta
             data=self[number].binary()
         old=self.d["FIELD/"+name+"."+part]
         offset=0x3a5b8+number*24+slot*8

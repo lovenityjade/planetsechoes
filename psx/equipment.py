@@ -1,0 +1,94 @@
+"""Seed-specific equipment using the US kernel and its weapon bones."""
+import struct
+from .compress import unpack,compress
+from .ff7.ff7text import encode
+
+# The PS1 kernel has 128 packed weapon rows. Leave the base weapons and
+# everyone's ultimate, in particular Death Penalty, in their own slots.
+EXTRA={"Chair":199,"Dis Pair":244,"Excalibur":143}
+
+def replace_name(kernel,part,index,label):
+    table=kernel.parts[part]
+    start=struct.unpack_from("<H",table,index*2)[0]
+    end=table.index(255,start)+1
+    name=encode(label,True,False)
+    if len(name)>end-start:raise ValueError(f"Label exceeds the US name entry for {label}")
+    table[start:end]=name.ljust(end-start,b"\xff")
+
+def edit(kernel,o):
+    weapons=kernel.parts[5]
+    for active,label in (("chair","Chair"),("excalibur","Excalibur"),("sephiroth","Dis Pair")):
+        if not o[active]:continue
+        i=EXTRA[label]-128
+        replace_name(kernel,20,i,label)
+        row=memoryview(weapons)[44*i:44*i+44]
+        if label=="Chair":
+            if row[9]!=9 or row[14]!=8:raise ValueError("Unexpected staff")
+            row[4]=84
+            row[8]=114
+            row[6]=2
+            row[28:36]=bytes((6,7,6,7,5,5,0,0))
+        if label=="Dis Pair":
+            row[:]=weapons[127*44:128*44]
+            row[4]=112
+            row[9]=8
+            struct.pack_into("<H",row,14,0x401) # Cloud and Sephiroth
+    if o["materia_addict"]:
+        # Only the base spell changes. Fire2 and Fire3 keep their element.
+        replace_name(kernel,18,27,"Nova")
+
+class Solid:
+    """A PS1 battle part. Vertex references are byte offsets, in strips of four."""
+    def __init__(self):
+        self.v=bytearray()
+        self.quads=bytearray()
+
+    def block(self,x0,x1,y0,y1,z0,z1,rgb,bevel=0):
+        base=len(self.v)
+        for i in range(8):
+            self.v.extend(struct.pack("<hhhH",(x1 if i&1 else x0)+((bevel if i&1 else -bevel) if i&4 else 0),
+                                      y1 if i&2 else y0,z1 if i&4 else z0,0))
+        for a,b,c,d,light in ((0,2,1,3,95),(4,5,6,7,160),(0,1,4,5,115),
+                              (2,6,3,7,140),(0,4,2,6,92),(1,3,5,7,128)):
+            self.quads.extend(struct.pack("<4H",*(base+8*i for i in (a,b,c,d))))
+            for j,i in enumerate((a,b,c,d)):
+                shade=light+(10 if i&4 else -12)
+                self.quads.extend([min(255,max(0,n*shade//128)) for n in rgb]+[0x38 if j==0 else 0])
+
+    def part(self):
+        return (struct.pack("<4I",0,0xffe70000,12,len(self.v))+self.v+
+                struct.pack("<4I",0x200000,0,0,len(self.quads)//24)+self.quads)
+
+def chair():
+    # In the staff skeleton the grip is at the origin. Hang the chair from
+    # its crossbar so the legs sweep down and forward during a normal attack.
+    m=Solid()
+    walnut=(120,54,27)
+    oak=(183,105,50)
+    for x in (-124,124):
+        m.block(x-14,x+14,-14,14,-530,14,walnut)
+        m.block(x-14,x+14,202,230,-530,-251,walnut)
+        m.block(x-9,x+9,14,202,-450,-424,oak)
+    m.block(-150,150,-16,16,-26,23,oak)
+    m.block(-114,114,-10,12,-161,-94,(159,76,37))
+    m.block(-151,151,-25,241,-278,-245,oak)
+    m.block(-142,142,-8,232,-245,-222,(172,30,43),-9)
+    for x in (-124,124):m.block(x-17,x+17,-19,18,-39,-22,(237,178,70))
+    return m.part()
+
+def install_chair(disc):
+    path="ENEMY6/EARITH.LZS"
+    original=disc.read(path)
+    data=unpack(original)
+    count=struct.unpack_from("<I",data)[0]
+    offsets=struct.unpack_from(f"<{count}I",data,4)
+    if count!=112 or data[offsets[-17]:offsets[-17]+4]!=b"\x10\0\0\0":
+        raise ValueError("Expected the original Aerith battle model")
+    start,end=offsets[-7:-5]
+    weapon=chair()
+    if len(weapon)>end-start:raise ValueError("Weapon exceeds the staff allocation")
+    data[start:end]=weapon.ljust(end-start,b"\0")
+    packed=compress(data)
+    if len(packed)>len(original):raise ValueError("Weapon model exceeds EARITH.LZS")
+    disc.replace(path,packed)
+

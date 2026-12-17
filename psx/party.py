@@ -78,6 +78,7 @@ def initial(kernel,plan):
                 choices=[j for j in range(len(group)//stride) if struct.unpack_from("<H",group,j*stride+mask)[0]&(1<<i)]
                 if choices:rec[offset]=rng.choice(choices)
         if o["starting_equipment"]=="None":rec[29]=0
+        if i==3 and o["chair_only"]:rec[28]=71
         if o["no_limits"]:rec[34:36]=b"\0\0"
         if o["random_limits"] and not o["no_limits"]:
             # Limit sets have slots 0/1, 3/4, 6/7, and 9. Vincent learns one per tier.

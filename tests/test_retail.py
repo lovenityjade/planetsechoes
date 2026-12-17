@@ -125,3 +125,48 @@ def test_skill_and_summon_distribution():
     after=kernel.parts[8][74*20+14:90*20:20]
     assert sorted(before)==sorted(after) and before!=after and before[1]==after[1]
 
+
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires the user's game")
+def test_costumes_and_weapons():
+    from psx.outfits import COSTUMES, costume, dress
+    from psx.mesh import Skeleton
+    from psx.layout import Layout
+    from psx.compress import unpack
+    from psx.models import Source,u32
+    from psx.equipment import EXTRA,chair,edit
+    from psx.ff7.ff7text import decodeField
+    from engine.settings import typed
+    with Disc(identify_inputs(Path(".tmp/pristine").glob("ff7-?.bin"))[0]) as d:
+        layout=Layout(d)
+        scene=Source(layout,209)
+        for name,(index,_) in COSTUMES.items():
+            model=scene.models[index]
+            field=unpack(costume(unpack(d.read(f"FIELD/{name}.BCX")),scene,model))
+            h=u32(field,4)
+            assert u32(field,0)==len(field)<=0x4000
+            assert field[h+2:h+5]==bytes((model.header[23],model.header[35],3))
+            assert u32(field,h+28)==0x80000000+h+36
+        for name in (*COSTUMES,"HICLOUD"):
+            source=d.read(f"ENEMY6/{name}.LZS")
+            sk=Skeleton(source)
+            original=unpack(source)
+            assert unpack(sk.encode())==original
+            dress(sk,scene,"CLOUD" if name=="HICLOUD" else name)
+            result=sk.encode()
+            assert len(result)<=len(source)
+            fresh=Skeleton(result)
+            assert fresh.data[fresh.hi:]==original[sk.hi:]
+            assert fresh.data[sk.lo:sk.hi]!=original[sk.lo:sk.hi]
+            if name=="EARITH":
+                n=u32(sk.data,0)
+                assert u32(sk.data,4*(n-5))-u32(sk.data,4*(n-6))>=len(chair())
+        kernel=Kernel(d.read("INIT/KERNEL.BIN"))
+        saved=kernel.parts[5][-88:-44]
+        edit(kernel,typed(dict(chair=True,excalibur=True,sephiroth=True)))
+        assert kernel.parts[5][-88:-44]==saved
+        for name,item in EXTRA.items():
+            table=kernel.parts[20]
+            pos=struct.unpack_from("<H",table,(item-128)*2)[0]
+            assert decodeField(table[pos:])==name
+

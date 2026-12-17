@@ -189,7 +189,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
             add_actor((335,10),c.id,st.done(i))
         action=c.id if c.id in commands else "contact" if c.kind in ("shop","npc") else ""
         t.markers[c.id]=objects[commands.index(action)][0] if action in commands else landing[1:]
-    if room==311 and p.o["zack_prayer"]:add_actor((311,6),"Zack")
+    if room==311 and p.o["zack_prayer"]:add_actor((786,2),"Zack")
     if room==181 and p.o["zack_prayer"] and not p.o["legends"]:add_actor((438,1),"Ghost")
     if room==a.entry:
         for name,dest in p.secrets.items():
@@ -230,6 +230,9 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
 def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,save_maps=None):
     if not isinstance(plan,Plan):plan=generate(seed,plan)
     layout=Layout(disc)
+    if plan.o["outfits"]:
+        from . import outfits
+        outfits.field(layout)
     t=Terrain(layout,plan.routes)
     for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
     cast=Cast(layout)

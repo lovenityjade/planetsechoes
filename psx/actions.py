@@ -7,8 +7,7 @@ from engine.settings import stream
 from .vm import Script,add,addw,bit,setb,setw,jump,number,party,wait,battle,movie,game,item,materia,money,u16
 from . import state as st
 
-# Three otherwise unused novelty items are converted into the bonus equipment.
-EXTRA={"Chair":190,"Dis Pair":254,"Excalibur":143}
+from .equipment import EXTRA
 def line(s,width=30):
     return "\n".join(textwrap.wrap(s,width,break_long_words=False))
 
