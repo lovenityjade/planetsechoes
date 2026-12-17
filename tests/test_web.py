@@ -214,3 +214,52 @@ def test_duckstation_bridge(tab,tmp_path):
             bridge.shutdown()
             thread.join(5)
 
+
+@browser
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires user-provided NTSC-U disc")
+def test_local_disc_audio_requires_consent(tab):
+    p,url=tab
+    p.add_init_script("""window.traces=[];
+        window.AudioContext=class extends AudioContext{
+          constructor(opts){super(opts);window.traces.push(this);}
+        };
+        const attach=AudioNode.prototype.connect;
+        AudioNode.prototype.connect=function(dest,...args){
+          if(this instanceof AudioWorkletNode && dest instanceof AudioDestinationNode){
+            const meter=this.context.createAnalyser();
+            attach.call(this,meter);
+            window.peak=()=>{const a=new Float32Array(meter.fftSize);
+                meter.getFloatTimeDomainData(a);return Math.max(...a.map(Math.abs));};
+          }
+          return attach.call(this,dest,...args);
+        };""")
+    p.reload()
+    p.set_input_files("#skin-file",".tmp/pristine/ff7-2.bin")
+    p.locator("html.psx").wait_for(state="attached")
+    assert p.evaluate("window.traces.length")==0
+    p.locator("#music").click()
+    p.get_by_text("J’accepte",exact=True).click()
+    def observed(expression):
+        deadline=time.monotonic()+8
+        while not p.evaluate(expression):
+            assert time.monotonic()<deadline, expression
+            p.wait_for_timeout(50)
+    observed("window.peak && window.peak() > .001")
+    p.locator("#music").click()
+    observed("window.traces[0].state==='suspended'")
+    p.locator("#music").click()
+    observed("window.traces[0].state==='running'&&window.peak() > .001")
+    for n in (1,2,3):
+        p.locator("#skin-file").evaluate("(x)=>x.onchange=null")
+        p.set_input_files("#skin-file",f".tmp/pristine/ff7-{n}.bin")
+        meta=p.evaluate("""async()=>{
+            const a=await import('./score.js');
+            const sc=await a.readScore(document.querySelector('#skin-file').files[0]);
+            const {Mixer}=await import('./mixer.js');
+            const mix=new Mixer(sc,44100);
+            const l=new Float32Array(44100),r=new Float32Array(44100);
+            mix.render(l,r);
+            return [sc.channels.length,sc.patches.size,Math.round(sc.duration),Math.max(...l)]
+        }""")
+        assert meta[:3]==[16,14,372] and 0.001<meta[-1]<1
+

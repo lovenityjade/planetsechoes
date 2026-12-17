@@ -27,7 +27,7 @@ MAX_INPUT = 65536
 ASSETS = frozenset({
     "index.html", "site.css", "app.js", "catalog.js", "settings.js", "disc.js",
     "tracker.js", "tracker.html", "tracker.css", "site.js", "music.js", "seed.js", "trace.js",
-    "assets/planets-echoes.png",
+    "assets/planets-echoes.png", "score.js", "mixer.js",
     "assets/fonts/ChakraPetch-SemiBold.ttf", "assets/fonts/BarlowSemiCondensed-Medium.ttf",
     "assets/fonts/chakrapetch-OFL.txt", "assets/fonts/barlowsemicondensed-OFL.txt",
 })

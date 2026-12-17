@@ -16,7 +16,7 @@ WEB = ROOT.parent / "web"
 PORT = 17877
 FRAME = re.compile(rb"PE2\|([A-F0-9]{390})\|([A-F0-9]{4})")
 ASSETS = {"tracker.html","tracker.js","tracker.css","site.css","site.js","catalog.js","disc.js",
-          "seed.js","trace.js","assets/planets-echoes.png","assets/fonts/ChakraPetch-SemiBold.ttf",
+          "seed.js","trace.js","score.js","mixer.js","assets/planets-echoes.png","assets/fonts/ChakraPetch-SemiBold.ttf",
           "assets/fonts/BarlowSemiCondensed-Medium.ttf","index.html","app.js","music.js","settings.js"}
 
 def decode(raw):

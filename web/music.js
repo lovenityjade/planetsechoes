@@ -1,27 +1,51 @@
-import { $, modal, help, button, actions, input, close, run } from "./site.js";
-let track, disc, enabled=false, consent=false;
-const player = new Audio();
-player.loop=true;
-player.volume=.32;
+import { $, modal, help, button, actions, close, notify, run } from "./site.js";
+import { readScore } from "./score.js";
+
+let disc,ctx,node,ready,consent=false,enabled=false,mute=false,round=0;
 function refresh() {
-  $("#music").textContent=enabled?"♪ Couper":"♪ Musique";
+  $("#music").textContent=enabled?"♪ Couper":mute?"♪ Reprendre":"♪ Musique";
   $("#music").setAttribute("aria-pressed",String(enabled));
 }
-async function play() {
-  if(!consent)return;
-  if(track){await player.play();enabled=true;refresh();}
+async function start() {
+  if(!consent||!disc||mute)return;
+  if(!ctx)ctx=new AudioContext({latencyHint:"playback"});
+  const seq=++round;
+  if(!node) {
+    const now=ctx;
+    ready??=now.audioWorklet.addModule("./mixer.js");
+    const [score]=await Promise.all([readScore(disc),ready,now.resume()]);
+    if(seq!==round||!disc||mute)return;
+    node=new AudioWorkletNode(ctx,"pe-theme",{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
+      processorOptions:{score}});
+    node.onprocessorerror=()=>{enabled=false;refresh();notify("Erreur de lecture du thème.",true);};
+    node.connect(ctx.destination);
+  } else await ctx.resume();
+  node.port.postMessage(.48);enabled=true;refresh();
 }
-export function soundConsent() {consent=true;play().catch(()=>{});}
-export function musicSource(file){disc=file;}
-export function chooseMusic(){
-  if(enabled){player.pause();enabled=false;refresh();return;}
-  if(track){run(play)();return;}
-  const file=input("file");
-  file.accept="audio/*";file.hidden=true;
-  file.onchange=run(async ()=>{
-    const f=file.files[0];if(!f)return;
-    player.src=track=URL.createObjectURL(f);
-    await play();close();
-  });
-  modal("Main Theme",help("Choisis un fichier audio de ta bibliothèque pour l’écouter en boucle. Le fichier reste sur ton appareil."),file,actions(button("Choisir un morceau",()=>file.click(),"primary")));
+export function soundConsent() {
+  consent=true;
+  if(!ctx&&window.AudioContext)ctx=new AudioContext({latencyHint:"playback"});
+  if(ctx)ctx.resume().catch(()=>{});
+  run(start)();
 }
+export function musicSource(file) {
+  if(!file){
+    round++;node?.disconnect();node=null;disc=null;enabled=false;mute=false;
+    if(ctx)ctx.close().catch(()=>{});
+    ctx=null;ready=null;refresh();return;
+  }
+  disc=file;
+  if(!node)run(start)();
+}
+export function chooseMusic() {
+  if(enabled) {
+    mute=true;enabled=false;node.port.postMessage(0);refresh();
+    const current=ctx;
+    setTimeout(()=>{if(mute&&current===ctx)current.suspend().catch(()=>{});},65);
+    return;
+  }
+  if(disc){mute=false;run(start)();return;}
+  modal("Main Theme",help("Choisis un de tes trois disques PS1 US pour écouter le thème de la carte du monde. Les instruments et la partition sont lus localement. Le lecteur reproduit la spatialisation et la réverbération de façon approximative."),
+    actions(button("Plus tard",close),button("Choisir une piste BIN",()=>{close();$("#skin-file").click();},"primary")));
+}
+
