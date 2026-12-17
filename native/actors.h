@@ -23,7 +23,7 @@ typedef struct {
     /* Volatile state is initialised by loading BATTLE.X, once per combat. */
     u32 ticks,roll;
     u16 party_mask;
-    u8 active,prayer,ko,defended,applied,aid;
+    u8 active,prayer,ko,reduced,applied,aid;
     u16 timer;
     u8 overflow,seen;
     u32 damage;

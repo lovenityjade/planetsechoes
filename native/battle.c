@@ -3,6 +3,7 @@
  * of the spell buffer until initialisation finishes, restoring every word.
  * No callbacks or pointers to this initializer survive the first frame. */
 #include "actors.h"
+#include "support.h"
 
 __asm__(".section .entry,\"ax\",@progbits\n"
         ".set push\n.set noreorder\n.globl entry\nentry:\n"
@@ -54,6 +55,13 @@ static void health(void){
         u32 cost=CFG.damage-current;
         COINS=COINS>cost?COINS-cost:0;
     }
+    /* Exposure is per battle. Biggs is twice as likely to be driven back. */
+    if(CFG.team&&HELPERS&&CFG.damage>current){
+        unsigned n=roll();
+        if(n<4096)CFG.ko|=4;
+        else if(n<6144)CFG.ko|=2;
+        else if(n<8192)CFG.ko|=1;
+    }
     CFG.damage=current;
 }
 
@@ -61,6 +69,7 @@ int frame(void){
     if(CFG.active){
         CFG.ticks++;
         health();
+        reserve();
         if(CFG.prayer)SCENE();
     }
     return ((int(*)(void))0x800d8a88)();
@@ -69,7 +78,14 @@ int frame(void){
 int damage(int target){
     volatile int *op=*(volatile int* volatile*)0x80063014;
     int value=op[0x214/4];
-    if(value>0 && !(op[0x220/4]&4)){
+    int flags=op[0x220/4];
+    if(value>0 && (flags&5)==1 && op[0]>=4 && target>=4 && target<10 &&
+       (CFG.reduced&(1u<<(target-4)))){
+        /* Early shuffled bosses may have less total HP than a single Cure2. */
+        int cap=(ACTORS[target].maxhp+7)>>3;
+        if(value>cap)op[0x214/4]=cap;
+    }
+    if(value>0 && !(flags&5)){
         if((CFG.applied&1)&&target>=4&&target<10){
             value=9999;
             ACTORS[target].status|=8;

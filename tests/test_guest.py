@@ -358,3 +358,62 @@ def test_lost_fire_materia_still_has_a_spell():
     assert g.get(0x9d89e,1)==6
     assert g.get(0x9d954,8)==0x3000000001b
 
+
+@pytest.mark.parametrize("heal,who,flags,reduced,expect",[
+    (620,4,1,True,100),(620,4,1,False,620),(620,0,1,True,620),
+    (620,4,5,True,620),(62,4,1,True,62)])
+def test_downscaled_self_heal(heal,who,flags,reduced,expect):
+    g=in_battle()
+    g.set(0x63014,0x800f6000)
+    g.set(0xf6000,who)
+    g.set(0xf6214,heal)
+    g.set(0xf6220,flags)
+    g.set(ACTORS+104*4+48,800)
+    g.set(BATTLE_RULES+53,int(reduced),1)
+    g.stub(0x800ace14)
+    g.call("damage",4)
+    assert g.get(0xf6214)==expect
+
+def assisted():
+    g=in_battle(avalanche=True)
+    g.stub(0x800a5eb0,lambda *_:7)
+    for i in (4,5,6):
+        a=ACTORS+104*i
+        g.write(a+8,[2,10])
+        g.set(a+44,400)
+        g.set(a+48,400)
+    return g
+
+def test_jessie_no_resurrection():
+    g=assisted()
+    g.set(ACTORS+44,30)
+    g.set(ACTORS+104,1)
+    g.set(ACTORS+104+44,0)
+    g.call("assist",0)
+    assert g.get(ACTORS+44)==60 and g.get(ACTORS+104+44)==0
+    assert g.get(0xf7dbe,2)==0x107 and g.get(0xf7dc0,2)==32
+    g.set(ACTORS+44,120)
+    g.call("assist",0)
+    assert g.get(ACTORS)&0x30000==0x30000
+
+@pytest.mark.parametrize("member,remaining",[(1,[250]*3),(2,[100,400,400]),
+                                             (3,[100,400,400]),(4,[400]*3)])
+def test_friendly_support_and_ambush(member,remaining):
+    g=assisted()
+    g.call("assist",member)
+    assert sorted(g.get(ACTORS+i*104+44) for i in (4,5,6))==remaining
+    assert g.get(ACTORS+44)==(105 if member==4 else 120)
+    for i in range(5):g.call("assist",member)
+    assert min(g.get(ACTORS+j*104+44) for j in (0,1,4,5,6))>=1
+
+@pytest.mark.parametrize("found,finale,hit",[(False,False,False),(True,False,True),(True,True,False)])
+def test_reserve_requires_recruit(found,finale,hit):
+    g=assisted()
+    if found:g.set(EV+168,4,1)
+    if finale:
+        g.set(BATTLE_RULES+51,1,1)
+        g.stub(0x80121200)
+    g.set(BATTLE_RULES+40,91)
+    g.call("frame")
+    assert g.get(ACTORS+104*4+44)==(250 if hit else 400)
+

@@ -154,6 +154,7 @@ __attribute__((section(".entry"))) void entry(void) {
         }
         max=limit(max,1,1000000);
         max=limit((max*pct+50)/100,1,9999999);
+        if(boss&&max<a->maxhp)CFG.reduced|=1u<<(i-4);
         update_enemy(i,ratio(a->hp,a->maxhp,max));
         a->maxhp=max;
     }
