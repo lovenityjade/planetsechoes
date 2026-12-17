@@ -35,6 +35,8 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     party.initial(kernel,p)
     p.references=battle.references(scenes)
     combat.edit_enemies(scenes,p.o|{"boss_hp":100,"enemy_hp":100},p.digest,[*BOSSES,924])
+    from . import guards
+    guards.adjust(scenes,p.o)
     progress("battles",.28)
     d.replace("BATTLE/SCENE.BIN",scenes.build(kernel),pad=255)
     d.replace("INIT/KERNEL.BIN",kernel.build())

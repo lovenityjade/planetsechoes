@@ -757,3 +757,25 @@ def test_gondola_keeps_one_living_guest(roster,fallen,fate,leader,choice):
     g.call("entry")
     assert g.get(EV+93,1)==(choice+1 if choice is not None else 0)
     assert [i for i in range(9) if g.get(0x171005+8*PARTY_BCX[i],1)]==([] if choice is None else [choice])
+
+def test_reapply_scaling_in_later_phases():
+    g=in_formation(scaling="Location",boss_hp=20)
+    g.write(ACTORS+8,[0,90])
+    g.set(EV+218,1,1)
+    g.set(EV+219,12,1)
+    g.set(EV+220,800)
+    g.set(BATTLE_RULES+50,1,1)
+    g.set(BATTLE_RULES+53,0x3f,1)
+    for phase,hp in ((860,26000),(864,30000),(461,1000)):
+        g.set(0xf83cc,phase,2)
+        for j,v in enumerate([hp,hp//2]):
+            pos=ACTORS+104*(4+j)
+            g.write(pos+8,[j,55])
+            g.set(pos+44,v)
+            g.set(pos+48,v)
+        g.call("entry")
+        assert g.get(BATTLE_RULES+53,1)==3
+        for j,expected in enumerate((160,80)):
+            pos=ACTORS+104*(4+j)
+            assert g.get(pos+9,1)==12
+            assert g.get(pos+44)==g.get(pos+48)==expected

@@ -120,7 +120,8 @@ void escape_rules(void) {
 }
 
 __attribute__((section(".entry"))) void entry(void) {
-    loot();
+    if(!CFG.active)loot();
+    CFG.reduced=0;
     CFG.roll=(*(volatile u32*)&EV[212]) ^ (*(volatile u32*)0x8009d264) ^ FORM;
     escape_rules();
     int sum=0,count=0;

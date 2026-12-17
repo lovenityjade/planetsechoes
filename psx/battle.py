@@ -91,6 +91,29 @@ def loot_table(o=None):
     values=(len(common),len(RARE),*common,*RARE)
     return struct.pack(f"<{len(values)}H",*values).ljust(0x400,b"\0")
 
+def chained_phases(d,raw):
+    """The retail engine loads a fresh formation mid-battle for Gunner and Hojo.
+
+    A summon can occupy the initial temporary buffer after the opening frame.
+    At the end of a phase transition fetch the initializer again, after the
+    previous effect has finished. Rejoin the original state machine at case 4.
+    """
+    from .layout import append_sectors
+    start=0x528f0
+    target=0x800a0000+start
+    if any(raw[start:0x52960]) or raw[0x1368c:0x13694]!=words(jump(0x800b353c),0):
+        raise ValueError("Phase transition layout mismatch")
+    lba,size=append_sectors(d,payload("formation"))
+    program=words(
+        0x3c040000|(lba>>16),0x34840000|(lba&65535), # a0 = LBA
+        0x34050000|size,0x3c06801f,0x34c64000,       # a1 = size, a2 = temp arena
+        jump(0x80033e34,True),0x00003821,
+        jump(0x80034b44,True),0,0x1440fffd,0,        # wait until CD idle
+        0x3c19a01f,0x37394000,0x0320f809,0,         # jalr through KSEG1
+        jump(0x800b353c),0)
+    raw[start:start+len(program)]=program
+    raw[0x1368c:0x13690]=words(jump(target))
+
 def apply(d,p):
     if p.o["no_intro"]:
         # Keep scene and GTE setup. Skip the distorted frame copy and VBlank
@@ -128,6 +151,7 @@ def apply(d,p):
     hook(raw,0x1337c,0x800c61c0,symbol("battle","prepare"))
     hook(raw,0x181c8,0x800d8a88,symbol("battle","frame"))
     hook(raw,0xc080,0x800ace14,symbol("battle","damage"))
+    chained_phases(d,raw)
     # Embed one-shot initialization in the zero-filled part of BATTLE.X.
     # The loader restores the original BSS before the first battle call.
     if struct.unpack("<II",overlay.header)!=(0x538ac,0x741d8):

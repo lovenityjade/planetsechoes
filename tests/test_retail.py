@@ -192,3 +192,38 @@ def test_unequipped_heroes():
     assert not any(k.parts[6][2:6])
     n,m,*items=struct.unpack("<512H",loot_table(p.o))
     assert not set(items[:n+m])&reserved(p.o)
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires North American scene data")
+@pytest.mark.parametrize("mode,restricted,diamond,ruby",[
+    ("Location",{},True,True),("Player",{},True,True),("Hybrid",{},True,True),
+    ("Vanilla",{},False,False),("Vanilla",{"permadeath":True},False,True),
+    ("Vanilla",{"no_materia":True},True,True)])
+def test_early_guardian_scripts(mode,restricted,diamond,ruby):
+    from psx.guards import adjust
+    with Disc(Path(".tmp/pristine/ff7-1.bin")) as d:
+        scenes=Scenes(d.read("BATTLE/SCENE.BIN"))
+    previous=[bytes(b) for b in scenes.entries]
+    adjust(scenes,dict(scaling=mode,**restricted))
+    changed={i for i,b in enumerate(scenes.entries) if previous[i]!=b}
+    assert changed=={71,115,120}|({245} if ruby else set())
+    for n in (287,460,461):
+        b=scenes.entries[n//4]
+        assert struct.unpack_from("<H",b,0x120+96*(n%4))[0]==1
+    c=scenes.entries[71]
+    actor=0xe80+struct.unpack_from("<H",c,0xe84)[0]
+    assert c[actor+32]==c[actor+355+16]==0x73
+    assert c[actor+97:actor+100]==b"\x72\xc9\x00"
+    b=scenes.entries[245]
+    assert len(b)==0x1e80
+    d,r,empty=struct.unpack_from("<HHH",b,0xe80)
+    assert r==542+8*diamond and empty==0xffff
+    pre=0xe80+d+419
+    if diamond:
+        assert b[pre+0x3f:pre+0x46]==bytes.fromhex("01002060014051")
+        assert b[pre+0x7b]==0x73
+        for branch in (0x4d,0x72):
+            assert b[pre+branch:pre+branch+3]==bytes.fromhex("707b00")
+    else:assert b[pre+0x74]==0x73
+    data=b[0xe80+r:]
+    assert [data[i+5] for i in (0x6b3,0x709,0x813)]==([3,4,3] if ruby else [1,2,1])
+    assert data[0x71c:0x720]==previous[245][0xe80+542+0x71c:0xe80+542+0x720]
