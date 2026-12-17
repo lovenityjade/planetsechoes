@@ -85,7 +85,7 @@ def party_menu(s,p,back):
         s.message("Party is locked.").goto(back)
         return
     heroes=[h for h in HEROES if h not in o["excluded_characters"]]
-    s.emit(setb(5,211,255),setb(5,212,255),setb(5,213,255))
+    s.emit(setb(5,211,254),setb(5,212,254),setb(5,213,254))
     for i in range(o["party_size"]):
         key=f"select/{i}"
         s.label(key)

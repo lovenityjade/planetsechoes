@@ -202,3 +202,89 @@ def test_sort_settings_and_lava():
         g.set(EV+198,x,2)
         g.call("entry")
         assert g.get(SAVES+44,2)==hp
+
+def in_battle(**options):
+    from psx.battle import config
+    g=Guest("battle")
+    g.write(0xd24f0,config(settings(**options)))
+    g.set(0xd24f0+50,1,1)
+    g.stub(0x800d8a88,lambda *_:42)
+    g.write(PARTY,[0,8,255])
+    for slot,ident in enumerate((0,8)):
+        a=ACTORS+slot*104
+        g.write(a+8,[ident,11])
+        g.set(a+44,120)
+        g.set(a+48,120)
+    return g
+
+@pytest.mark.parametrize("perma",[True,False])
+def test_death_and_revive(perma):
+    g=in_battle(permadeath=perma,price_of_life=True)
+    g.set(0x9d260,150)
+    assert g.call("frame")==42
+    g.set(ACTORS+104,1)
+    g.set(ACTORS+104+44,0)
+    g.call("frame")
+    assert g.get(0x9d260)==30
+    g.set(ACTORS+104,0)
+    g.set(ACTORS+104+44,40)
+    g.call("frame")
+    assert g.get(0x9d260)==30
+    assert g.get(ACTORS+104+44)==(0 if perma else 40)
+    assert g.get(ACTORS+104)&1==perma
+    assert g.get(EV+232,2)==(256 if perma else 0)
+    g.set(ACTORS+44,1)
+    g.call("frame")
+    assert g.get(0x9d260)==0
+
+
+BATTLE_RULES=0xd24f0
+def prayers(**options):
+    from psx.battle import config
+    g=Guest("prayers")
+    g.write(BATTLE_RULES,config(settings(showdown=True,**options)))
+    # First PRNG output will be zero. Force the rare path in tests only.
+    g.set(BATTLE_RULES+44,(-1013904223*pow(1664525,-1,2**32))%(2**32))
+    g.set(EV+167,1|8,2)
+    return g
+
+def test_prayers_eligible_once():
+    g=prayers()
+    members={1,2,4,7}
+    g.set(EV+167,1+sum(1<<i for i in members),2)
+    chosen=set()
+    for _ in members:
+        n=g.call("choose")
+        assert n in members and n not in chosen
+        chosen.add(n)
+        g.call("effect",n)
+    assert members==chosen and g.call("choose")==0
+
+@pytest.mark.parametrize("legends,enabled,met,expected",[
+    (True,True,1,9), (True,False,1,3), (True,True,0,3),
+    (False,True,1,3), (False,True,33,0), (False,True,34,0),
+    (False,True,35,10), (False,False,35,0)])
+def test_promised_prayer(legends,enabled,met,expected):
+    g=prayers(legends=legends,zack_prayer=enabled)
+    g.set(EV+173,met,1)
+    assert g.call("choose")==expected
+    if expected==10:
+        g.set(ACTORS+48,3000)
+        g.call("effect",10)
+        assert g.get(ACTORS+44)==3000
+        assert g.get(ACTORS+13,1)==g.get(ACTORS+14,1)==255
+        assert g.get(ACTORS)&0x800000
+    if expected in (9,10):assert g.call("choose")<9
+
+@pytest.mark.parametrize("effect,target,value,expected",[(0,4,880,880),(1,4,600,9999),
+          (1,0,550,550),(1,4,-600,-600),(2,0,9999,0),(2,4,400,400)])
+def test_prayer_damage(effect,target,value,expected):
+    g=in_battle(showdown=True,zack_prayer=True)
+    g.set(0x63014,0x800f6000)
+    g.set(0xf6214,value&0xffffffff)
+    g.set(BATTLE_RULES+54,effect,1)
+    g.stub(0x800ace14)
+    g.call("damage",target)
+    assert g.get(0xf6214)==expected&0xffffffff
+    assert bool(g.get(ACTORS+target*104)&8)==(expected==9999)
+

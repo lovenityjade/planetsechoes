@@ -137,7 +137,7 @@ void roster(void){
         if(MEMBER(n)!=255)REFORM=1;
         MEMBER(n++)=255;
     }
-    for(int i=0;i<3;i++)EV[240+i]=MEMBER(i);
+    for(int i=0;i<3;i++)EV[240+i]=MEMBER(i)==255?254:MEMBER(i);
 }
 static void steps(void) {
     if(!CFG.lava)return;

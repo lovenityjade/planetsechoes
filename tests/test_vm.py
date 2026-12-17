@@ -16,7 +16,8 @@ def test_labels_and_branch():
     assert raw[-6:]==u16(6)+b'\x70\0'+u16(300)
     assert decodeField(text[0])=='{CHOICE}One\n{CHOICE}Two'
     assert jump(66,6,-782,8,0)==bytes.fromhex('60 4200 0600 f2fc 0800 00')
-    assert party([0,1])==bytes.fromhex('ca0001ff')
+    assert party([0,1])==bytes.fromhex('ca0001fe')
+    assert party([0])==bytes.fromhex('ca00fefe')
 
 def test_icons():
     assert icon_numbers('0'*64)==[0]*5

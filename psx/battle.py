@@ -12,6 +12,8 @@ BATTLE="BATTLE/BATTLE.X"
 PAD=0x31530
 CONFIG=0x324f0
 OPTIONS=("one_hp","frogs","showdown","boss_sense","permadeath","fast_battle")
+RULES=("no_limits","no_items","no_healing","no_magic","materia_addict","free_escape","no_escape","price_of_life",
+       "break_damage","break_hp","show_hp","show_cap","legends","zack_prayer","avalanche","turks_everywhere")
 BATRES="BATTLE/BATRES.X"
 
 def result_config(p):
@@ -33,7 +35,15 @@ def results(d,p):
                           (0x8bc,0x801b17cc,"learns"),(0x93c,0x801b0d14,"reserves"),
                           (0xf5c,0x801b1204,"growth")):
         hook(raw,pos,was,symbol("results",label))
+    if p.o["break_hp"]:
+        if raw[0x16a8:0x16ac]!=words(0x28622710):raise ValueError("Wrong HP limit")
+        raw[0x16a8:0x16ac]=words(0x28624e21)
+        raw[0x16b4:0x16b8]=words(0x34034e20)
     overlay.write()
+    if p.o["break_hp"]:
+        # The engine holds signed 16-bit stats. Keep headroom for percentages.
+        d.patch("SCUS_941.63",0x800+0xb2ec,words(0x28424e21),expect=words(0x28422710))
+        d.patch("SCUS_941.63",0x800+0xb2f8,words(0x34024e20),expect=words(0x3402270f))
     if p.o["no_duplication"]:
         # Weapon and armour mastery each have their own newborn call.
         # Leave the rank-up mask and mastered AP word untouched.
@@ -55,6 +65,13 @@ def hook(raw,pos,was,to):
     if raw[pos:pos+4]!=words(jump(was,True)):raise ValueError(f"Unexpected battle hook at {pos:#x}")
     raw[pos:pos+4]=words(jump(to,True))
 
+def config(p):
+    o=p.o
+    scale=["Location","Player","Hybrid","Vanilla"].index(o["scaling"])
+    return struct.pack("<HHBb6B",o["boss_hp"],o["enemy_hp"],scale,o["scale_bias"],
+                       *(int(o[k]) for k in OPTIONS))+bytes(o[k] for k in RULES)+bytes(
+                   [o["reroll_battle"],["Vanilla","Improved","Guaranteed"].index(o["steal_rate"]),o["rare_steal"],0])
+
 def apply(d,p):
     overlay=Overlay(d,BATTLE)
     raw=overlay.data
@@ -62,9 +79,20 @@ def apply(d,p):
     raw[PAD:PAD+8]=words(0x03e00008,0)
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
-    o=p.o
-    scale=["Location","Player","Hybrid","Vanilla"].index(o["scaling"])
-    struct.pack_into("<HHBb6B",raw,CONFIG,o["boss_hp"],o["enemy_hp"],scale,o["scale_bias"],*(int(o[k]) for k in OPTIONS))
-    hook(raw,0x1337c,0x800c61c0,symbol("battle","entry"))
+    raw[CONFIG:CONFIG+32]=config(p)
+    if p.o["showdown"]:
+        from . import prayers
+        struct.pack_into("<II",raw,CONFIG+32,*prayers.install(d,p.o))
+    if raw[0x1158:0x1160]!=words(0x27bdffc8,0xafb00010):raise ValueError("Unexpected US battle entry")
+    raw[0x1158:0x1160]=words(jump(symbol("battle","entry")),0x27bdffc8)
+    hook(raw,0x1337c,0x800c61c0,symbol("battle","prepare"))
+    hook(raw,0x181c8,0x800d8a88,symbol("battle","frame"))
+    hook(raw,0xc080,0x800ace14,symbol("battle","damage"))
+    # Embed one-shot initialization in the zero-filled part of BATTLE.X.
+    # The loader restores the original BSS before the first battle call.
+    if struct.unpack("<II",overlay.header)!=(0x538ac,0x741d8):
+        raise ValueError("Battle layout mismatch")
+    raw.extend(payload("formation").ljust(0x4000,b"\0"))
+    overlay.header=struct.pack("<II",len(raw),0x741d8-0x4000)
     overlay.write()
     results(d,p)

@@ -22,7 +22,8 @@ def movie(n):return bytes([0xf8,n,0xf9])
 def game(n,landing,style=0):return bytes([0x20])+jump(*landing)[1:-1]+bytes([style,n])
 def party(ids):
     if not 1<=len(ids)<=3:raise ValueError('Party must have 1 to 3 members')
-    return bytes([0xca])+bytes(ids).ljust(3,b'\xff')
+    # PRTYE interprets FF as "fill from the old party" and FE as empty.
+    return bytes([0xca])+bytes(ids).ljust(3,b'\xfe')
 
 class Script:
     def __init__(self,texts):

@@ -1,98 +1,76 @@
-/* US battle frame hooks. This module replaces a retail 4 KiB NOP pad. */
-typedef unsigned char u8;
-typedef unsigned short u16;
-typedef unsigned int u32;
-typedef struct {
-    u32 status,flags;
-    u8 id,level,x0a,x0b,identity,attack,magic,evade;
-    u8 anim,damage,back,size,dex,luck,x16,cover;
-    u16 target,prev,physical,magical;
-    u16 defense,mdef,index,absorb,mp,maxmp;
-    u32 hp,maxhp;
-    u8 spare[52];
-} Actor;
-_Static_assert(sizeof(Actor)==0x68,"actor ABI");
-typedef struct {
-    u16 boss,enemy;
-    u8 scale;
-    signed char bias;
-    u8 onehp,frog,solo,sense,perma,fast;
-    u32 reserved;
-} Options;
+/* The retail battle loader clears its BSS just before entry. The first
+ * 16 KiB temporarily carry an initializer. Move it to the unused far end
+ * of the spell buffer until initialisation finishes, restoring every word.
+ * No callbacks or pointers to this initializer survive the first frame. */
+#include "actors.h"
 
-#define ACTORS ((volatile Actor*)0x800f83e0)
-#define CFG (*(volatile Options*)0x800d24f0)
-#define EV ((volatile u8*)0x8009d388)
-#define FORM (*(volatile u16*)0x800f83cc)
-#define MEMBER(i) (*(volatile u8*)(0x8009cbdc+(i)))
-#define FALLEN (*(volatile u16*)&EV[232])
-#define GUEST(fn) ((void (*)(void))fn)
-enum { LOCATION,PLAYER,HYBRID,VANILLA };
+__asm__(".section .entry,\"ax\",@progbits\n"
+        ".set push\n.set noreorder\n.globl entry\nentry:\n"
+        "sw $16,16($29)\n"
+        "lui $8,0x800f\nori $8,$8,0x38ac\n"
+        "lui $9,0x801f\nori $9,$9,0x4000\n"
+        "addiu $10,$8,0x4000\n"
+        "1: lw $11,0($8)\n"
+        "sw $0,0($8)\nsw $11,0($9)\n"
+        "addiu $8,$8,4\nbne $8,$10,1b\naddiu $9,$9,4\n"
+        "j 0x800a1160\nnop\n"
+        ".set pop\n.text\n");
 
-static int limit(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
-static u32 ratio(u32 value,u32 source,u32 target) {
-    if(!value||!source)return value;
-    if(value==source)return target;
-    while(source>3000){source=(source+1)>>1;value=(value+1)>>1;}
-    return value*(target/source)+(value*(target%source)+source/2)/source;
-}
-static int power(int n,int src,int dst){
-    if(!n)return 0;
-    return limit(n*(dst+8)/(src+8),1,255);
-}
-__attribute__((section(".entry"))) void entry(void) {
+void prepare(void) {
     GUEST(0x800c61c0)();
-    int sum=0,count=0;
-    for(int i=0;i<3;i++) {
-        volatile Actor *a=&ACTORS[i];
-        if(a->id==255||!a->level)continue;
-        sum+=a->level;count++;
-        if(CFG.onehp){a->maxhp=1;if(a->hp)a->hp=1;}
-        if(CFG.frog)a->status|=0x800;
-    }
-    int party=count?sum/count:1;
-    int boss=EV[218]||FORM==924;
-    int mode=CFG.scale;
-    int location=EV[219];
-    int pct=boss?CFG.boss:CFG.enemy;
-    u32 pool=*(volatile u32*)&EV[220];
-    u32 base=0;
-    for(int i=4;i<10;i++) {
-        volatile Actor *a=&ACTORS[i];
-        if(a->id!=255&&a->maxhp>base&&a->maxhp<10000000)base=a->maxhp;
-    }
-    for(int i=4;i<10;i++){
-        volatile Actor *a=&ACTORS[i];
-        if(a->id==255||!a->level||a->maxhp<2||a->maxhp>=10000000)continue;
-        int original=a->level;
-        int level=location?location:original;
-        if(mode==PLAYER)level=party;
-        if(mode==HYBRID)level=(level+party+1)/2;
-        if(mode==VANILLA)level=original;
-        level=limit(level+CFG.bias,1,99);
-        if(mode!=VANILLA||CFG.bias){
-            a->level=level;
-            a->attack=power(a->attack,original,level);
-            a->magic=power(a->magic,original,level);
-            a->defense=power(a->defense,original,level);
-            a->mdef=power(a->mdef,original,level);
-            a->dex=power(a->dex,original,level);
-        }
-        u32 max=a->maxhp;
-        if(mode!=VANILLA){
-            if(boss){
-                u32 player=400+10*party*party;
-                u32 target=pool?pool:base;
-                if(mode==PLAYER)target=player;
-                if(mode==HYBRID)target=(target+player)/2;
-                max=ratio(max,base,target);
-            } else max=ratio(max,(original+6)*(original+6),(level+6)*(level+6));
-        }
-        if(FORM==924&&CFG.solo)max=(max+1)/2;
-        max=limit(max,1,1000000);
-        max=limit((max*pct+50)/100,1,9999999);
-        a->hp=ratio(a->hp,a->maxhp,max);
-        a->maxhp=max;
-    }
+    /* The initialization code is read through KSEG1 once to avoid stale
+       instruction-cache lines in case a previous summon occupied this buffer. */
+    GUEST(0xa01f4000)();
+    CFG.active=1;
 }
 
+static void health(void){
+    u32 current=0;
+    for(int i=0;i<3;i++){
+        volatile Actor *a=ACTORS+i;
+        unsigned id=MEMBER(i);
+        if(id>=9||a->id==255||!a->level)continue;
+        if(CFG.perma){
+            if(a->status&KO)FALLEN|=1u<<id;
+            if((FALLEN&(1u<<id))||(CFG.solo&&(FALLEN&1))){
+                a->hp=HEROES[id].hp=0;
+                a->status|=KO;
+                if(CFG.solo&&(FALLEN&1))EV[238]=1;
+            }
+        }
+        if(CFG.onehp){
+            a->maxhp=1;
+            if(a->hp>1)a->hp=1;
+        }
+        current+=a->hp;
+    }
+    if(CFG.price&&CFG.damage>current){
+        u32 cost=CFG.damage-current;
+        COINS=COINS>cost?COINS-cost:0;
+    }
+    CFG.damage=current;
+}
+
+int frame(void){
+    if(CFG.active){
+        CFG.ticks++;
+        health();
+        if(CFG.prayer)SCENE();
+    }
+    return ((int(*)(void))0x800d8a88)();
+}
+
+int damage(int target){
+    volatile int *op=*(volatile int* volatile*)0x80063014;
+    int value=op[0x214/4];
+    if(value>0 && !(op[0x220/4]&4)){
+        if((CFG.applied&1)&&target>=4&&target<10){
+            value=9999;
+            ACTORS[target].status|=8;
+        }
+        if((CFG.applied&2)&&target==0)value=0;
+        if(CFG.show_cap&&value>=(CFG.break_damage?32766:9999))CFG.overflow=42;
+        op[0x214/4]=value;
+    }
+    return ((int(*)(int))0x800ace14)(target);
+}
