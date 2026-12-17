@@ -35,7 +35,7 @@ def apply(raw,p,scenes):
         if raw[0x3f18c:0x3f190]!=words(0x14640008):raise ValueError("Unexpected combo selector")
         raw[0x3f18c:0x3f190]=words(0x10000008)
     if not (learning or any(lengths)):return
-    if any(raw[OFFSET:0x5299c]):raise ValueError("Unexpected study pad")
+    if any(raw[OFFSET:0x52960]):raise ValueError("Unexpected study pad")
     data=(mappings(p,scenes) if learning else bytes(408))+lengths
     raw[OFFSET:OFFSET+len(data)]=data
     code=payload("study")

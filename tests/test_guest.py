@@ -637,3 +637,65 @@ def test_card_refuses_unrelated_or_incomplete_save(problem):
     if problem!="corrupt":assert other.call("entry",0x801d0050)
     assert before==m
 
+
+@pytest.mark.parametrize("count,phase,cmd,expected",[(0,2,10,1),(3,2,10,4),(98,2,10,99),
+                                                    (99,2,10,99),(3,1,10,3),(3,2,3,3)])
+def test_cancel_refunds_once(count,phase,cmd,expected):
+    g=Guest("refund")
+    g.stub(0x800bb9b8)
+    p=0x1671b8+6*230
+    g.set(0xf38a4,phase,1)
+    g.set(0xf389d,cmd,1)
+    g.set(0xf562c,230,2)
+    g.set(0xf314e,7,2)
+    g.set(p,7 if count else 65535,2)
+    g.set(p+2,count,1)
+    for _ in range(2):g.call("entry",4)
+    assert g.get(p+2,1)==expected and g.get(p,2)==7
+
+@pytest.mark.skipif(__import__("os").getenv("PE_RETAIL")!="1",reason="requires US battle overlay")
+def test_retail_damage_calculation():
+    from psx.fixes import apply
+    from psx.archive import unpack
+    from psx.disc import Disc
+    from unicorn.mips_const import UC_MIPS_REG_S1,UC_MIPS_REG_S2,UC_MIPS_REG_V1
+    g=Guest("refund")
+    with Disc(".tmp/pristine/ff7-1.bin") as d:
+        b=bytearray(unpack(d.read("BATTLE/BATTLE.X")[8:]))
+        class Setup:
+            def patch(self,file,offset,data,expect):
+                assert g.get(0xf800+offset,len(data))==int.from_bytes(expect,"little")
+                g.write(0xf800+offset,data)
+        g.write(0xf800,d.read("SCUS_941.63"))
+        apply(Setup(),b,typed({}))
+    g.write(0xa0000,b)
+    p=0x80150800
+    g.set(0x63014,p)
+    g.set(p+0x6c,0x2000)
+    g.set(p+0x208,4)
+    g.set(p+0xb8,1)
+    g.write(0x9cbdc,[8,255,255])
+    g.set(0x491d0+4*8,8)
+    g.set(SAVES+132*8+29,6,1)
+    g.write(0x71e46+36*6,[46,28])
+    assert g.call(0x8001fbac,0,1)==46
+    assert g.call(0x8001fbac,0,3)==28
+    assert g.call(0x8001fbac,0,2)==0
+    g.stub(0x80014b70,lambda *_:rn)
+    for rn in [0,127,255]:
+        for value in [0,1,270,9999,16000,524288,2_000_000]:
+            assert g.call(0x800ad8dc,value)==max(1,value*(3841+rn)//4096)
+        for atk,level,power,defense in [(32,9,16,32),(250,99,16,60),(255,99,850,0),(255,99,3200,100)]:
+            for offset,value in [(0x4c,atk),(4,level),(0x48,power),(0x210,defense)]:g.set(p+offset,value)
+            for address,base in [(0x800ad944,atk+atk*level//32*((atk+level)//32)),(0x800adbbc,(atk+level)*6)]:
+                g.call(address)
+                expected=base*(512-defense)*power//8192
+                assert g.get(p+0x214)==max(1,expected*(3841+rn)//4096)
+    g.stub(0x800b0b94)
+    for src,darkness,expected in [(0,True,114),(4,True,64),(4,False,114)]:
+        g.uc.reg_write(UC_MIPS_REG_S1,0x800f83e0)
+        g.set(ACTORS,int(darkness)<<26)
+        g.uc.reg_write(UC_MIPS_REG_V0,14)
+        g.uc.reg_write(UC_MIPS_REG_V1,100)
+        g.call(0x800f2960,src)
+        assert g.uc.reg_read(UC_MIPS_REG_S2)==expected

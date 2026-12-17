@@ -252,7 +252,7 @@ toggles([
 ])
 field("cosmetic_seed","Cosmetic Seed","Sépare la musique et les couleurs des placements.","text","")
 choice("fixes","Correctifs","Vanilla|Recommended|Custom","Préserve les techniques exigées par la logique de progression.","Recommended")
-subset("custom_fixes","Corrections individuelles",["Magic Defense","W-Item","Damage","Status","Overflow"],"Sélectionne les corrections souhaitées.",when={"fixes":"Custom"})
+subset("custom_fixes","Corrections individuelles",["Magic Defense","W-Item","Damage","Status","Overflow"],"Défense magique des armures, remboursement W-Item, calcul des dégâts, Darkness sur les ennemis et débordement de la variation aléatoire.",when={"fixes":"Custom"})
 
 group("Course et partage")
 toggle("race","Race Mode","Masque les placements, le chemin et les journaux de progression.")

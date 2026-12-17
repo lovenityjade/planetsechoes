@@ -98,6 +98,8 @@ def apply(d,p):
     overlay=Overlay(d,BATTLE)
     raw=overlay.data
     if any(raw[PAD:PAD+4096]) or raw[PAD+4096:PAD+4104]!=words(0x03e00008,0):raise ValueError("Unexpected US battle pad")
+    from . import fixes
+    fixes.apply(d,raw,p.o)
     raw[PAD:PAD+8]=words(0x03e00008,0)
     code=payload("battle")
     raw[PAD+16:PAD+16+len(code)]=code
