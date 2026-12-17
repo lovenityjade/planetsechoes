@@ -1,0 +1,358 @@
+import { C } from "./catalog.js";
+import { activeAreas, activeChecks, clone, defaults, different, full, inventoryLimit, weightFields } from "./seed.js";
+import { $, actions, ascii, button, choice, close, crystal, el, heading, help, input,
+  kinds, modal, notify, number, optionName, placeName, run } from "./site.js";
+import { label } from "./disc.js";
+
+export const FIRST="Nouvelle partie";
+const groups=[FIRST,...Object.keys(C.sections)];
+const levelColors=["green","blue","yellow","red","purple"];
+const durationLabels=["Court","Classique","Étendu","Endurance"];
+const goalColors={shards:"green",huge:"yellow",bosses:"red",weapons:"purple",checks:"yellow",roster:"blue"};
+const fieldGroup=Object.fromEntries(Object.entries(C.sections).flatMap(([g,keys])=>keys.map(k=>[k,g])));
+const fields=Object.values(C.fields);
+const displayKey=k=>["include","exclude","fixed_entrances","start_area"].includes(k)?optionName:k==="sell_price"?x=>x+" %":x=>x;
+
+export function settingsPane(state,onChange) {
+  const sheet=$("#sheet"), nav=$("#sections");
+  let group=FIRST;
+  const current=()=>state.o;
+  const changed=()=>{onChange();mark();};
+  function mark() {
+    const count=Object.keys(state.o).filter(k=>different(k,state.o[k])).length;
+    for(const b of nav.children) {
+      b.setAttribute("aria-current",b.dataset.section===group?"true":"false");
+      b.classList.toggle("modified",(C.sections[b.dataset.section]||[]).some(k=>different(k,state.o[k])));
+    }
+    $("#edited-count").textContent=count;
+  }
+  function enter(g,focus=true) {
+    if(!groups.includes(g))return;
+    group=g; render();mark();
+    if(focus) {
+      $("#section-title").focus({preventScroll:true});
+      if(matchMedia("(max-width: 950px)").matches||$("#section-title").getBoundingClientRect().top<0)
+        $(".pages").scrollIntoView({block:"start"});
+    }
+  }
+  for(const g of groups) {
+    const b=button(label(g),()=>enter(g),"section-link");
+    b.dataset.section=g;
+    nav.append(b);
+  }
+  function change(key,value,repaint=true) {
+    const o=current();
+    o[key]=value;
+    if(key==="random_limits"&&!value)o.maximum_knowledge=false;
+    if(key==="showdown"&&!value)o.zack_prayer=false;
+    if(key==="random_goals"&&value)o.goal_count=Math.min(Math.max(1,o.goals.length),o.goal_count);
+    if(key==="goal_count"&&o.random_goals)o.required=Math.min(o.required,o.goal_count);
+    if(key==="goals") {
+      if(o.goals.includes("heart"))Object.assign(o,{goals:["heart"],required:1,reward:"Victory",random_goals:false});
+      o.goal_count=Math.max(1,Math.min(o.goals.length,o.goal_count));
+      o.required=Math.max(1,Math.min(o.required,o.random_goals?o.goal_count:o.goals.length));
+    }
+    state.custom=true;
+    if(repaint)render();
+    changed();
+  }
+
+  function applyPreset(d,t) {
+    const load=()=>{
+      Object.assign(state,{level:d,length:t,custom:false,o:full(C.presets[d][t])});
+      render();changed();
+    };
+    if(!state.custom){load();return;}
+    modal("Changer de préréglage",help("Les réglages personnalisés seront remplacés. Ton numéro de seed restera le même."),
+      actions(button("Annuler",close),button("Appliquer",()=>{close();load();},"primary")));
+  }
+  function startPage() {
+    const o=current(),d=state.level,t=state.length;
+    const section=(n,text)=>el("h2","step",el("span","step-index","0"+n),label(text));
+    const levels=el("div","levels"),lengths=el("div","lengths");
+    C.levels.forEach((name,i)=>{
+      const b=button(el("span","row-center",crystal(levelColors[i]),name),()=>applyPreset(i,t));
+      b.dataset.level=i;b.setAttribute("aria-pressed",d===i);
+      levels.append(b);
+    });
+    C.lengths.forEach((name,i)=>{
+      const b=button(el("span","duration",el("strong","",name),el("small","",C.hours[i])),()=>applyPreset(d,i));
+      b.title=durationLabels[i];b.dataset.duration=i;
+      b.setAttribute("aria-pressed",t===i);
+      lengths.append(b);
+    });
+    sheet.append(section(1,"Difficulté"),levels,section(2,"Durée de la partie"),lengths,
+      help("Durées estimées pour un joueur qui connaît déjà Final Fantasy VII."));
+    const header=el("div","title-row",heading("Conditions de victoire"),button("Modifier",()=>enter("Victoire"),"link"));
+    const goals=el("div","goal-preview");
+    const x=o.required,y=o.random_goals?o.goal_count:o.goals.length;
+    const heart=o.goals.includes("heart");
+    const count=x===1?" objectif à valider":" objectifs à valider";
+    goals.append(el("div","mission-lead",el("strong","",String(x)),count+" sur "+y,
+      el("span","win-label",heart?"Cratère":o.reward==="Victory"?"Victoire directe":"Matéria noire")));
+    if(o.random_goals||o.mystery) {
+      goals.append(help("Les missions seront tirées parmi les objectifs sélectionnés."));
+    } else {
+      for(const k of o.goals.slice(0,4)) {
+        const g=C.goals[k];
+        const amount=k==="hybrid"?"× 3":o.all_checks&&k==="checks"?"100 %":"× "+(o.targets[k]??g.target);
+        const item=button(el("span","goal-sample",crystal(goalColors[k]||"blue"),
+          el("span","",g.fr,el("small","",g.npc+" · "+optionName(g.area))),el("b","",amount)),()=>goToGoal(k),"goal-quick");
+        item.title=g.desc;goals.append(item);
+      }
+      if(o.goals.length>4)goals.append(button("+ "+(o.goals.length-4)+" autres objectifs",()=>enter("Victoire"),"link"));
+    }
+    const text=heart?"Retrouve la Matéria noire puis parle au chef d’expédition avant le duel final.":
+      o.reward==="Victory"?"Chaque PNJ valide sa mission. Le dernier termine la partie sans combat contre Sephiroth.":
+      "Le dernier PNJ te remet la Matéria noire. Rejoins ensuite la grotte du Nord pour le combat final.";
+    goals.append(help(text));
+    sheet.append(el("div","divider"),header,goals);
+    const stats=el("div","rates");
+    for(const [k,name] of [["exp","EXP"],["ap","AP"],["gil","Gil"],["drop_rate","Drop"]]) {
+      const meter=el("span","bar",el("i",""));
+      meter.firstChild.style.width=Math.min(100,o[k]/3)+"%";
+      const b=button(el("span","meter",el("span","",name),el("strong","",o[k]+" %"),meter),()=>jump(k),"rate");
+      b.title=C.fields[k].help;stats.append(b);
+    }
+    sheet.append(stats);
+  }
+  function goToGoal(k) {
+    enter("Victoire",false);
+    const node=$('[data-goal="'+k+'"]');
+    node.scrollIntoView({block:"center"});$("button",node).focus({preventScroll:true});
+  }
+
+  function listEditor(f) {
+    const o=current(), key=f.id,working=new Set(o[key]),names=new Map();
+    if(f.dynamic) {
+      for(const c of activeChecks(o,true)) names.set(c.id,placeName(c)+" · "+kinds[c.kind]);
+      for(const k of working)if(!names.has(k))names.set(k,k+" (désactivé)");
+    } else f.options.forEach(k=>names.set(k,displayKey(key)(k)));
+    const filter=input("search","","Filtrer les choix"),list=el("div","picker"),count=el("b");
+    filter.placeholder="Filtrer…";
+    const recount=()=>count.textContent=working.size+" / "+names.size;
+    function paint(){
+      list.replaceChildren();
+      for (const [k,display] of names) {
+        if(!ascii(display+" "+k).includes(ascii(filter.value)))continue;
+        const field=input("checkbox",k);
+        field.checked=working.has(k);
+        field.onchange=()=>{if(field.checked)working.add(k);else working.delete(k);recount();};
+        list.append(el("label","check",field,display));
+      }
+      if(!list.children.length)list.append(help("Aucun résultat."));
+      recount();
+    }
+    filter.oninput=paint;paint();
+    modal(f.label,help(f.help),el("div","form-row",filter,count),list,actions(
+      button("Tout retirer",()=>{working.clear();paint();}),
+      button("Appliquer",()=>{change(key,[...names.keys()].filter(k=>working.has(k)));close();},"primary")));
+    filter.focus();
+  }
+
+  function collectionEditor(key) {
+    const f=C.fields[key],o=current(),obj=clone(o[key]),list=el("div","entries"),pick=el("div","editor-row");
+    let type="items";
+    function remove(group,k) {
+      if(group) {
+        delete obj[group][k];if(!Object.keys(obj[group]).length)delete obj[group];
+      } else delete obj[k];
+      paint();
+    }
+    function row(group,k,n) {
+      const name=key==="plando"?(C.checks.find(c=>c.id===k)?placeName(C.checks.find(c=>c.id===k)):optionName(k)):
+        key==="weights"?C.fields[group].label+" · "+k:k;
+      const erase=button("×",()=>remove(group,k),"square");erase.setAttribute("aria-label","Retirer "+name);
+      list.append(el("div","entry",el("span","",name),el("strong","",group==="entrances"?optionName(n):String(n)),erase));
+    }
+    function paint() {
+      list.replaceChildren();
+      for(const [group,items] of Object.entries(obj)){
+        if(key==="inventory")row(null,group,items);
+        else for(const [k,n] of Object.entries(items))row(group,k,n);
+      }
+      if(!list.children.length) list.append(help("Aucune entrée personnalisée."));
+    }
+    function numeric(v,min,max,step,name) {
+      const n=input("number",v,name);
+      Object.assign(n,{min,max,step,required:true});return n;
+    }
+    function add(group,k,v) {
+      if(group){obj[group]??={};obj[group][k]=v;}
+      else obj[k]=v;
+      paint();
+    }
+    if(key==="inventory") {
+      const options=C.inventory.filter(k=>k!=="Black Materia");
+      const qty=numeric(1,1,99,1,"Quantité");
+      const name=choice(options,"Potion","Objet",k=>{qty.max=inventoryLimit(k);qty.value=1;});
+      pick.append(name,qty,button("Ajouter",()=>{if(qty.reportValidity())add(null,name.value,Number(qty.value));}));
+    } else if(key==="weights") {
+      const choices=weightFields().map(k=>[k,C.fields[k].label]).sort((a,b)=>a[1].localeCompare(b[1]));
+      const name=choice(choices,"bossmizer","Option",draw), qty=numeric(1,0,10000,1,"Poids");
+      function draw() {
+        const k=name.value, opt=C.fields[k];
+        const value=opt.kind==="number"?numeric(opt.default,opt.min,opt.max,opt.step,"Valeur"):
+          choice(opt.kind==="bool"?["true","false"]:opt.options,String(opt.default),"Valeur");
+        pick.replaceChildren(name,value,qty,button("Ajouter",()=>{
+          if(value.reportValidity()&&qty.reportValidity())add(k,value.value,Number(qty.value));
+        }));
+      }
+      draw();
+    } else {
+      const kind=choice([["items","Objets"],["characters","Héros"],["bosses","Boss"],["entrances","Entrées"]],type,"Type",v=>{type=v;draw();});
+      function draw() {
+        const places=activeAreas(o).map(k=>[k,optionName(k)]);
+        const checks=activeChecks(o).filter(c=>type!=="bosses"||c.kind==="boss");
+        const available=type==="entrances"?places:checks.map(c=>[c.id,placeName(c)+" · "+kinds[c.kind]]);
+        const rewards=type==="bosses"?checks.map(c=>C.bosses[c.guardian]):type==="characters"?C.heroes:
+          type==="entrances"?places:[...C.inventory,"Planet Shard","Vehicle",...C.relics].sort();
+        const source=choice(available,available[0]?.[0],"Emplacement");
+        const target=choice(rewards,type==="entrances"?rewards[0]?.[0]:rewards[0],"Destination ou récompense");
+        pick.replaceChildren(kind,source,target,button("Fixer",()=>{
+          if(source.value&&target.value)add(type,source.value,target.value);
+        }));
+      }
+      draw();
+    }
+    paint();
+    const detail=key==="weights"?"Le poids de chaque valeur est relatif aux autres valeurs de la même option. Active Mystery Seed pour lancer les tirages.":key==="plando"?"Un placement incompatible avec la progression sera refusé à la validation.":"Les clés et les véhicules sont uniques. Le départ accepte jusqu’à 80 matérias.";
+    modal(f.label,help(detail),pick,list,actions(button("Annuler",close),button("Appliquer",run(()=>{
+      if(key==="weights"&&Object.values(obj).some(v=>!Object.values(v).some(Boolean)))throw Error("Il faut au moins un poids positif par option.");
+      change(key,obj);close();
+    }),"primary")));
+  }
+
+
+  function toggle(name,active,callback) {
+    const control=button(el("span","toggle-dot",active?"ON":"OFF"),callback,"toggle");
+    control.setAttribute("role","switch");control.setAttribute("aria-label",name);
+    control.setAttribute("aria-checked",active);
+    return control;
+  }
+  function field(key) {
+    const o=current(),f=C.fields[key],value=o[key],heart=o.goals.includes("heart");
+    const line=el("div","field"),body=el("div","field-desc",el("h3","",f.label),help(f.help));
+    line.id="field-"+key;
+    line.classList.toggle("changed",different(key,value));
+    if(f.secret)body.prepend(el("span","gold small","SECRET"));
+    let control;
+    const update=v=>{
+      const focused=document.activeElement;
+      const keep=focused===document.body||line.contains(focused);
+      change(key,v);
+      const next=$("#field-"+key+" :is(button,select,input)");
+      if(keep&&next)next.focus({preventScroll:true});
+    };
+    if(f.kind==="bool")control=toggle(f.label,value,()=>update(!value));
+    else if(f.kind==="choice") {
+      const options=f.options.map(v=>[v,key==="reward"?(v==="Victory"?"Victoire directe":"Matéria noire"):displayKey(key)(v)]);
+      control=choice(options,value,f.label,update);
+    } else if(f.kind==="number") {
+      const max=key==="required"?Math.max(1,o.random_goals?o.goal_count:o.goals.length):
+        key==="goal_count"?Math.max(1,o.goals.length):f.max;
+      control=el("div","num",number(value,f.min,max,f.step,f.label,update),el("span","",f.unit));
+    } else if(f.kind==="text") {
+      control=input("text",value,f.label);
+      control.placeholder="Même seed"; control.maxLength=64;
+      control.onchange=()=>update(control.value.trim());
+    } else if(f.kind==="set") {
+      control=button("Choisir ("+value.length+")",()=>listEditor(f));
+      if(value.length)body.append(el("div","small teal",value.slice(0,4).map(displayKey(key)).join(", ")+(value.length>4?"…":"")));
+    } else {
+      const n=key==="inventory"?Object.keys(value).length:Object.values(value).reduce((n,a)=>n+Object.keys(a).length,0);
+      control=button("Modifier ("+n+")",()=>collectionEditor(key));
+    }
+    let disable=(f.when&&Object.entries(f.when).some(([k,v])=>o[k]!==v))||
+      heart&&["required","reward","random_goals","goal_count"].includes(key)||
+      key==="zack_prayer"&&!o.showdown||o.race&&C.racePrivate.includes(key)||
+      key==="all_checks"&&!o.goals.includes("checks")||key.startsWith("hybrid_")&&!o.goals.includes("hybrid");
+    if(disable) {
+      line.classList.add("inactive");
+      (control.matches("input,button,select")?control:$("input",control)).disabled=true;
+    }
+    line.append(body,control);
+    return line;
+  }
+
+  function goals() {
+    const o=current();
+    const block=el("div","cards");
+    for(const g of Object.values(C.goals)) {
+      const selected=o.goals.includes(g.id);
+      const tile=el("div","goal"+(selected?" selected":""));
+      tile.dataset.goal=g.id;
+      const press=button(el("span","goal-title",el("span","tick",selected?"✓":""),
+        el("span","",g.fr,el("small","",g.name))),()=>{
+        const next=selected?o.goals.filter(k=>k!==g.id):g.id==="heart"?["heart"]:[...o.goals.filter(k=>k!=="heart"),g.id];
+        change("goals",Object.keys(C.goals).filter(k=>next.includes(k)));
+        $('button',$('[data-goal="'+g.id+'"]')).focus({preventScroll:true});
+      },"goal-heading");
+      press.setAttribute("aria-pressed",selected);
+      const foot=el("div","goal-footer",el("small","teal",g.npc+" · "+optionName(g.area)));
+      if(g.maximum>1&&!(g.id==="checks"&&o.all_checks)) {
+        const count=number(o.targets[g.id]??g.target,1,g.maximum,1,"Quota de "+g.name,n=>{
+          const targets={...o.targets,[g.id]:n};change("targets",targets,false);
+        });
+        count.disabled=!selected;
+        foot.append(el("label","num", "×", count));
+      }
+      tile.append(press,help(g.desc),foot);block.append(tile);
+    }
+    sheet.append(el("div","title-row",heading("Objectifs disponibles"),el("b","teal",o.goals.length+" / 25")),block);
+  }
+  function render(){
+    $("#section-title").replaceChildren(label(group));
+    sheet.replaceChildren();
+    if(group===FIRST){startPage();return;}
+    if(group==="Victoire") {
+      sheet.append(help("Chaque mission se termine auprès de son PNJ. Le dernier remet la récompense commune."));
+      const choices=el("div","rules");
+      for(const key of ["required","reward","random_goals","goal_count","showdown","zack_prayer"])choices.append(field(key));
+      sheet.append(choices);
+      goals();
+      const extra=el("div","rules");
+      for(const key of ["all_checks","hybrid_roster","hybrid_checks","hybrid_bosses"])extra.append(field(key));
+      sheet.append(extra);
+    } else {
+      const list=el("div","rules");
+      for(const key of C.sections[group])list.append(field(key));
+      sheet.append(list);
+    }
+  }
+  function jump(k) {
+    enter(fieldGroup[k],false);
+    const dest=$("#field-"+k);
+    if(!dest)return;
+    dest.scrollIntoView({block:"center"});
+    $("button,select,input",dest)?.focus({preventScroll:true});
+    dest.classList.add("highlight");
+  }
+  function search() {
+    const node=input("search","","Chercher une option ou un objectif");
+    node.placeholder="Ex. EXP, Permadeath, Bugenhagen…";
+    const results=el("div","search-hits");
+    function paint(){
+      const str=ascii(node.value.trim());
+      results.replaceChildren();
+      for(const g of Object.values(C.goals)) {
+        if(str&&ascii([g.fr,g.name,g.npc,g.desc].join(" ")).includes(str))
+          results.append(button(el("span","",g.fr,el("small","","Objectif · "+g.npc)),()=>{close();goToGoal(g.id);}));
+      }
+      for(const f of fields) {
+        if(["goals","targets"].includes(f.id))continue;
+        if(ascii([f.label,f.id,f.help,...f.options||[]].join(" ")).includes(str))
+          results.append(button(el("span","",f.label,el("small","",fieldGroup[f.id])),()=>{close();jump(f.id);}));
+      }
+      if(!results.children.length)results.append(help("Rien ne correspond à cette recherche."));
+    }
+    node.oninput=paint;paint();
+    modal("Rechercher un réglage",node,results);node.focus();
+  }
+  $("#find").onclick=search;
+  $("#reset").onclick=()=>modal("Réinitialiser les options",help("Restaurer le préréglage "+C.levels[state.level]+" · "+C.lengths[state.length]+" en gardant le numéro de seed ?"),actions(
+    button("Annuler",close),button("Restaurer",()=>{close();state.custom=false;applyPreset(state.level,state.length);enter(FIRST);},"primary")));
+  render();mark();
+  return {enter,search,jump,refresh(){render();mark();}};
+}
+

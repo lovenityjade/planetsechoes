@@ -5,6 +5,7 @@ export CCACHE_DIR := $(TMPDIR)/ccache
 export PIP_CACHE_DIR := $(TMPDIR)/pip
 export ZIG_GLOBAL_CACHE_DIR := $(TMPDIR)/zigglobal
 export ZIG_LOCAL_CACHE_DIR := $(TMPDIR)/ziglocal
+export PLAYWRIGHT_BROWSERS_PATH := $(TMPDIR)/pw
 PYTHON := .tmp/venv/bin/python
 .PHONY: setup test audit
 setup:
@@ -22,3 +23,8 @@ audit: .tmp/libsector.so
 .PHONY: native
 native: .tmp/libsector.so
 	$(PYTHON) -m psx.native
+.PHONY: web test-web
+web:
+	$(PYTHON) -m engine.export
+test-web: native
+	PE_WEB=1 $(PYTHON) -m pytest -q -o cache_dir=.tmp/pytest tests/test_web.py

@@ -28,6 +28,8 @@ ASSETS = frozenset({
     "index.html", "site.css", "app.js", "catalog.js", "settings.js", "disc.js",
     "tracker.js", "tracker.html", "tracker.css", "site.js", "music.js", "seed.js",
     "assets/planets-echoes.png",
+    "assets/fonts/ChakraPetch-SemiBold.ttf", "assets/fonts/BarlowSemiCondensed-Medium.ttf",
+    "assets/fonts/chakrapetch-OFL.txt", "assets/fonts/barlowsemicondensed-OFL.txt",
 })
 CSP = ("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
        "media-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob:; "
