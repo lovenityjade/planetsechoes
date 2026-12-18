@@ -235,7 +235,7 @@ static void control(int key,int arrows){
                 if(S.world)*(volatile u32*)0x80116280=EV[176]&1;
                 else RETURN|=1;
                 break;
-            case LINK:EV[234]^=1;break;
+            case LINK:EV[234]=(EV[234]^1)|4;break;
             case AUTOSAVE:
                 if(EV[234]&8)EV[234]=(EV[234]&~8)|6;
                 else EV[234]=(EV[234]^2)|4;

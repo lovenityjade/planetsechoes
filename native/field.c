@@ -217,6 +217,21 @@ __attribute__((noinline)) static void steps(void) {
         if(h->hp)h->hp=h->hp<=cost?1:h->hp-cost;
     }
 }
+/* Retail equipment and item menus have no field event callback. At a
+ * safe landing, compare only saved gameplay data, never the live clock,
+ * position, menu cursor or preview flags. The previous sample travels
+ * with the card. Zero denotes a new game or a pre-sample save. */
+static void changed(void){
+    u32 h=2166136261u;
+    const volatile u32 *p=(const volatile u32*)HEROES;
+    const volatile u32 *end=(const volatile u32*)&COINS+1;
+    while(p<end)h=(h^*p++)*16777619u;
+    for(int i=96;i<182;i++)h=(h^EV[i])*16777619u;
+    volatile u32 *prior=(volatile u32*)&EV[252];
+    h|=1;
+    if(*prior&&*prior!=h)EV[234]|=4;
+    *prior=h;
+}
 static void stats(void) {
     const u32 t=CLOCK;
     WORD(188)=(u16)(t/3600);
@@ -234,6 +249,7 @@ __attribute__((section(".entry"))) int entry(void) {
     unsigned op=COMMAND;
     COMMAND=0;
     if(op==0)stats();
+    if(op==14)changed();
     if(op>=8&&op<=10)stable(op);
     if(op==11){
         /* On entry only. Keep one reserve model for the gondola instead

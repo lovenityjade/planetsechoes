@@ -1024,7 +1024,7 @@ def test_echoes_menu_controls_and_party():
     press(*([down]*6),ok)
     assert g.get(EV+176,1)==1 and g.get(EV+95,1)==1
     press(down,ok)
-    assert g.get(EV+234,1)==1
+    assert g.get(EV+234,1)==5 # local link enabled, save at next safe stop
     press(down,ok,down,ok,ok)
     assert g.get(PARTY,3)==0x020100 # preview is not a party change
     press(ok)
@@ -1187,3 +1187,36 @@ def test_rescue_while_on_foot_is_dispatched_once_when_control_returns():
     g.call("entry")
     assert visits==[0x4001] and not g.get(EV+95,1)
     assert g.get(0xbf5f0+127*12+6,2)==72
+
+def test_autosave_sample_excludes_movement_timer_and_preview():
+    g=on_field(auto_save=True)
+    g.set(EV+234,3,1)
+    def sample():
+        g.set(EV+236,14,1)
+        g.call("entry")
+        return g.get(EV+234,1)
+    assert sample()==3 and g.get(EV+252)!=0
+    signature=g.get(EV+252)
+    for j in (90,93,95,184,188,198,201,204,214,227,235,244,248):
+        g.set(EV+j,111,1)
+    g.set(0x9d264,54321)
+    assert sample()==3 and g.get(EV+252)==signature
+    g.set(EV+234,15,1)
+    assert sample()==15 # never clear a previous write error or pending update
+
+@pytest.mark.parametrize("address",[
+    SAVES+28, SAVES+44, SAVES+60, SAVES+64, SAVES+132*8+127,
+    PARTY, 0x9cbe0, 0x9ce60, 0x9d260, EV+96, EV+156, EV+169, EV+172, EV+176, EV+181,
+])
+def test_autosave_detects_progress_without_location_pickup(address):
+    g=on_field(auto_save=True)
+    def sample():
+        g.set(EV+236,14,1)
+        g.call("entry")
+        return g.get(EV+234,1)
+    g.set(EV+234,2,1)
+    assert sample()==2
+    g.set(address,g.get(address,1)^1,1)
+    assert sample()==6
+    g.set(EV+234,2,1)
+    assert sample()==2

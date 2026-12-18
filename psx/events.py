@@ -92,7 +92,7 @@ def ending(s,p,t):
     total=len(p.checks)
     s.label("credits")
     with s.test(st.OPTION["credits"],False):
-        s.emit(setw(4,196,total),0x5f,bit(*st.OPTION["credits"]))
+        s.emit(setw(4,196,total),0x5f,bit(*st.OPTION["credits"]),bit(*st.DIRTY))
     s.message("{CYAN}Planet's Echoes{WHITE}\nSeed "+p.seal+"\nCreated by TheLovenityJade")
     s.message(heading("With thanks")+"\nFFVII PS1 decomp team\nQhimm and FF7 Technical Wiki\nff7tools and Makou Reactor")
     s.message(heading("Inspired by")+"\nFree Enterprise\nWorlds Collide\nA Link to the Past Randomizer")
@@ -131,7 +131,7 @@ def stables(s,o):
         with s.when(3,89,0,i):
             s.ask(["Breed","Back"],title=heading(pair))
             with s.when(5,240,1,1):s.goto("breed")
-            s.emit(st.invoke(9))
+            s.emit(st.invoke(9),bit(*st.DIRTY))
             s.message("Kweh! A new "+colors[i].lower()+" chocobo!\n"+names[i]+" is ready to race.").goto("breed")
     s.goto("resume")
     s.label("choose-bird")
@@ -141,7 +141,7 @@ def stables(s,o):
                      title=heading("Choose a chocobo"))
     s.goto("resume")
     for k in range(6):
-        s.label(f"bird/{k}").emit(setb(3,87,k+1),number(14,68+2*k))
+        s.label(f"bird/{k}").emit(setb(3,87,k+1),bit(*st.DIRTY),number(14,68+2*k))
         s.message(names[k]+"   "+colors[k]+"\nStamina  {NUM}"+
                   ("\nVisit Chocobo Square to race." if o["minigames"]!="None" else "")).goto("breed")
 

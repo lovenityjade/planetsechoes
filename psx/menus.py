@@ -140,8 +140,9 @@ def safe_stop(s,o,room):
     if o["no_saving"] or o["ironman"]:return
     with s.test(st.AUTOSAVE):
         with s.test(st.SAVE_ERROR,False):
-            with s.test(st.DIRTY):
-                with s.when(3,st.PENDING,0,0):
+            with s.when(3,st.PENDING,0,0):
+                s.emit(st.invoke(14))
+                with s.test(st.DIRTY):
                     s.emit(setw(4,st.LAST_ROOM,room),bit(*st.DIRTY,False))
                     checkpoint(s,automatic=True)
 
@@ -275,7 +276,7 @@ def contact_menu(s,p,t,key):
         s.emit(jump(*t.points[768])).goto("resume")
     if opts["rumors"] or opts["hints"]:
         s.label("rumor")
-        with s.test(st.HEARD[key],False):s.emit(bit(*st.HEARD[key]),st.plus("rumors"))
+        with s.test(st.HEARD[key],False):s.emit(bit(*st.HEARD[key]),st.plus("rumors"),bit(*st.DIRTY))
         s.message(heading("Rumor")+"\n"+p.rumors[key]).goto("resume")
     s.label("sleep").emit(0x3f).message("Rest well.").goto("resume")
     s.label("clues")
