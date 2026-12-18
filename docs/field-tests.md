@@ -21,6 +21,20 @@ python tests/traverse.py .tmp/trial/runall completion-01
 
 `tests/trials.py` creates a new folder for each requested case. Two-digit cases use the difficulty index from 0 to 4 followed by the length index from 0 to 3, in website order. The `presets` argument builds all twenty fixed examples and takes about 17 GB of local storage. The `heart` and `all` cases are deliberately accelerated functional tests with high starting levels and reduced enemy HP. They test the exclusive Heart of the Crater and all 24 compatible objectives respectively.
 
+## Dungeon traversal
+
+Build an Original layout with all region keys in the initial inventory, then run the pad survey. The `00` preset has locked doors for the refusal test.
+
+```sh
+python tests/trials.py paths explore 00 compact
+python tests/survey.py .tmp/trial/pathsexplore walk
+python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,snow
+```
+
+The survey boots the game separately for each region and stores a log under `.tmp/logs`. It verifies the floor at both ends of passages, walks to visible actors, tries the lift panels and returns to the world. It visits optional paths in both directions. The interaction count means the player reached talking distance and faced the actor. Use a full playthrough to test reward collection and events. Supply a list of region IDs after the profile for a narrower run. `--quick` skips the exhaustive side paths.
+
+The refusal test presses Square at an inter-area gate, dismisses the missing-key message, checks the player's unchanged position and walks out. The separate field script audit removes all inter-area doors before verifying local connectivity in both directions. A direct flight or Rescue cannot hide a missing return route.
+
 ## Interpreting a run
 
 - `tests/menu_roundtrip.py` compares DuckStation's resident VRAM before and after Triangle, the world atlas, the local map, zoom, Back and Start. It excludes only the two live framebuffers. It also verifies that the world and local artwork actually reached the GPU. Use a new profile each time. Add `--renderer Vulkan` for a hardware-renderer check.

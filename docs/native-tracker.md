@@ -4,6 +4,10 @@
 
 Dans la version joueur, parler au pilote sur la passerelle donne les commandes du Highwind. Le joueur survole le monde, choisit où atterrir et rejoint les lieux à pied. Les listes de téléportation entre destinations ou salles et la collecte à distance sont réservées à la version de débogage. Garder les interactions physiques avec les coffres, objets et PNJ.
 
+Le réglage **Donjons → Original** conserve les embranchements, les culs-de-sac, les échelles, les sauts et les ascenseurs. Les verrous liés au scénario sont ouverts. Les objets clés de la seed restent nécessaires. Avec les entrées d’origine, on peut par exemple rejoindre le sous-sol en passant par le manoir de Nibelheim. Si la clé manque, on garde la main sur place. Le mélange des entrées sépare les régions pour préserver la logique du tirage.
+
+Approche une flèche. Utilise R1 si plusieurs passages sont à portée, puis Carré pour prendre celui qui s’affiche. Rond sert à examiner un objet, ouvrir un coffre ou parler. Si tu es arrivé en vol, la sortie vers le monde te rend le Highwind à sa position de départ. Pour écourter les trajets, choisis **Compact** avant la génération. Les anciens fichiers sans ce choix se chargent en Compact.
+
 Sur la carte du monde, Select fait défiler les vues du jeu. Avec Map Tracker, les carrés à contour noir sont dessinés sur la grande carte uniquement. Ils partagent les coordonnées de l’atlas et laissent le curseur du joueur au premier plan. Chaque point regroupe les checks visibles de toutes les entrées qui le partagent. Un point passe au gris une fois ces checks terminés. En course avec entrées mélangées, une entrée encore inconnue ne révèle que son accès.
 
 ## Commandes actuelles
@@ -22,7 +26,7 @@ Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteu
 | Haut et bas | Choisir un lieu, un check ou un objet. |
 | Gauche et droite | Changer de page ou de salle dans le détail. |
 | Rond | Ouvrir une région puis une salle. Une fois la liste des checks ouverte, marquer un check comme vu. |
-| Select | Parcourir les destinations au même point sur la carte du monde. |
+| Select | Sur la carte du monde, parcourir les destinations au même point. Dans une région, passer à la prochaine salle où il reste un check. |
 | Carré | Afficher l’endroit actuel depuis Map. Depuis un autre onglet, revenir à Map. |
 | L2 et R2 | Réduire ou agrandir la carte autour de la sélection, de 1× à 4×. |
 | Croix | Revenir en arrière. |
@@ -41,7 +45,7 @@ Dans Items et Crew, Rond simule la prise ou la perte d’un objet ou d’une rec
 | Gris | Terminé. |
 | Blanc | Marqué comme vu pendant cette consultation. |
 
-Le point de position est bleu avec un centre blanc. La sélection possède un cadre blanc supplémentaire. La disponibilité d’un combat n’indique pas sa difficulté.
+Les salles de passage restent consultables, sans carré de check. Le point de position est bleu avec un centre blanc. La sélection possède un cadre blanc supplémentaire. La disponibilité d’un combat n’indique pas sa difficulté.
 
 ## Intégration
 

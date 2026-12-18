@@ -23,6 +23,11 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 For self-hosting or local-only generation, see [the service guide](docs/private-service.md).
 
 ## Playing a seed
+
+New presets use **Original** dungeons. Start at the approach, explore forks and dead ends, use ladders and choose floors from the Shinra lifts. Story switches are already open. Your seed's keys still matter, including at the mansion staircase and the sealed door in Cosmo Canyon. **Compact** shortens the routes. Old tournament files without a layout load as Compact. The layout changes the seed hash, so check the seal before using an existing save.
+
+- Talk to the pilot and choose **Take the helm**. Fly with the directional pad and **Circle**. Press **Square** when the destination appears. On foot, walk to an arrow. When several prompts overlap, **R1** cycles through the nearby paths. **Square** uses the indicated path, **Circle** talks or collects.
+- Inside a region in **Map tracker**, press **Select** to jump to the next room with unfinished checks. Empty rooms remain available for orientation. Moving the map cursor leaves the party in place.
 - Press **Triangle → Echoes** for the [in-game tracker](docs/native-tracker.md), objectives and settings. Use **Select** to see tracker squares on the large world map. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Echoes → Web tracker** in-game for DuckStation.
 - Press **Cross** to back out of a field prompt. On the bridge, walk to the **Crew quarters** arrow and press **Square**. Talk to the instructor with **Circle** for repeatable **Battle practice**, even with encounters off. The crew member offering rest restores HP and MP when inns are enabled. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
 - To change the leader or travel with fewer members, open **Triangle → Echoes → Party** and select your party in order, then choose **Confirm**. Hidden recruits stay off the map. Ask around town for rumors.

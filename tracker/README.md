@@ -8,6 +8,8 @@ Après extraction du ZIP privé, utilise **Importer** pour ouvrir `tracker.json`
 
 Les carrés utilisent les mêmes couleurs que le menu du jeu. Un chiffre dans un coin signale plusieurs points superposés. Clique pour afficher les destinations ou les checks correspondants. Une fois dans la salle, **Vu** marque un repérage. Clique sur la ligne du check pour le simuler. Clique sur un objet ou une recrue pour tester son effet sur les accès. **Annuler la simulation** revient au dernier état réel reçu. Le zoom va de 1× à 4×. **Ici** suit la salle actuellement visitée.
 
+Les salles de passage continuent d’apparaître dans la liste, sans carré. Le compteur indique les checks faits et le total pour la sélection en cours. **Prochaine salle à faire** passe à la prochaine salle de cette région qui contient un check visible et inachevé. Le bouton respecte ta recherche et tes filtres. Cette navigation ne déplace jamais le groupe.
+
 ## DuckStation en direct
 
 1. Dans les paramètres de DuckStation, autorise les messages TTY du BIOS et le journal sur fichier, au niveau Info. Les réglages correspondants du profil sont `[BIOS] TTYLogging = true`, `[Logging] LogToFile = true` et `[Logging] LogLevel = Info`.
