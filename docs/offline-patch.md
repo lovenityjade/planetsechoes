@@ -1,6 +1,6 @@
 # P0 · Offline disc construction
 
-**Public PC browser build.** [Planet’s Echoes](https://planetsechoes.com/) offers both local and server generation. Android, PS3 and Vita clients are outside this phase.
+**Public PC browser build.** [Planet’s Echoes](https://planetsechoes.com/) offers both local and server generation. A separate [PS3 test application](../ps3/README.md) currently applies a private PC-prepared delta. Android and Vita clients remain future work.
 
 ## Build on this PC
 

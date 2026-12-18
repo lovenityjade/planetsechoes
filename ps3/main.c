@@ -1,0 +1,192 @@
+#include <malloc.h>
+#include <io/pad.h>
+#include <sysutil/video.h>
+#include <sysutil/sysutil.h>
+#include <rsx/rsx.h>
+#include <rsx/gcm_sys.h>
+#include "core.c"
+#include "screen.h"
+
+#define W 1280
+#define H 720
+static unsigned char skin[W*H*4+95*1281],letters[32800],widths[1302],archive[14336];
+static uint32_t frame[W*H],*buffers[2];
+static gcmContextData *ctx;
+static videoResolution res;
+static int selected,loaded,quit;
+static int le(unsigned char *p){return p[0]+256*p[1];}
+static int load_font(void){
+    for(int disc=0;disc<3;disc++){
+        FILE *f=tracks[disc][0]?fopen(tracks[disc],"rb"):NULL;
+        if(!f)continue;
+        int good=1;
+        for(int j=0;j<7;j++)
+            if(fseek(f,(615+j)*2352+24,SEEK_SET)||fread(archive+j*2048,1,2048,f)!=2048)good=0;
+        fclose(f);
+        int pos=0;
+        for(int i=0;i<3&&good;i++){
+            if(pos+6>13266){good=0;break;}
+            int size=le(archive+pos);
+            pos+=6;
+            if(!size||pos+size>13266){good=0;break;}
+            if(i){
+                unsigned length=i==1?sizeof letters:sizeof widths;
+                z_stream s={0};
+                s.next_in=archive+pos;s.avail_in=size;
+                s.next_out=i==1?letters:widths;s.avail_out=length;
+                if(inflateInit2(&s,31)!=Z_OK){good=0;break;}
+                good=inflate(&s,Z_FINISH)==Z_STREAM_END&&s.total_out==length;
+                inflateEnd(&s);
+            }
+            pos+=size;
+        }
+        if(good&&letters[4]==8&&le(letters+8)==524)return 1;
+    }
+    return 0;
+}
+
+static void text(int x,int y,const char *s,int right,uint32_t color,int native){
+    for(;*s&&x+36<right;s++){
+        unsigned id=(unsigned char)*s-32;
+        if(id>=95)id=31;
+        if(native&&loaded){
+            for(int j=0;j<12;j++)for(int i=0;i<12;i++){
+                int k=(id/21*12+j)*256+id%21*12+i;
+                int idx=(letters[544+k/2]>>(4*(k%2)))&15;
+                int rgb=le(letters+20+2*(14*16+idx));
+                if(!rgb)continue;
+                uint32_t c=((rgb&31)<<19)|((rgb&992)<<6)|((rgb&31744)>>7);
+                for(int v=0;v<3;v++)for(int u=0;u<3;u++){
+                    int dx=x+3*(i+(widths[id]>>5))+u;
+                    if(dx<right)frame[(y-18+j*3+v)*W+dx]=c;
+                }
+            }
+            x+=3*(widths[id]&31);
+        }else{
+            unsigned char *glyph=skin+W*H*4+id*1281;
+            for(int i=0;i<1280;i++){
+                unsigned a=glyph[i+1];
+                if(!a)continue;
+                uint32_t *p=&frame[(y-19+i/32)*W+x+i%32],c=0;
+                for(int b=0;b<=16;b+=8)c|=((((color>>b)&255)*a+((*p>>b)&255)*(255-a))/255)<<b;
+                *p=c;
+            }
+            x+=glyph[0];
+        }
+    }
+}
+
+static int init_screen(void){
+    uLongf len=sizeof skin;
+    if(uncompress(skin,&len,artwork,sizeof artwork)!=Z_OK||len!=sizeof skin)return 0;
+    void *host=memalign(1024*1024,32*1024*1024);
+    if(!host)return 0;
+    rsxInit(&ctx,1024*1024,32*1024*1024,host);
+    videoState state;
+    if(!ctx||videoGetState(0,0,&state)||videoGetResolution(state.displayMode.resolution,&res))return 0;
+    videoConfiguration cfg={0};
+    cfg.resolution=state.displayMode.resolution;
+    cfg.aspect=state.displayMode.aspect;
+    cfg.format=VIDEO_BUFFER_FORMAT_XRGB;
+    cfg.pitch=4*res.width;
+    if(videoConfigure(0,&cfg,NULL,0))return 0;
+    gcmSetFlipMode(GCM_FLIP_VSYNC);
+    for(int i=0;i<2;i++){
+        u32 off;
+        buffers[i]=rsxMemalign(64,cfg.pitch*res.height);
+        if(!buffers[i]||rsxAddressToOffset(buffers[i],&off)||gcmSetDisplayBuffer(i,off,cfg.pitch,res.width,res.height))return 0;
+    }
+    gcmResetFlipStatus();
+    gcmSetFlip(ctx,1);
+    rsxFlushBuffer(ctx);
+    gcmSetWaitFlip(ctx);
+    return 1;
+}
+
+static void show(const char *message,int pct){
+    static int id=0;
+    for(int i=0;i<W*H;i++)frame[i]=be(skin+4*i)>>8;
+    for(int i=0;i<3;i++){
+        const char *name=strrchr(tracks[i],'/');
+        text(255,345+56*i,name?name+1:"Missing BIN",681,name?0xffffff:0xffb783,0);
+    }
+    char seed[64];
+    if(count)snprintf(seed,sizeof seed,"<  %s  >",seals[selected]);
+    else strcpy(seed,"No .pe3 in PECHOES");
+    text(755,342,seed,1160,0xffffff,1);
+    text(134,564,message,1150,0xffffff,1);
+    for(int j=598;j<608;j++)for(int i=0;i<1010;i++)
+        frame[j*W+i+135]=i*100<pct*1010?0x64f3ce:0x04092b;
+    while(gcmGetFlipStatus())usleep(300);
+    gcmResetFlipStatus();
+    for(int y=0;y<res.height;y++){
+        uint32_t *row=frame+(y*H/res.height)*W;
+        for(int x=0;x<res.width;x++)buffers[id][y*res.width+x]=row[x*W/res.width];
+    }
+    gcmSetFlip(ctx,id);
+    rsxFlushBuffer(ctx);
+    gcmSetWaitFlip(ctx);
+    id^=1;
+}
+
+static void callback(u64 status,u64 param,void *user){
+    (void)param;(void)user;
+    if(status==SYSUTIL_EXIT_GAME)quit=cancelled=1;
+}
+static int buttons(void){
+    static int held;
+    sysUtilCheckCallback();
+    padData p={0};
+    if(ioPadGetData(0,&p)||!p.len)return 0;
+    int b=p.BTN_CROSS|p.BTN_CIRCLE<<1|p.BTN_LEFT<<2|p.BTN_RIGHT<<3|p.BTN_TRIANGLE<<4;
+    int edge=b&~held;
+    held=b;
+    return edge;
+}
+static void progress(int phase,int percent){
+    static int last=-1;
+    const char *labels[]={"Checking CD 1","Checking CD 2","Checking CD 3","Building disc","Verifying disc"};
+    if(buttons()&2)cancelled=1;
+    int value=(phase*100+percent)/5;
+    if(last==value)return;
+    last=value;
+    char line[64];
+    snprintf(line,sizeof line,"%s    %d%%",labels[phase],value);
+    show(line,value);
+}
+int main(void){
+    if(!init_screen())return 1;
+    ioPadInit(1);
+    sysUtilRegisterCallback(0,callback,NULL);
+    mkdir(HOME,0755);
+    mkdir(ISO,0755);
+    int refresh=1;
+    while(!quit){
+        int b=buttons();
+        if(b&2)break;
+        if(refresh||(b&16)){
+            selected=0;
+            scan();
+            loaded=load_font();
+            refresh=1;
+        }
+        if((b&12)&&count){
+            selected=(selected+count+(b&4?-1:1))%count;
+            refresh=1;
+        }
+        int ready=tracks[0][0]&&tracks[1][0]&&tracks[2][0]&&count;
+        if(refresh){
+            show(!count?"Add a patch to /dev_hdd0/PECHOES":ready?"Ready to verify your original discs":"Add the three US BINs to PSXISO",0);
+            refresh=0;
+        }
+        if((b&1)&&ready){
+            cancelled=0;
+            const char *error=build(seals[selected]);
+            show(error?error:"Disc verified and saved in PSXISO",error?0:100);
+        }
+        usleep(16000);
+    }
+    ioPadEnd();
+    sysUtilUnregisterCallback(0);
+    return 0;
+}

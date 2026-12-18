@@ -70,3 +70,9 @@ spoiler.json
 *.minipsf
 playthrough.txt
 spheres.txt
+# PS3 private deltas, temporary tracks and compiled homebrew
+*.pe3
+*.part
+*.pkg
+*.self
+*.elf
