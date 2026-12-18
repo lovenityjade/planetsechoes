@@ -23,3 +23,21 @@ def test_icons():
     assert icon_numbers('0'*64)==[0]*5
     assert icon_numbers('f'*64)!=icon_numbers('1'*64)
 
+
+
+def test_cursor_memory_is_per_menu_but_not_per_confirmation():
+    from psx.fields import Dialogues
+    from psx.vm import setb
+    text=Dialogues()
+    text.remember=True
+    s=Script(text)
+    choices=[("Play","after"),("Cancel","after")]
+    for n in range(2):
+        s.select(choices,title="Menu "+str(n))
+    s.ask(["Confirm","Cancel"],title="Check")
+    s.select([("Save and quit","after"),("Cancel","after")],title="Ironman",default=1,remember=False)
+    raw=s.label("after").build()
+    for cell in (64,65):
+        assert bytes([0x80,0x55,240,cell]) in raw and bytes([0x80,0x55,cell,240]) in raw
+    assert setb(5,240,1) in raw
+    assert setb(5,240,2) in raw

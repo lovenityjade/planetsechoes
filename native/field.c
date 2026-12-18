@@ -19,6 +19,16 @@ typedef struct {
 typedef int (*Opcode)(void);
 #include "stable.h"
 
+/* Called just before the original ASK confirmation branch. s1 points
+ * at this window's short cursor and s3 is its last permitted line. All
+ * generated prompts put their non-committing choice on the final line.
+ * The engine already translated any user-remapped controller buttons.
+ */
+__asm__(".text\n.set push\n.set noreorder\n.globl confirm_choice\nconfirm_choice:\n"
+        "andi $8,$2,64\nbeqz $8,1f\nandi $2,$2,32\n"
+        "sh $19,0($17)\nori $2,$0,32\n"
+        "1: jr $31\nnop\n.set pop\n");
+
 /* The MIM is expanded before the DAT read begins. Its initial rectangle
  * contains only the background CLUTs. Keep transparent black, the STP bit,
  * menu textures, playable models and the user's source image intact. */

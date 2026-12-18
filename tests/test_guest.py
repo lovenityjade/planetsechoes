@@ -842,3 +842,16 @@ def test_surviving_party_returns_after_a_win(last,leader,second):
     assert g.get(0x707be,2)==0
     assert g.get(0x163790,3)==0xff0000|second<<8|leader
 
+
+
+@pytest.mark.parametrize("key,confirm,expected",[(0,0,3),(32,32,3),(64,32,5),(96,32,5),(128,0,3)])
+def test_field_cross_chooses_cancel(key,confirm,expected):
+    from unicorn.mips_const import UC_MIPS_REG_S1,UC_MIPS_REG_S3
+    g=Guest("field")
+    address=0x801fffd0
+    g.set(address,3,2)
+    g.uc.reg_write(UC_MIPS_REG_S1,address)
+    g.uc.reg_write(UC_MIPS_REG_S3,5)
+    g.uc.reg_write(UC_MIPS_REG_V0,key)
+    assert g.call("confirm_choice")==confirm
+    assert g.get(address,2)==expected

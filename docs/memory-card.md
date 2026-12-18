@@ -4,7 +4,7 @@ Chaque fichier occupe un bloc de carte mémoire. Le nom visible sur la carte com
 
 - **Save** ouvre le sélecteur d'origine depuis le pont. Save Anywhere étend ce choix aux salles d'exploration.
 - **Auto Save** réserve le fichier 15 de la carte 1. Revenir sur le pont du Highwind depuis une autre salle déclenche l'enregistrement. Continue présélectionne ce fichier si disponible. Les autres fichiers restent utilisables manuellement.
-- **Ironman** remplace Save par Suspend et désactive Auto Save. Save and quit écrit le fichier 15 de la carte 1 et retourne au démarrage. Continue vérifie le bloc et inscrit un marqueur de reprise dans l'en-tête avant de restaurer l'équipe. Une nouvelle suspension réutilise ce bloc. Une défaite ne permet donc pas de reprendre une suspension déjà chargée.
+- **Ironman** remplace Save par Suspend et désactive Auto Save. La confirmation s’ouvre sur Cancel, même avec Remember Cursor. Croix annule la demande. Choisir Save and quit avec Haut puis Rond écrit le fichier 15 de la carte 1 et retourne au démarrage. Continue vérifie le bloc et inscrit un marqueur de reprise dans l'en-tête avant de restaurer l'équipe. Une nouvelle suspension réutilise ce bloc. Une défaite ne permet donc pas de reprendre une suspension déjà chargée.
 - **No Saving** désactive aussi la suspension.
 
 Une nouvelle partie avec la même seed et les mêmes règles utilise les mêmes emplacements. Garder une copie de la carte pour conserver une ancienne partie. Une coupure pendant une écriture peut endommager le bloc en cours. Ne pas retirer la carte pendant l'enregistrement. Le jeu ne formate jamais la carte. Les états instantanés ou copies externes d'un émulateur sont en dehors des règles applicables par la console.

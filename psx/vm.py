@@ -32,6 +32,7 @@ class Script:
         self.texts=texts
         self.labels={}
         self.refs=[]
+        self.cursors=0
 
     def emit(self,*seq):
         for part in seq:
@@ -72,11 +73,23 @@ class Script:
         bank,index,n=flag
         return self.when(bank,index,9 if on else 10,n)
 
-    def select(self,options,*,title=None,**kwargs):
+    def select(self,options,*,title=None,remember=True,**kwargs):
         """Jump directly on match, before a nested menu can change the answer."""
-        self.ask([name for name,_ in options],title=title,**kwargs)
+        store=remember and getattr(self.texts,'remember',False)
+        idx=kwargs.get('index',240)
+        if store:
+            # A separate byte for each menu in the volatile field bank.
+            # Exclude Back so a cancelled window reopens on the last choice.
+            cell=64+self.cursors
+            if cell>=200:raise ValueError('Too many field cursors')
+            self.cursors+=1
+            self.emit(0x80,0x55,idx,cell)
+        self.ask([name for name,_ in options],title=title,keep=store,**kwargs)
+        if store:
+            last=len(options)-1+int(bool(title))
+            with self.when(5,idx,1,last):self.emit(0x80,0x55,cell,idx)
         for i,(_,label) in enumerate(options,1 if title else 0):
-            with self.when(5,kwargs.get('index',240),0,i):self.goto(label)
+            with self.when(5,idx,0,i):self.goto(label)
         return self.goto(options[-1][1])
 
     @contextmanager
@@ -103,10 +116,11 @@ class Script:
         n=self.dialog(text.split('\n'),**kwargs)
         return self.emit(0x40,kwargs.get('window',0),n)
 
-    def ask(self,options,*,index=240,title=None,**kwargs):
+    def ask(self,options,*,index=240,title=None,keep=False,default=0,**kwargs):
         first=1 if title else 0
+        if not 0<=default<len(options):raise ValueError("Invalid prompt default")
         n=self.dialog(([title] if title else [])+['{CHOICE}'+i for i in options],**kwargs)
-        if not getattr(self.texts,'remember',False):self.emit(setb(5,index,first))
+        if not keep:self.emit(setb(5,index,first+default))
         return self.emit(0x48,5,kwargs.get('window',0),n,first,first+len(options)-1,index)
 
     def build(self):

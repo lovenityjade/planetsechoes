@@ -1,6 +1,8 @@
 # Tracker de la version PlayStation
 
-Depuis une zone de jeu, R1 ouvre le tracker. Carré ouvre le menu de la zone, qui contient aussi Tracker. Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteur US de FFVII. Il fonctionne hors connexion.
+Depuis une zone de jeu, R1 ouvre le tracker. Carré ouvre le menu de la zone, qui contient aussi Tracker. Croix annule le choix courant ou revient au menu précédent. Avec Remember Cursor, chaque liste de la zone garde sa propre sélection. Les fenêtres de confirmation s’ouvrent toujours sur le choix prévu.
+
+Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteur US de FFVII. Il fonctionne hors connexion.
 
 | Commande | Effet |
 | --- | --- |

@@ -149,6 +149,11 @@ def movement(dst,o):
         patch(0x6cd4,0x00041040,0x00041080)
     if o["palettes"]:
         patch(0x1420,jump(0x80033e74,True),jump(symbol("field","background"),True))
+    # Retain the input load and the game's original confirm sound/window
+    # transition. The JAL occupies the preceding load delay.
+    if dst[0x355b0:0x355c0]!=words(0x8c620080,0,0x30420020,0x1040005c):
+        raise ValueError("Unexpected field choice reader")
+    dst[0x355b4:0x355bc]=words(jump(symbol("field","confirm_choice"),True),0)
 
 def patch_field(layout,rooms,plan):
     dst=layout.overlay.data

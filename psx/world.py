@@ -61,8 +61,11 @@ def loop(s,commands,room,p):
     s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
     actions.refresh(s,options)
     s.label("release").emit(wait(1))
-    for key in (128,8):
+    # Do not forward a result-screen or dialogue confirmation to the
+    # stationary actor by the landing point.
+    for key in (128,8,32):
         with s.key(key,held=True):s.goto("release")
+    s.emit(setb(5,239,0))
     s.label("idle").emit(wait(1))
     def tick():
         s.emit(add(3,st.LINK_TICKS))
@@ -119,7 +122,7 @@ def crew(layout,t,p,cast,songs):
             start=t.points[room][1:]
             used=[start]
             for i in range(3):
-                pos=mesh.target(start,used,field.ev.scale,near=i==0)
+                pos=mesh.target(start,used,field.ev.scale,near=i==0 and room==72)
                 used.append(pos)
                 npc(field,9+i,pos,1+i)
             s.emit(wait(18))
@@ -137,8 +140,13 @@ def crew(layout,t,p,cast,songs):
                 options=[("Back to bridge","bridge"),("Flight routes","flight"),("Mission briefing","mission"),
                          ("Crew tracker","ledger")]
                 if p.o["skill_locations"]:options.append(("Enemy Skill practice","practice"))
+                if not p.o["pacifist"]:
+                    options.append(("Battle practice","drills"))
+                    if not p.o["no_inns"]:options.append(("Restore HP and MP","recover"))
                 s.select(options+[("Back","resume")],title=actions.heading(title))
                 s.label("bridge").emit(jump(*DECK))
+                if not p.o["pacifist"]:
+                    menus.practice(s,p)
                 if p.o["skill_locations"]:
                     sessions=[n for n in BATTLE_LOBBY if n not in (313,374)]
                     rows=[("Exercise "+str(j+1),"lesson/"+str(n)) for j,n in enumerate(sessions)]

@@ -18,6 +18,7 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 - [Prepare a seed](https://thelovenityjade.me/ff7pe/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
 - [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
 - Press **R1** in the field for the [in-game tracker](docs/native-tracker.md), or **Square** to explore a room. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Options → Web tracker** in-game for DuckStation.
+- Press **Cross** to back out of a field prompt. **Square → Crew quarters → Square → Battle practice** offers repeatable battles even with encounters off. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
 - To change the leader or travel with fewer members, open **Square → Party** and select the characters in order. Choose **Finish** to leave the last slots empty. Hidden recruits stay off the map. Ask around town for rumors.
 
 ## Development

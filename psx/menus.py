@@ -4,7 +4,7 @@ from engine.goals import GOALS
 from engine.settings import stream
 from . import state as st
 from .vm import bit,add,setb,setw,number,party,jump,wait,movie,money
-from .actions import heading,gate,show_contract,turn_in,line
+from .actions import heading,gate,show_contract,turn_in,line,fight
 from .terrain import DECK
 from .travel import board
 
@@ -129,10 +129,33 @@ def checkpoint(s):
     with s.when(3,227,1,1):
         s.message("Cannot save to file 15.\nCheck memory card 1 and\nleave a free block.")
 
+# Fixed, voluntary encounters with unmodified rewards from the seed's SCENE.
+# A zero step frequency or an isolated world must not cut off repeatable EXP.
+DRILLS=((300,"MP"),(310,"Grunt"),(417,"Grenade Combatant"),(512,"Cokatolis"),
+        (610,"Foulander"),(648,"Ancient Dragon"),(810,"Wolfmeister"),(900,"Iron Man"))
+def practice(s,p):
+    s.label("drills")
+    if p.o["permadeath"]:
+        warning="Death is permanent here too."
+    elif p.o["no_escape"]:
+        warning="You cannot escape."
+    else:
+        warning="These are real battles."
+    s.ask(["Choose opponent","Back"],title=heading(warning))
+    with s.when(5,240,1,1):s.goto("menu")
+    choose(s,"Battle practice",[(label,"spar/"+str(n)) for n,label in DRILLS],"menu")
+    for n,_ in DRILLS:
+        s.label("spar/"+str(n)).emit(setb(3,219,0),setb(3,225,0))
+        fight(s,p,n,"resume",escape=True)
+        s.goto("resume")
+    if not p.o["no_inns"]:
+        s.label("recover").emit(0x3f).message("Ready for another round!").goto("resume")
+
 def save_menu(s,o):
     s.label("save")
     if o["ironman"]:
-        s.select([("Cancel","resume"),("Save and quit","suspend")],title=heading("Ironman  -  One resume"))
+        s.select([("Save and quit","suspend"),("Cancel","resume")],title=heading("Ironman  -  One resume"),
+                 default=1,remember=False)
         s.label("suspend")
         checkpoint(s)
         with s.when(3,227,0,1):
