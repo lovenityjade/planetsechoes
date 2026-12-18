@@ -146,7 +146,9 @@ def origin_fields(*,expanded=False):
                      744:"crater",439:"junon",85:"islands",84:"islands",682:"glacier",348:"farm"})
     # Coral Valley leads back to Bone Village on foot. The compact
     # layout has no 626 and historically used the Capital for this slot.
-    if expanded:original[626]="bone"
+    if expanded:
+        original[626]="bone"
+        original[348]="mine"
     return original
 
 class Terrain:

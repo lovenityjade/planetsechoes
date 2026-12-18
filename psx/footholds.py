@@ -5,7 +5,7 @@ the corresponding LADER command. Pairs are bidirectional field jumps.
 Use a neighbouring walkable triangle where the story takes over offscreen.
 """
 
-OUTDOORS={79,80,81,82,83,349,458,514,313,624,626,629,682}
+OUTDOORS={79,80,81,82,83,348,349,458,514,313,624,626,629,682}
 
 LANDINGS={
     # The intervening plate panorama (225) has no visible walkable floor.
@@ -20,8 +20,12 @@ LANDINGS={
     (765,764):94,(765,763):94,(765,766):15,(766,765):66,(766,767):86,
     (621,623):40,(693,697):47,
     # Keep the party clear of the table in the guards' room and
-    # the colliding scenery in the back of Junon's hangar.
+    # the colliding scenery at the back of Junon's gas chamber.
     (208,210):18,(210,208):64,(402,399):14,(402,401):5,
+    # Use the original escape hatch above the chair. The Sister Ray
+    # cutscene normally starts offscreen and jumps onto the deck.
+    (402,414):92,(414,402):1,(414,415):116,(415,414):113,(416,413):4,
+    (348,350):78,(348,0):6,
     # The surviving train is boarded at the locomotive. Cross all four
     # wagons from the right-hand end to reach the cab.
     (728,473):15,(728,460):16,(728,729):29,(729,728):11,(729,730):47,
@@ -66,6 +70,7 @@ STEPS={
     361:((36,30,192),),
     371:((69,5,64),),
     402:((83,91,32),),
+    414:((1,21,160),(17,0,64)),
     427:((37,0),),
     436:((137,145,64),(5,26,184)),
     440:((60,28,192),),
@@ -139,6 +144,10 @@ CHAINS={
     317:((103,1,176,259),(87,171,168,174,250),(105,3,153,211)),
     322:((24,(50,64),31),),
     355:((89,(176,144),33),(86,(168,96),29),(22,(26,96),144)),
+    # Outer wall of Junon. Keep the side climbs as well as the direct
+    # descent. Each post connects back to both of its original ledges.
+    414:((15,(129,192),36),(7,(131,128),41),(46,(133,128),(96,128)),
+         (51,(137,96),104),(39,(135,160),86),(64,(139,128),(124,128))),
     525:((230,(316,128),362),),
     620:((92,3,8,9,282,141),(162,19,21,183),(160,16),(158,29,28)),
     621:((117,208,209,211,40),),

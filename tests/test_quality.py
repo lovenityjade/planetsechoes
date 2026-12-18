@@ -121,7 +121,7 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
             from psx import state
             from psx.safety import check_room,routed
             world_table=t.world_table(p.routes)
-            for wm,room in ((4,350),(5,349),(10,79),(14,458),(15,450),(26,629),
+            for wm,room in ((4,350),(5,349),(10,79),(14,458),(15,450),(26,629),(32,348),
                             (44,311),(46,313),(57,626),(58,630),(64,682)):
                 assert t.foot_exit(room,t.locations[room])==wm
                 for i in (0,1):
@@ -155,6 +155,15 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
             assert v.mate.mate is v and v.mate.target==749
         for n in (749,123,317,604,628,665,747,766,728,729,730):
             assert any(p.motion for p in t.floors[n].rows)
+        # Sister Ray starts at the top of the escape ladder. The
+        # cannon deck cannot be reached directly from the chair.
+        chamber=t.floors[402]
+        hatch=next(p for p in chamber.rows if p.target==414)
+        assert passages.root(chamber.mesh,hatch.point[3])!=chamber.main
+        wall=t.floors[414]
+        assert len(wall.pages())==5 and sum(p.motion=="ladder" for p in wall.rows)==16
+        assert {p.target for p in wall.rows}=={402,414,415}
+        assert {p.target for p in t.floors[416].rows}=={413}
         # The train is an actual crossing. Each gap is jumped in both
         # directions and the return to the cab cannot bypass the wagons.
         train=t.floors[729]

@@ -88,6 +88,15 @@ def test_adjacent_regions_keep_their_gates_and_disappear_with_shuffle():
         alt=generate("Doorways",settings)
         assert set(borders(alt.routes,alt.o))==linked-{(300,301)}
 
+def test_marsh_and_sister_ray_are_walkable_side_routes():
+    assert walk("mine",348,352,DEFAULTS)==[350,349,352]
+    assert walk("junon",402,416,DEFAULTS)==[414,415,413,416]
+    assert walk("junon",416,402,DEFAULTS)==[413,415,414,402]
+    for mode in ("Original","Compact"):
+        settings=typed({"dungeon_layout":mode})
+        assert {348,413,414,415,416}.isdisjoint(locations(["kalm","fort"],settings))
+        assert (348 in neighbors("mine",settings))==(mode=="Original")
+
 def test_crater_forks_basement_and_entrance_exclusions():
     p=generate("Explore",{"exclude":["tower","mine"],"goals":["heart"]})
     assert not set(locations(p.routes,p.o)).intersection(n for k in ("tower","mine") for t in TRAILS[k] for n in t)
