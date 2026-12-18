@@ -1,4 +1,29 @@
-# Planet’s Echoes for PS3 · private alpha 01
+# Planet’s Echoes for PS3
+
+## Online private alpha 02 · PECH00002
+
+Once installed, this profile needs the three original US BINs on the console in `/dev_hdd0/PSXISO/`, free space for the new track (allow 1 GB), an accurate system clock and Internet access. No PC or manual per-seed patch transfer is needed while playing. Never share the package. Its reusable layout contains private game-derived data and must be built locally using your own discs.
+
+- Up and Down select a row. Left and Right change its value. On the first row L1 and R1 select the seed digit. Square rolls a new number. Start remembers one configuration on disk. Triangle rescans the original tracks. Circle cancels local work or exits.
+- Choose 1–17 Planet Shards or a shortcut for 6, 10, 14 or 17. Bring them to Bugenhagen to win. Choose one of six shop price tiers. Fixed pool keeps the profile's stock. Shuffle redistributes it between vendors. Special progression purchases are independent.
+- Cross requests a recipe over HTTPS and starts local construction. Only the generated seed name, format, version and settings enter the request body. The server also sees normal connection metadata. Disc bytes, filenames, local digests, saves and console IDs are never request fields. There is no upload fallback. A failed request ends the run. Press Cross to retry.
+- The app checks all originals, verifies the reusable layout by SHA-256, inserts 270 rewards locally, updates the goal and seed identifiers, and checks rewritten sectors by readback. Find the new BIN and CUE in PSXISO. An existing output blocks publication.
+
+This profile derives a separate console hash from the server's PE2 plan commitment. It keeps one fixed world, party start, boss layout and victory type. The console shuffles within each reward type and progression sphere. A PC seed with the same number will differ. Full web settings, race mode, web tracker parity, hardware gameplay and Vita support are unverified or unavailable.
+
+### Private build and audit
+
+Use a clean private build tree and the toolchain below. Put the verified source tracks at `.tmp/pristine/ff7-1.bin` through `ff7-3.bin`. Build the native PS1 helpers first. Set CA_BUNDLE to a ca-certificates bundle containing the ISRG Root X1 and X2 comment labels. Start with fresh scenario and offline.pek outputs whenever the writer or profile changes.
+
+```sh
+CONSOLE=1 sh ps3/build.sh
+CONSOLE=1 sh ps3/build.sh qa
+python -m ps3.audit /path/to/PSXISO 12345678 6 Cheap 1
+```
+
+The package is `.tmp/ps3/Planets-Echoes-Online.pkg`. The separate QA executable uses a fixed test seed. The audit recreates the receipt locally, verifies the sector checksums and compares each script and dialogue to the expected permutation. Run without Python optimization so assertions are active.
+
+## Legacy private alpha 01 · PECH00001
 
 This prototype tests the last step of local disc construction. A private build host creates a compressed delta from an existing verified seed disc and three user-provided originals. The native PS3 application reads those same original tracks, applies the delta and verifies the resulting BIN on disk. It has no network client, settings editor or support for the public service’s small procedural recipes. Keep the delta private because it can include game data. Never commit or distribute test media.
 

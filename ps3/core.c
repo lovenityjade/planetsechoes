@@ -17,6 +17,9 @@ static char tracks[3][512],seals[64][9];
 static unsigned count;
 static int cancelled;
 static void progress(int phase,int percent);
+#ifdef CONSOLE
+#include "console.h"
+#endif
 static int exists(const char *name){
     struct stat st;
     return !stat(name,&st);
@@ -36,6 +39,10 @@ static void scan(void){
         }
         closedir(d);
     }
+#ifdef CONSOLE
+    count=1;
+    return;
+#endif
     d=opendir(HOME);
     if(!d)return;
     while(count<64&&(e=readdir(d))){
@@ -69,7 +76,11 @@ static unsigned be(const unsigned char *p){
 
 static const char *build(const char *seal){
     char name[128],bin[128],cue[128],temp[128],sheet[128];
+#ifdef CONSOLE
+    strcpy(name,"/dev_hdd0/game/PECH00002/USRDIR/offline.pek");
+#else
     snprintf(name,sizeof name,HOME "/%s.pe3",seal);
+#endif
     snprintf(bin,sizeof bin,ISO "/Planets-Echoes-%s.bin",seal);
     snprintf(cue,sizeof cue,ISO "/Planets-Echoes-%s.cue",seal);
     snprintf(temp,sizeof temp,HOME "/%s.bin.part",seal);
@@ -80,7 +91,12 @@ static const char *build(const char *seal){
     int own=0,owncue=0;
     unsigned char h[48],r[16];
     const char *error="Invalid patch";
-    if(!p||fread(h,1,sizeof h,p)!=sizeof h||memcmp(h,"PE3A",4)||memcmp(h+4,seal,8))goto end;
+    if(!p||fread(h,1,sizeof h,p)!=sizeof h||memcmp(h,"PE3A",4))goto end;
+#ifdef CONSOLE
+    if(memcmp(h+16,base_digest,32))goto end;
+#else
+    if(memcmp(h+4,seal,8))goto end;
+#endif
     unsigned total=be(h+12);
     if(total<2352*20||total>359850*2352||total%2352)goto end;
     for(int i=0;i<3;i++){
@@ -116,6 +132,13 @@ static const char *build(const char *seal){
     out=fopen(temp,"rb");
     if(!out||!check(out,total,h+16,0,4))goto end;
     fclose(out);
+#ifdef CONSOLE
+    error="Could not create seed";
+    out=fopen(temp,"r+b");
+    if(!out||!customize(out))goto end;
+    rc=fclose(out);out=NULL;
+    if(rc)goto end;
+#endif
     error="Could not publish BIN and CUE";
     out=fopen(sheet,"wb");
     if(!out)goto end;

@@ -13,7 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import zlib
 import struct
-from io import BytesIO
+import os
+solo=os.environ.get("CONSOLE")=="1"
 logo=Image.open("web/assets/planets-echoes.png").convert("RGBA")
 icon=Image.new("RGB",(320,176),"#030930")
 icon.paste(logo.resize((312,156),Image.Resampling.LANCZOS),(4,10),logo.resize((312,156),Image.Resampling.LANCZOS))
@@ -34,24 +35,35 @@ def text(x,y,txt,size=23,color='#f1f6ff',bold=False):
     font=ImageFont.truetype('web/assets/fonts/'+family+'.ttf',size)
     draw.text((x,y),txt,font=font,fill=color,stroke_width=1,stroke_fill='#030729',anchor='lm')
 aqua='#79f5e7'
-logo.thumbnail((456,228),Image.Resampling.LANCZOS)
-image.paste(logo,((W-logo.width)//2,18),logo)
-text(102,86,"PS3   /   ALPHA",19,aqua,True)
-text(1010,86,"planetsechoes.com",21)
-panel(100,244,608,270)
-panel(722,244,458,270)
-panel(100,526,1080,112)
-text(134,284,"Original discs",30,aqua,True)
-text(753,284,"Local patch",30,aqua,True)
-for i in range(3):
-    yy=345+56*i
-    draw.ellipse((137,yy-14,165,yy+14),fill='#e0ebff',outline='#9faed3',width=2)
-    draw.ellipse((146,yy-5,156,yy+5),fill='#0d2169')
-    text(183,yy,"CD "+str(i+1),24)
-text(754,397,"One PS1 disc    /    BIN + CUE",24)
-text(754,458,"/dev_hdd0/PSXISO",23,'#b3caf7')
-text(104,668,"[ X ]   Build disc          [ Left / Right ]   Patch          [ Triangle ]   Rescan",22)
-text(987,668,"[ O ]   Cancel / Exit",22)
+logo.thumbnail((385,190),Image.Resampling.LANCZOS)
+image.paste(logo,((W-logo.width)//2,12),logo)
+text(102,88,"PS3   /   ONLINE ALPHA" if solo else "PS3   /   ALPHA",19,aqua,True)
+text(1001,88,"planetsechoes.com",21)
+if solo:
+    panel(100,204,650,320)
+    panel(764,204,416,320)
+    panel(100,536,1080,102)
+    text(134,241,"Seed settings",29,aqua,True)
+    text(798,241,"Planet Shards",29,aqua,True)
+    text(798,329,"Return to Bugenhagen to win.",24)
+    text(798,377,"Original discs   /   PSXISO",21,aqua,True)
+    text(798,479,"Local build    /    No disc upload",22,'#c6d9ff')
+    text(104,665,"[ X ]  Build     [ D-pad ]  Edit     [ Square ]  Roll     [ Triangle ]  Rescan     [ Start ]  Save",22)
+else:
+    panel(100,244,608,270)
+    panel(722,244,458,270)
+    panel(100,526,1080,112)
+    text(134,284,"Original discs",30,aqua,True)
+    text(753,284,"Local patch",30,aqua,True)
+    for i in range(3):
+        yy=345+56*i
+        draw.ellipse((137,yy-14,165,yy+14),fill='#e0ebff',outline='#9faed3',width=2)
+        draw.ellipse((146,yy-5,156,yy+5),fill='#0d2169')
+        text(183,yy,"CD "+str(i+1),24)
+    text(754,397,"One PS1 disc    /    BIN + CUE",24)
+    text(754,458,"/dev_hdd0/PSXISO",23,'#b3caf7')
+    text(104,668,"[ X ]   Build disc          [ Left / Right ]   Patch          [ Triangle ]   Rescan",22)
+text(987,665,"[ O ]   Cancel / Exit",22)
 image.save(out/"layout.png")
 # Project typography fallback before a valid original menu archive is mounted.
 font=ImageFont.truetype('web/assets/fonts/BarlowSemiCondensed-Medium.ttf',28)

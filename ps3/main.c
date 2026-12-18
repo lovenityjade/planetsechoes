@@ -1,4 +1,5 @@
 #include <malloc.h>
+#include <time.h>
 #include <io/pad.h>
 #include <sysutil/video.h>
 #include <sysutil/sysutil.h>
@@ -6,6 +7,10 @@
 #include <rsx/gcm_sys.h>
 #include "core.c"
 #include "screen.h"
+#ifdef CONSOLE
+#include "online.h"
+static int digit;
+#endif
 
 #define W 1280
 #define H 720
@@ -106,6 +111,33 @@ static int init_screen(void){
 static void show(const char *message,int pct){
     static int id=0;
     for(int i=0;i<W*H;i++)frame[i]=be(skin+4*i)>>8;
+#ifdef CONSOLE
+    const char *rows[]={"Seed number","Shard preset","Shards needed","Shop prices","Shop inventory"};
+    char s[24],q[32];
+    snprintf(s,sizeof s,"%08u",number);
+    snprintf(q,sizeof q,"%u of 17",quota);
+    const char *values[]={s,quota==6?"Sprint":quota==10?"Standard":quota==14?"Epic":quota==17?"Marathon":"Custom",
+        q,tiers[price],mix?"Shuffle":"Fixed pool"};
+    for(int r=0;r<5;r++){
+        int y=293+45*r;
+        if(selected==r)for(int j=y-20;j<y+20;j++)for(int i=118;i<732;i++)
+            frame[j*W+i]=i<124?0x79f5e7:0x2849a5;
+        text(144,y,rows[r],415,selected==r?0x79f5e7:0xffffff,0);
+        text(443,y,values[r],732,0xffffff,1);
+    }
+    if(!selected)for(int i=0,x=443;i<8;i++){
+        int dx=loaded?3*(widths[s[i]-32]&31):skin[W*H*4+(s[i]-32)*1281];
+        if(i==digit)for(int j=308;j<311;j++)for(int k=x;k<x+dx;k++)frame[j*W+k]=0x79f5e7;
+        x+=dx;
+    }
+    text(798,288,q,1160,0xffffff,1);
+    for(int i=0;i<3;i++){
+        char cd[]="CD 1";
+        cd[3]+=i;
+        text(798+i*118,420,tracks[i][0]?cd:"Missing",1162,tracks[i][0]?0x79f5e7:0xffad86,0);
+    }
+    text(134,572,message,1165,0xffffff,1);
+#else
     for(int i=0;i<3;i++){
         const char *name=strrchr(tracks[i],'/');
         text(255,345+56*i,name?name+1:"Missing BIN",681,name?0xffffff:0xffb783,0);
@@ -115,6 +147,7 @@ static void show(const char *message,int pct){
     else strcpy(seed,"No .pe3 in PECHOES");
     text(755,342,seed,1160,0xffffff,1);
     text(134,564,message,1150,0xffffff,1);
+#endif
     for(int j=598;j<608;j++)for(int i=0;i<1010;i++)
         frame[j*W+i+135]=i*100<pct*1010?0x64f3ce:0x04092b;
     while(gcmGetFlipStatus())usleep(300);
@@ -138,16 +171,20 @@ static int buttons(void){
     sysUtilCheckCallback();
     padData p={0};
     if(ioPadGetData(0,&p)||!p.len)return 0;
-    int b=p.BTN_CROSS|p.BTN_CIRCLE<<1|p.BTN_LEFT<<2|p.BTN_RIGHT<<3|p.BTN_TRIANGLE<<4;
+    int b=p.BTN_CROSS|p.BTN_CIRCLE<<1|p.BTN_LEFT<<2|p.BTN_RIGHT<<3|p.BTN_TRIANGLE<<4|p.BTN_UP<<5|p.BTN_DOWN<<6|p.BTN_SQUARE<<7|p.BTN_START<<8|p.BTN_L1<<9|p.BTN_R1<<10;
     int edge=b&~held;
     held=b;
     return edge;
 }
 static void progress(int phase,int percent){
     static int last=-1;
-    const char *labels[]={"Checking CD 1","Checking CD 2","Checking CD 3","Building disc","Verifying disc"};
+    const char *labels[]={"Checking CD 1","Checking CD 2","Checking CD 3","Building disc","Verifying disc","Shuffling and verifying rewards"};
     if(buttons()&2)cancelled=1;
+#ifdef CONSOLE
+    int value=(phase*100+percent)/6;
+#else
     int value=(phase*100+percent)/5;
+#endif
     if(last==value)return;
     last=value;
     char line[64];
@@ -161,9 +198,49 @@ int main(void){
     mkdir(HOME,0755);
     mkdir(ISO,0755);
     int refresh=1;
+#ifdef CONSOLE
+    sysModuleLoad(SYSMODULE_NET);
+    network_ready=netInitialize()==0&&!curl_global_init(CURL_GLOBAL_DEFAULT);
+    restore();
+    int reload=1;
+    const char *help[]={"Left / Right change digit. L1 / R1 move the cursor.",
+        "Choose a preset or adjust the shard count below.",
+        "More shards mean a longer hunt. Find up to 17.",
+        "Vanilla keeps the original prices. Other tiers set ranges.",
+        "Shuffle moves stock between shops for this seed."};
+#endif
     while(!quit){
         int b=buttons();
-        if(b&2)break;
+        if((b&2)||quit)break;
+#ifdef CONSOLE
+        if(reload||(b&16)){
+            scan();
+            loaded=load_font();
+            reload=0;
+            refresh=1;
+        }
+        if(b&96)selected=(selected+(b&32?4:1))%5;
+        if(b&1536)digit=(digit+(b&512?7:1))%8;
+        if(b&12){
+            int d=b&4?-1:1;
+            if(selected==0){
+                unsigned step=1;
+                for(int i=digit;i<7;i++)step*=10;
+                int old=number/step%10;
+                number+=((old+10+d)%10-old)*(int)step;
+            }else if(selected==1){
+                unsigned presets[]={6,10,14,17};
+                int i=0;
+                while(i<3&&quota>presets[i])i++;
+                if(d>0&&quota<presets[i])i--;
+                quota=presets[(i+4+d)%4];
+            }else if(selected==2)quota=(quota+16+d)%17+1;
+            else if(selected==3)price=(price+6+d)%6;
+            else mix=!mix;
+        }
+        if(b&128)number=(number*1664525u+1013904223u+(unsigned)time(NULL))%100000000;
+        if(b&~1)refresh=1;
+#else
         if(refresh||(b&16)){
             selected=0;
             scan();
@@ -174,15 +251,33 @@ int main(void){
             selected=(selected+count+(b&4?-1:1))%count;
             refresh=1;
         }
+#endif
         int ready=tracks[0][0]&&tracks[1][0]&&tracks[2][0]&&count;
         if(refresh){
+#ifdef CONSOLE
+            show(b&256?(save()?"Settings saved on this PS3":"Could not save settings"):
+                ready?help[selected]:"Add all three US BINs to PSXISO and rescan",0);
+#else
             show(!count?"Add a patch to /dev_hdd0/PECHOES":ready?"Ready to verify your original discs":"Add the three US BINs to PSXISO",0);
+#endif
             refresh=0;
         }
         if((b&1)&&ready){
             cancelled=0;
+#ifdef CONSOLE
+            show("Requesting seed from planetsechoes.com",0);
+            const char *error=fetch();
+            if(!error&&!quit){
+                memcpy(seals[0],hexid,8);
+                error=build(seals[0]);
+            }
+            char result[64];
+            snprintf(result,sizeof result,"Disc %.8s saved in PSXISO",hexid);
+            show(error?error:result,error?0:100);
+#else
             const char *error=build(seals[selected]);
             show(error?error:"Disc verified and saved in PSXISO",error?0:100);
+#endif
         }
         usleep(16000);
     }
