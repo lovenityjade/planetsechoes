@@ -37,7 +37,7 @@ class DuckPad:
     def shot(self,name):self.pad("@"+name)
     def steps(self,seq):
         if seq[0]=="1200":
-            self.run(2270)
+            self.run(2580)
             self.press("Start",900)
             self.shot("title")
             self.press("Up",100)
@@ -47,7 +47,19 @@ class DuckPad:
             if s.isdigit():self.run(int(s))
             elif s.startswith("@"):self.shot(s[1:])
             elif s.startswith("d"):
-                for _ in range(int(s[1:])):self.press("Down",15)
+                # The opening prompt can still be fading in on a busy host.
+                # Confirm Skip only once the field VM has seen the D-pad.
+                target=int(s[1:])+1
+                for _ in range(45):
+                    if self.memory(0x832a0,2)!=b"\x06\0":
+                        self.run(60)
+                        continue
+                    selected=self.memory(0x75e24+240,1)[0]
+                    if selected==target:break
+                    if selected not in (1,2):raise RuntimeError("Unexpected opening cursor")
+                    self.press("Down" if selected<target else "Up",25)
+                else:raise RuntimeError("Opening prompt did not respond")
+                self.shot("opening")
                 self.press()
             else:self.press(s)
 
