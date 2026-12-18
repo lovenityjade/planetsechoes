@@ -41,6 +41,8 @@ python tests/trials.py paths explore 00 compact
 python tests/overland.py .tmp/trial/pathsexplore ship --ship
 python tests/duck_walk.py .tmp/trial/pathsexplore ship-duck --ship --speed 1.5
 python tests/survey.py .tmp/trial/pathsexplore walk
+python tests/overland.py .tmp/trial/pathsexplore cabinmaps --ship --menus
+python tests/survey.py .tmp/trial/pathsexplore mapcheck --quick --menus
 python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,snow
 ```
 
@@ -49,6 +51,8 @@ The ship test walks from the bridge to the crew quarters and through each active
 The survey boots the game separately for each region and stores a log under `.tmp/logs`. It verifies the floor at both ends of passages, walks to visible actors, tries the lift panels and returns to the world. It visits optional paths in both directions. The interaction count means the player reached talking distance and faced the actor. Use a full playthrough to test reward collection and events. Supply a list of region IDs after the profile for a narrower run. `--quick` skips the exhaustive side paths.
 
 To exercise different field models, build `leader0` through `leader8` in the same way as `explore`. The cases for Tifa and Aerith enable their alternate outfits. Start the survey at Fort Condor to test all twelve ladder directions with the leader selected by the seed. A full prison survey also checks the moving trolley and the jumps across the wagons.
+
+With `--menus`, the PCSX driver opens the native tracker at each first visit. It compares both the world page and the current field page with their nine sectors on the player CD. It zooms, exits with Start in even-numbered rooms or Cross in odd ones, and compares all 18,432 bytes of the two borrowed VRAM rectangles against the state before Triangle. A change of room, position, check count or input lock also fails the test. Use the standard cursor and enable Map Tracker and Minimap. This read-only test locates VRAM by matching the full world map upload in a transient core snapshot. It never restores a state.
 
 The refusal test presses Square at an inter-area gate, dismisses the missing-key message, checks the player's unchanged position and walks out. The separate field script audit removes all inter-area doors before verifying local connectivity in both directions. A direct flight or Rescue cannot hide a missing return route.
 

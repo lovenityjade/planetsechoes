@@ -16,20 +16,24 @@ def main():
     ap.add_argument("profile")
     ap.add_argument("areas",nargs="*")
     ap.add_argument("--quick",action="store_true",help="Skip side paths after reaching all rooms.")
+    ap.add_argument("--menus",action="store_true",help="Open both maps and verify VRAM in each field")
     a=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",a.profile):ap.error("Invalid profile")
     plan=generate(*parse_envelope(json.loads((a.folder/"seed.json").read_text())))
     areas=a.areas or list(plan.routes)
+    if len(areas)!=len(set(areas)):ap.error("Repeated area")
     if not set(areas)<=set(plan.routes):ap.error("Area absent from seed")
     logs=ROOT/".tmp/logs"
     logs.mkdir(parents=True,exist_ok=True)
     failed=[]
     summary=dict(fields=0,paths=0,interactions=0,steps=0)
+    if a.menus:summary["maps"]=0
     for area in areas:
         profile=a.profile+"-"+area
         cmd=[sys.executable,"-u","tests/overland.py",str(a.folder),profile,
              "--survey",area,"--verbose","--approach"]
         if not a.quick:cmd.append("--all-paths")
+        if a.menus:cmd.append("--menus")
         out=logs/(profile+".out")
         err=logs/(profile+".err")
         with out.open("xb") as stdout,err.open("xb") as stderr:
@@ -45,6 +49,10 @@ def main():
                 if m in local:required.add(n)
         ok=(result.returncode==0 and event.get("action")=="complete" and
             visited==required and not event["missed"] and event["fields"]==len(local))
+        if a.menus:
+            restored=[v["room"] for v in events if v["action"]=="restored"]
+            ok=ok and len(restored)==len(local) and set(restored)==local
+            event["maps"]=len(restored)
         if ok:
             for name in summary:summary[name]+=event[name]
         else:failed.append(area)

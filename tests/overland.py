@@ -5,6 +5,7 @@ unmodified walkmesh from a local US disc, steer with the eight digital D-pad
 directions and verify the rendered door/field state after each transition.
 """
 import argparse,heapq,json,math,struct
+from contextlib import nullcontext
 from pathlib import Path
 from collections import deque
 from typing import NamedTuple
@@ -359,16 +360,19 @@ class Walk:
         self.steps("Triangle 160 Up Up Circle 210 @echoes Up Circle 44 @rescue Circle 1040")
         self.wait_for(72)
 
-def ship(g):
+def ship(g,menus=None):
     """Tour the active Highwind rooms and return via the original doors."""
     from engine.rooms import ship_rooms
     assert g.plan.start=="Highwind"
     g.start()
     rooms=ship_rooms(g.plan.o)
+    if menus:menus.verify()
     g.door(74)
+    if menus:menus.verify()
     for room in rooms[2:]:
         g.door(room)
         g.g.shot("aboard-"+str(room))
+        if menus:menus.verify()
         if room in (73,76):
             g.actor(9)
             g.g.run(100)
@@ -383,6 +387,7 @@ def ship(g):
         g.door(74)
     g.door(72)
     assert g.room()==72 and g.checked()==0
+    if menus:assert menus.rooms==set(rooms)
     g.event("complete",cabins=len(rooms),seal=g.plan.seal)
 
 def refused(g,areas):
@@ -423,7 +428,7 @@ def refused(g,areas):
         g.door(0)
     g.event("complete",denied=denied,areas=len(areas))
 
-def survey(g,areas,actors,*,all_paths=False):
+def survey(g,areas,actors,*,all_paths=False,menus=None):
     g.start()
     g.pilot()
     missed=[]
@@ -432,6 +437,7 @@ def survey(g,areas,actors,*,all_paths=False):
     def visit(k,room):
         seen.add(room)
         g.g.shot("area-"+str(room))
+        if menus:menus.verify()
         if actors:
             count=g.read(0x9abf4+0x28,"H")
             if g.plan.o["sephiroth"]:count-=1
@@ -480,6 +486,7 @@ def survey(g,areas,actors,*,all_paths=False):
         visit(k,entry(k,g.plan.o))
         assert set(neighbors(k,g.plan.o))<=seen
         g.door(0)
+    if menus:assert menus.rooms==seen
     assert not (expected-g.crossed),sorted(expected-g.crossed)
     g.event("complete",missed=missed,areas=len(areas),paths=sum(n in seen for n,i in g.crossed),
             steps=sum(v["action"]=="cross" for v in g.trace),fields=len(seen),
@@ -532,19 +539,27 @@ def main():
     a.add_argument("--refused",help="comma-separated open regions with adjacent locked doors")
     a.add_argument("--approach",action="store_true")
     a.add_argument("--all-paths",action="store_true")
+    a.add_argument("--menus",action="store_true",help="Check the atlas and VRAM after every menu exit")
     a.add_argument("--walk-out",action="store_true")
     args=a.parse_args()
     base=args.folder.resolve()
     plan=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
     if json.loads((base/"disc.json").read_text()).get("debug_navigation"):
         raise ValueError("Use a player build")
-    with Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:
+    if args.menus and (args.refused or not (args.ship or args.survey)):
+        a.error("--menus needs --survey or --ship")
+    player=Disc(next(base.glob("*.bin"))) if args.menus else nullcontext()
+    with player as disc_image, Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:
         core=Probe(base,args.profile)
         try:
             w=Walk(core,plan,disc,args.verbose)
-            if args.ship:ship(w)
+            menus=None
+            if args.menus:
+                from atlas_display import AtlasDisplay
+                menus=AtlasDisplay(w,disc_image)
+            if args.ship:ship(w,menus)
             elif args.refused:refused(w,args.refused.split(","))
-            elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths)
+            elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths,menus=menus)
             else:shards(w,rescue=not args.walk_out)
         except Exception:
             core.shot("stopped")

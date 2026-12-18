@@ -5,7 +5,7 @@ The generated discs are disposable. Only private states and captures survive.
 import argparse,json,re,shutil,struct,tempfile,time,sys
 from pathlib import Path
 from compression import zstd
-from duck import launch,ROOT
+from duck import launch,ROOT,wait
 from psx.merge import identify_inputs,merge
 from psx.base import make_cue
 from psx.disc import Disc,check_sectors,LIMIT
@@ -29,18 +29,27 @@ def snapshot(pad,profile):
     # DuckStation declines F1 during a card write. A single write logs
     # 128 sectors, enough to push the refusal out of a small log tail.
     log=profile/"run.log"
-    for attempt in range(3):
+    missed=0
+    for attempt in range(8):
         start=log.stat().st_size if log.is_file() else 0
-        pad("F1:.038")
+        # A very short key pulse may fall between two host input polls.
+        pad("F1:.080" if attempt else "F1:.045")
         for _ in range(35):
-            if save.exists() and save.stat().st_mtime_ns!=prev:
-                try:return read_state(save)
-                except (zstd.ZstdError,ValueError,IndexError):pass
-            time.sleep(.1)
+            try:
+                if save.stat().st_mtime_ns!=prev:return read_state(save)
+            except (FileNotFoundError,zstd.ZstdError,ValueError,IndexError):
+                pass  # The state can be renamed or compressed during this read.
+            wait(.1)
         if not log.is_file():break
         with log.open("rb") as stream:
             stream.seek(start)
-            if b"Cannot save state while memory card is being saved" not in stream.read():break
+            feedback=stream.read()
+        if b"Cannot save state while memory card is being saved" in feedback:
+            wait(.4)
+            continue
+        if b"Saving state to" in feedback:break
+        missed+=1
+        if missed>=3:break
     raise RuntimeError("Could not read new state in "+str(profile))
 
 def inspect(r,boss,index):
