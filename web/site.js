@@ -103,7 +103,7 @@ export const run=fn=>async (...args)=>{try{return await fn(...args);}catch(e){fa
 export function modal(title,...content) {
   const box=$("#modal"),body=$("#dialog-inner");
   $("#modal-title").replaceChildren(label(title));
-  body.replaceChildren(...content);
+  body.replaceChildren(...content.filter(node=>node!=null));
   box.scrollTop=0;
   if(!box.open) box.showModal();
   return body;
@@ -146,6 +146,9 @@ export function ascii(s) {
 export function link(href,text) {
   const a=el("a","",text);a.href=href;return a;
 }
+export const hosted=location.protocol==="https:"&&(
+  location.hostname==="planetsechoes.com"||
+  (location.hostname==="thelovenityjade.me"&&location.pathname.startsWith("/ff7pe/")));
 export async function api(path,options={},token) {
   const headers = {...options.headers};
   if(token) headers.Authorization="Bearer "+token;
@@ -153,7 +156,7 @@ export async function api(path,options={},token) {
     headers["Content-Type"]="application/json";
     options={...options,body:JSON.stringify(options.body)};
   }
-  const res=await fetch("api/v2/"+path,{...options,headers,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
+  const res=await fetch("api/v2/"+path,{...options,headers,credentials:"omit",redirect:"error",cache:"no-store",referrerPolicy:"no-referrer"});
   if(!res.ok) {
     const err=await res.json().catch(()=>({}));
     const e=Error(serverMessage(err.error)||msg("Service privé indisponible.")); e.status=res.status;throw e;
@@ -192,8 +195,8 @@ function initAlpha(){
   const local=["127.0.0.1","localhost"].includes(location.hostname);
   const scope=tracker?
     (english?"Import your own tracker files or try the demo. Simulated checks won’t change your game.":"Importe tes fichiers de suivi ou essaie la démo. Les simulations ne modifient pas ta partie."):
-    local?(english?"Use copies of your three US PlayStation discs. Keep your originals safe.":"Utilise des copies de tes trois disques PlayStation US. Conserve tes originaux."):
-    (english?"Try the settings, export a seed and explore the tracker. Building a playable disc still requires the private generator.":"Teste les réglages, exporte une seed et explore le tracker. La création du disque jouable nécessite encore le générateur privé.");
+    local||hosted?(english?"Build one patched disc from your three US PlayStation BIN files. The server deletes its copies of the originals before delivery. Your private download lasts 24 hours.":"Génère un disque patché à partir de tes trois BIN PlayStation US. Le serveur supprime ses copies des originaux avant la livraison. Ton téléchargement privé reste disponible 24 h."):
+    (english?"Try the settings, export a seed and explore the tracker. Visit planetsechoes.com to build a disc.":"Teste les réglages, exporte une seed et explore le tracker. Pour générer un disque, va sur planetsechoes.com.");
   const warning=english?"Bugs and softlocks are possible. Back up your memory card. If you get stuck on foot, try Triangle → Echoes → Rescue.":"Des bugs et des blocages restent possibles. Fais une copie de ta carte mémoire. Si tu es coincé à pied, essaie Triangle → Echoes → Rescue.";
   const prompt=english?"Include the version, seed hash, platform and steps to reproduce. Keep race settings private. Never post discs, BIOS files, saves or private links.":"Indique la version, le hash, la plateforme et les étapes à reproduire. Garde les réglages de course privés. Ne publie jamais de disque, BIOS, sauvegarde ou lien privé.";
   const report=english?"Report a bug":"Signaler un bug";

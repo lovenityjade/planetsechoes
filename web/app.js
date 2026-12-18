@@ -1,17 +1,19 @@
-import { msg, serverMessage } from "./locale.js";
+import { msg } from "./locale.js";
+import { paintJob as paintProgress, progressPanel, uploadDisc } from "./transfer.js";
 import { C } from "./catalog.js";
 import { FIRST, matchingPreset, settingsPane } from "./settings.js";
 import { assert, canonical, derive, full, issues, makeFlags, parseFlags, parseTournament, simulate,
   tournament, typed } from "./seed.js";
 import { clearSkin, discNumber, label, loadSkin } from "./disc.js";
 import { $, $$, actions, api, button, close, copy, dialogInit, diskSize, displaySeal, download,
-  downloadJSON, el, failure, fileJSON, heading, help, input, link, modal, notify, optionName, run, save, saved } from "./site.js";
+  downloadJSON, el, failure, fileJSON, heading, help, hosted, input, link, modal, notify, optionName, run, save, saved } from "./site.js";
 import { chooseMusic, musicSource, soundConsent } from "./music.js";
 
 const randomId=()=>crypto.getRandomValues(new Uint32Array(2)).join("").slice(0,10);
 const state={seed:randomId(),level:2,length:1,custom:false,o:full(C.presets[2][1])};
 const preview=()=>tournament(state.seed,state.o);
-let service=false, verified=null, revision=0, timer, snapshot=null;
+let service=null, verified=null, revision=0, timer, snapshot=null;
+const generator=()=>hosted||!!service;
 let skinDisc,media=new Map(),active=null;
 const hasLink=/^#job=([\w-]{43})$/.exec(location.hash);
 const fragments=new URLSearchParams(location.hash.slice(1));
@@ -82,9 +84,14 @@ function readout(data) {
 function update() {
   const round=++revision;
   clearTimeout(timer);verified=null;snapshot=null;
-  $("#create").disabled=true;
-  $("#create").textContent=active?msg("Rouvrir ma partie"):service?msg("Préparer le disque"):msg("Exporter le tournoi");
-  $("#export").textContent=service?msg("Exporter"):"Flags";
+  $("#create").disabled=!active;
+  $("#create").textContent=active?msg("Rouvrir ma partie"):service?msg("Générer le disque"):
+    hosted?msg("Reconnecter le générateur"):msg("Exporter le tournoi");
+  $("#build-note").hidden=!generator()||!!active;
+  $("#build-note").textContent=service?msg("3 BIN US → 1 CD PS1 · Lien privé 24 h"):
+    msg("Serveur indisponible. Tes réglages restent ici.");
+  $("#export").textContent=generator()?msg("Exporter"):"Flags";
+  $("#flag-string").hidden=!generator();
   readout(null);
   let cfg;
   try{cfg=preview();}catch(e){validation("bad",e.message);return;}
@@ -106,6 +113,9 @@ function update() {
       $("#create").disabled=false;
     }catch(e){
       if(round!==revision)return;
+      if(hosted&&service&&(!e.status||e.status>=500)){
+        service=null;update();return;
+      }
       validation("bad",e.message);
     }
   },170);
@@ -137,7 +147,7 @@ $("#tracker-link").onclick=publicTracker;
 function exportSeed(doc,seal="custom") {
   downloadJSON(doc,"Planets-Echoes-"+seal+".json");
 }
-$("#export").onclick=run(()=>service?exportSeed(requireReady(),verified.hash):flagString());
+$("#export").onclick=run(()=>generator()?exportSeed(requireReady(),verified.hash):flagString());
 $("#import").onclick=()=>$("#import-file").click();
 $("#import-file").onchange=run(async e=>{
   const file=e.target.files[0];e.target.value="";
@@ -158,7 +168,7 @@ $("#save").onclick=run(()=>{
     save("library",list);close();notify(msg("Seed enregistrée dans ce navigateur."));
   });
   name.onkeydown=e=>{if(e.key==="Enter")confirm();};
-  modal(msg("Sauvegarder ma seed"),help(msg("Les réglages et le numéro resteront sur cet appareil. Exporte un fichier JSON pour conserver une copie de tournoi.")),
+  modal(msg("Sauvegarder ma seed"),help(msg("Cette sauvegarde reste dans ton navigateur. Exporte un fichier JSON pour conserver une copie de tournoi.")),
     name,actions(button(msg("Annuler"),close),button(msg("Sauvegarder"),confirm,"primary")));
   name.focus();name.select();
 });
@@ -204,7 +214,7 @@ function guide() {
   const articles=[
     [msg("Préparer la partie"),msg("Choisis une difficulté puis une durée. La recherche trouve aussi les options en anglais. Une condition de victoire prend effet seulement après ton rapport au PNJ. Pour finir sans Sephiroth, choisis les éclats de la Planète et la victoire directe, puis rejoins Bugenhagen.")],
     [msg("Conserver ou partager une seed"),msg("Le JSON reprend le numéro, les règles et la version. Les flags gardent uniquement les options. Le hash et les cinq icônes servent à vérifier la partie sur l’écran titre. Le mode course masque les journaux et les aperçus sensibles. Garde le fichier de tournoi privé jusqu’à la fin de la course.")],
-    [msg("Utiliser les disques"),service?msg("Le générateur privé traite trois fichiers BIN MODE2/2352. Le navigateur les classe avant le transfert. Chaque piste est contrôlée sur le serveur, puis les copies sont supprimées après génération. Conserve ton lien pendant 24 h ou supprime ton téléchargement immédiatement."):msg("Cette page permet de préparer, simuler et exporter une partie. Importe son JSON dans le générateur privé pour produire ton disque. Le site public ne reçoit aucun fichier de jeu.")],
+    [msg("Utiliser les disques"),service?msg("Choisis « Générer le disque » et sélectionne tes trois fichiers BIN US au format MODE2/2352, dans n’importe quel ordre. Le serveur vérifie les pistes et génère un seul CD. Si le transfert est interrompu, rouvre ton lien privé et resélectionne les pistes manquantes dans l’heure. Ton ZIP est disponible 24 h. Tu peux aussi l’effacer immédiatement."):msg("Tu peux préparer, simuler et exporter une partie hors ligne. Pour créer un disque, importe ton JSON sur planetsechoes.com lorsque le générateur est disponible.")],
     [msg("Jouer"),msg("Extrais le ZIP privé dans un dossier vide et ouvre le fichier CUE dans DuckStation avec ta configuration habituelle. Vérifie le hash. Le disque cible le format 80 minutes. La compatibilité matérielle PS1, PS2, PS3 et Vita reste à vérifier sur chaque appareil.")],
     [msg("Piloter le Highwind"),msg("Sur le pont, parle au pilote avec Rond et choisis Take the helm. En vol, tourne avec la croix directionnelle et avance avec Rond. Quand un nom apparaît, appuie sur Carré pour entrer. Croix permet d’atterrir sur l’herbe. Triangle te ramène sur le pont.")],
     [msg("Explorer à pied"),msg("Approche une flèche et appuie sur Carré quand le nom de la sortie s’affiche. Utilise Rond devant un coffre, un objet ou un habitant. L’équipage explique les objectifs. Écoute les rumeurs pour retrouver les recrues secrètes.")],
@@ -226,7 +236,7 @@ function terms(next=()=>{}) {
   const text=el("div","terms",
     el("p","",msg("Planet’s Echoes est une création indépendante de TheLovenityJade. Ce mode de jeu non officiel n’est ni affilié à Square Enix ni approuvé par cette société. Final Fantasy VII et les éléments d’origine appartiennent à leurs ayants droit.")),
     el("p","",msg("Utilise tes propres copies des trois disques US. Conserve tes originaux et tes sauvegardes. Ne publie ni les pistes, ni le jeu modifié, ni les fichiers de carte extraits de ta copie.")),
-    el("p","",msg("Le site public lit l’habillage sur ton appareil. Seul le service privé reçoit tes pistes, après une action explicite. Il supprime ses copies à la fin du traitement ou après une heure d’inactivité du transfert.")),
+    el("p","",msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » transfère tes trois pistes au serveur via Cloudflare. Les copies serveur sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif.")),
     el("p","",msg("Ton lien privé expire 24 h après génération. Toute personne qui le détient peut récupérer ou effacer l’archive. Le code de téléchargement ne figure ni dans la seed, ni dans les flags.")),
     el("p","",msg("Cette alpha peut contenir des bugs. En acceptant, tu autorises également la lecture du Main Theme depuis ta copie. Tu peux couper la musique à tout moment.")));
   modal(msg("Conditions d’utilisation"),text,actions(button(msg("Fermer"),close),button(msg("J’accepte"),()=>{
@@ -236,15 +246,10 @@ function terms(next=()=>{}) {
 $("#terms").onclick=()=>terms();
 $("#music").onclick=()=>accepted?chooseMusic():terms(()=>{if(!skinDisc)chooseMusic();});
 
-const stages={queue:msg("En attente du générateur"),identify:msg("Vérification des trois disques"),
-  merge:msg("Assemblage des données"),party:msg("Équipe et matérias"),battles:msg("Préparation des combats"),
-  shops:msg("Stocks et prix des boutiques"),world:msg("Création des escales"),atlas:msg("Décodage des cartes PS1"),
-  routes:msg("Entrées, objectifs et rencontres"),parity:msg("Calcul des secteurs du CD"),verify:msg("Lecture de contrôle"),
-  verified:msg("Disque vérifié"),package:msg("Emballage de la partie"),complete:msg("Partie prête"),
-  upload:msg("Transfert de tes disques"),failed:msg("Échec de la génération")};
 const joburl=token=>location.origin+location.pathname+"#job="+token;
 function privateLink(job) {
-  const node=input("text",joburl(job.token),msg("Lien privé de récupération"));node.readOnly=true;
+  const node=input("password",joburl(job.token),msg("Lien privé de récupération"));
+  node.readOnly=true;node.autocomplete="off";
   return el("div","private-link",el("label","teal",msg("Lien privé sans compte")),
     el("div","form-row",node,button(msg("Copier"),copy(node))),help(msg("Garde ce lien pour retrouver le téléchargement. Toute personne qui le possède peut aussi l’effacer.")));
 }
@@ -285,19 +290,7 @@ function downloadJob(job) {
     } finally {b.textContent=msg("Télécharger le ZIP");b.disabled=false;}
   });
 }
-function progressPanel() {
-  const bar=el("progress");bar.max=100;bar.value=0;bar.setAttribute("aria-label",msg("Progression"));
-  return el("div","progress",el("div","title-row",el("strong","phase",""),el("b","percent","0 %")),
-    el("div","track",el("div","runner",el("i","plume"),el("i","foot"),el("i","foot alt"))),bar);
-}
-function paintJob(job) {
-  if(!$("#modal").open||!$(".progress"))return;
-  const percent=Math.max(0,Math.min(100,job.localProgress??(30+.70*job.progress)));
-  $(".phase").textContent=job.localStage||stages[job.stage]||msg("Génération");
-  $(".percent").textContent=Math.floor(percent)+" %";
-  $(".runner").style.left="calc("+percent+"% - "+(.48*percent)+"px)";
-  $("progress").value=percent;
-}
+const paintJob=job=>paintProgress(job,service);
 async function poll(job) {
   clearTimeout(job.timer);
   if(job.stopping||active!==job)return;
@@ -314,60 +307,56 @@ async function poll(job) {
     if(job.phase==="building")job.timer=setTimeout(()=>poll(job),600);
   } catch(e) {
     if(e.status===404) {clearJob(job);failure(e);}
-    else job.timer=setTimeout(()=>poll(job),3500);
-  }
-}
-function uploadDisc(job,n) {
-  const file=media.get(n);
-  if(!file)throw Error(msg("Piste manquante."));
-  return new Promise((resolve,reject)=>{
-    const req=new XMLHttpRequest();
-    req.open("PUT","api/v2/job/disc/"+n);
-    req.setRequestHeader("Authorization","Bearer "+job.token);
-    req.setRequestHeader("Content-Type","application/octet-stream");
-    job.abort=()=>req.abort();
-    req.upload.onprogress=e=>{
-      job.localProgress=10*(job.received.length+e.loaded/file.size);
-      job.localStage=msg("Envoi du disque ")+n+msg(" sur 3");
-      paintJob(job);
-    };
-    req.responseType="json";
-    req.onload=()=>req.status===200?resolve(req.response):reject(Error(serverMessage(req.response?.error)||msg("Disque refusé.")));
-    req.onerror=()=>reject(Error(msg("Transfert interrompu. Rouvre le lien privé pour reprendre.")));
-    req.onabort=()=>reject(Error(msg("Transfert arrêté.")));
-    req.send(file);
-  });
-}
-async function transfer(job) {
-  job.transferring=true;job.localProgress=0;
-  showJob(job);
-  try {
-    for(let n=1;n<=3;n++) {
-      if(job.stopping)return;
-      if(job.received.includes(n))continue;
-      const data=await uploadDisc(job,n);
-      Object.assign(job,data);
+    else if(active===job&&!job.stopping){
+      job.localStage=msg("Reconnexion…");paintJob(job);
+      job.timer=setTimeout(()=>{job.localStage=null;poll(job);},3500);
     }
-    job.localProgress=undefined;job.localStage=null;
-    if(job.stopping)return;
-    Object.assign(job,await api("job/start",{method:"POST"},job.token));
-    job.transferring=false;
-    if(job.stopping)return;
-    paintJob(job);poll(job);
-  } catch(e) {
-    job.transferring=false;
-    if(job.stopping)return;
-    try {Object.assign(job,await api("job",{},job.token));}catch{ /* Retry from the passwordless link. */ }
-    showJob(job,e.message);
   }
+}
+async function transfer(job){
+  job.paused=false;job.transferring=true;job.localStage=null;
+  showJob(job);
+  try{
+    for(let n=1;n<=3&&job.phase==="waiting";n++){
+      if(!job.received.includes(n))await uploadDisc(job,service,media.get(n),n);
+      if(job.stopping)return;
+      if(job.paused)throw Error(msg("Transfert en pause."));
+    }
+    job.localStage=null;job.transferring=false;
+    if(job.phase==="waiting"){
+      const pause=$(".pause-transfer");
+      if(pause)pause.disabled=true;
+      Object.assign(job,await api("job/start",{method:"POST"},job.token));
+    }
+    if(job.stopping)return;
+    if($("#modal").open&&$(".progress"))showJob(job);
+    if(job.phase==="building")poll(job);
+  }catch(e){
+    job.transferring=false;job.localStage=null;
+    if(job.stopping)return;
+    try{Object.assign(job,await api("job",{},job.token));}
+    catch(err){
+      if(err.status===404){clearJob(job);failure(err);return;}
+    }
+    if(job.stopping)return;
+    showJob(job,job.paused?msg("Transfert en pause."):e.message);
+    if(job.phase==="building")poll(job);
+  }
+}
+function musicToggle(){
+  const node=button($("#music").textContent,chooseMusic,"link music-toggle");
+  node.hidden=!skinDisc;
+  return node;
 }
 function uploadPrompt(job=null,message="") {
   const cfg=job?null:requireReady(), hash=job?.hash||verified.hash;
   const received=job?.received||[],choose=input("file");
   choose.accept=".bin";choose.multiple=true;choose.hidden=true;
-  if(skinDisc)discNumber(skinDisc).then(n=>{if(!media.has(n)){media.set(n,skinDisc);paint();}});
+  if(skinDisc)discNumber(skinDisc).then(n=>{if(!media.has(n)){media.set(n,skinDisc);paint();}}).catch(failure);
   const rows=el("div","discs");
-  const create=button(msg("Envoyer et générer"),run(async()=>{
+  const volume=el("span","teal");
+  const music=musicToggle();
+  const create=button(job?msg("Reprendre et générer"):msg("Envoyer et générer"),run(async()=>{
     if(!accepted){terms(()=>uploadPrompt(job));return;}
     create.disabled=true;
     try {
@@ -376,37 +365,46 @@ function uploadPrompt(job=null,message="") {
         active={...response,stopping:false};
         history.replaceState(null,"",joburl(active.token));
         $("#create").textContent=msg("Rouvrir ma partie");
+        $("#build-note").hidden=true;
       }
       await transfer(active);
     }finally{create.disabled=false;}
   }),"primary");
   function paint() {
-    rows.replaceChildren();let ok=true;
+    rows.replaceChildren();let count=0;
     for(let n=1;n<=3;n++){
       const f=media.get(n),done=received.includes(n);
-      const status=done?msg("Vérifié"):f?f.name+" · "+diskSize(f.size):msg("En attente");
+      const offset=job?.offsets[n]||0;
+      const status=done?msg("Vérifié"):(f?f.name+" · "+diskSize(f.size):msg("En attente"))+
+        (offset?" · "+msg("Reprise à ")+diskSize(offset):"");
       const item=el("div","disc-row",el("i","disc-symbol"),el("strong","","CD "+n),
         el("span",f||done?"teal":"",status));
       if(f&&!done)item.append(button("×",()=>{media.delete(n);paint();},"square"));
-      if(!done&&!f)ok=false;
+      if(done||f)count++;
       rows.append(item);
     }
-    create.disabled=!ok;
+    create.disabled=count!==3;
+    volume.textContent=count+" / 3";
+    music.hidden=!skinDisc;
   }
   choose.onchange=run(async()=>{
     const files=Array.from(choose.files);choose.value="";
-    for(const f of files){
-      const num=await discNumber(f);
-      if(received.includes(num))continue;
-      media.set(num,f);
-      if(!skinDisc)await skin(f);
-    }
-    paint();
+    try{
+      for(const f of files){
+        const num=await discNumber(f);
+        if(received.includes(num))continue;
+        media.set(num,f);
+        if(!skinDisc)await skin(f);
+      }
+    }finally{paint();}
   });
   const block=modal(msg("Disques de la seed ")+hash,
     help(msg("Sélectionne les trois pistes BIN de ta copie PS1 US. Les fichiers sont classés automatiquement. Le transfert ne commence qu’avec le bouton de génération.")),
-    message?el("p","warning",message):null,choose,button(msg("Choisir les pistes BIN"),()=>choose.click()),rows,
-    actions(button(msg("Fermer"),close),create));
+    message?el("p","warning",message):null,choose,
+    el("div","title-row",button(msg("Choisir les pistes BIN"),()=>choose.click()),volume),rows,
+    job?help(msg("Resélectionne les pistes manquantes. La reprise est possible pendant une heure après le dernier bloc reçu.")):
+      help(msg("Le serveur effacera ses trois copies avant de te remettre un lien privé valide 24 h.")),
+    actions(music,button(msg("Fermer"),close),create));
   if(job)block.append(privateLink(job),button(msg("Supprimer maintenant"),()=>cancelJob(job),"danger"));
   paint();
 }
@@ -421,7 +419,10 @@ function showJob(job,message) {
       help(msg("Le ZIP contient un seul disque BIN/CUE et les fichiers du tracker. Ouvre le CUE dans DuckStation après extraction.")),
       el("p","",job.report.sectors.toLocaleString(msg("fr-CA"))+msg(" secteurs · Expire le ")+date),
       el("details","",el("summary","",msg("SHA-256 du disque")),el("code","wrap",job.report.sha256)),
-      privateLink(job),actions(remove,button(msg("Télécharger le ZIP"),downloadJob(job),"primary")));
+      privateLink(job),actions(musicToggle(),remove,button(msg("Télécharger le ZIP"),downloadJob(job),"primary")),
+      button(msg("Nouvelle seed en conservant le lien"),()=>modal(msg("Nouvelle seed"),privateLink(job),
+        help(msg("Copie le lien avant de continuer. Il restera valable jusqu’à son expiration.")),
+        actions(button(msg("Retour"),()=>showJob(job)),button(msg("Continuer"),()=>clearJob(job),"primary"))),"link"));
     return;
   }
   if(status==="failed"){
@@ -429,11 +430,17 @@ function showJob(job,message) {
       actions(button(msg("Fermer le lien"),()=>cancelJob(job))));
     return;
   }
-  modal(msg("Génération · ")+job.hash,progressPanel(),help(job.transferring?msg("Garde cette page ouverte pendant le transfert des trois fichiers."):msg("Tu peux maintenant fermer cette page et revenir avec ton lien privé.")),privateLink(job),actions(remove));
+  const pause=job.transferring?button(msg("Pause"),()=>{
+    job.paused=true;job.abort?.();pause.disabled=true;
+  },"pause-transfer"):null;
+  modal(msg("Génération · ")+job.hash,progressPanel(),
+    help(job.transferring?msg("Garde cette page ouverte pendant le transfert des trois fichiers."):msg("Tu peux maintenant fermer cette page et revenir avec ton lien privé.")),
+    privateLink(job),actions(musicToggle(),pause,remove));
   paintJob(job);
 }
 $("#create").onclick=run(()=>{
   if(active)return showJob(active);
+  if(hosted&&!service){location.reload();return;}
   const cfg=requireReady();
   if(!service){exportSeed(cfg,verified.hash);notify(msg("Fichier prêt à importer dans le générateur privé."));return;}
   if(!accepted)terms(()=>uploadPrompt());else uploadPrompt();
@@ -448,8 +455,12 @@ async function start() {
     const draft=saved("draft",null,sessionStorage);
     try{restore(draft.cfg,draft.level,draft.length);}catch{update();}
   }
-  if(location.hostname==="localhost"||location.hostname==="127.0.0.1") {
-    try{service=(await api("status")).version===C.version;}catch{service=false;}
+  if(hosted||location.hostname==="localhost"||location.hostname==="127.0.0.1") {
+    try{
+      const info=await api("status",{signal:AbortSignal.timeout(10000)});
+      if(info.version===C.version&&info.media?.length===3&&Number.isSafeInteger(info.chunk_size)
+          &&info.chunk_size>0&&info.chunk_size<=8*1024**2)service=info;
+    }catch{service=null;}
   }
   if(service) {
     $("#flag-string").hidden=false;
@@ -459,11 +470,12 @@ async function start() {
         active={...await api("job",{},token),token};
         showJob(active);
         if(active.phase==="building")poll(active);
-      }catch(e){history.replaceState(null,"",location.pathname);failure(e);}
+      }catch(e){if(e.status===404)history.replaceState(null,"",location.pathname);failure(e);}
     }
   }else{
     $("#flag-string").hidden=true;
-    if(hasLink)notify(msg("Ouvre ce lien dans le service privé qui a produit la partie."),true);
+    if(hasLink)notify(hosted?msg("Serveur indisponible. Garde ton lien privé et réessaie."):
+      msg("Ouvre ce lien dans le service privé qui a produit la partie."),true);
   }
   update();
 }

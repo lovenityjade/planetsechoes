@@ -1,11 +1,13 @@
 import { msg } from "./locale.js";
-import { $, modal, help, button, actions, close, notify, run } from "./site.js";
+import { $, $$, modal, help, button, actions, close, notify, run } from "./site.js";
 import { readScore } from "./score.js";
 
 let disc,ctx,node,ready,consent=false,enabled=false,mute=false,round=0;
 function refresh() {
-  $("#music").textContent=enabled?msg("♪ Couper"):mute?msg("♪ Reprendre"):msg("♪ Musique");
-  $("#music").setAttribute("aria-pressed",String(enabled));
+  for(const control of $$("#music,.music-toggle")){
+    control.textContent=enabled?msg("♪ Couper"):mute?msg("♪ Reprendre"):msg("♪ Musique");
+    control.setAttribute("aria-pressed",String(enabled));
+  }
 }
 async function start() {
   if(!consent||!disc||mute)return;

@@ -171,9 +171,27 @@ def test_player_flow(tab,tmp_path):
     p.locator("#create").click()
     p.get_by_text("J’accepte",exact=True).click()
     p.locator("#modal input[type=file]").set_input_files([f".tmp/pristine/ff7-{n}.bin" for n in [3,2,1]])
-    p.get_by_text("Envoyer et générer",exact=True).click()
+    assert "null" not in p.locator("#dialog-inner").inner_text()
+    with p.expect_response(lambda r:r.url.endswith("/job/disc/1") and r.status==200):
+        p.get_by_text("Envoyer et générer",exact=True).click()
     assert p.locator("html.psx").count()==1
     p.locator("progress").wait_for()
+    assert p.locator(".runner canvas").evaluate("n=>n.getAnimations().length") == 1
+    assert p.locator(".milestones li").count()==4
+    assert p.locator(".private-link input").get_attribute("type")=="password"
+    p.locator(".pause-transfer").click()
+    p.locator(".discs").wait_for()
+    assert "Reprise à" in p.locator(".discs").inner_text()
+    p.reload()
+    p.locator(".discs").wait_for()
+    assert "Reprise à" in p.locator(".discs").inner_text()
+    assert p.locator("#modal .primary").is_disabled()
+    p.locator("#modal input[type=file]").set_input_files([f".tmp/pristine/ff7-{n}.bin" for n in [1,2,3]])
+    p.get_by_text("Reprendre et générer",exact=True).click()
+    p.get_by_text("J’accepte",exact=True).click()
+    with p.expect_request("**/job/disc/1") as req:
+        p.get_by_text("Reprendre et générer",exact=True).click()
+    assert not req.value.headers["content-range"].startswith("bytes 0-")
     p.get_by_text("Télécharger le ZIP",exact=True).wait_for(timeout=180000)
     assert seal in p.locator("#modal-title").inner_text()
     href=p.url
@@ -195,6 +213,41 @@ def test_player_flow(tab,tmp_path):
     p.get_by_text("Tout effacer",exact=True).click()
     p.wait_for_url(url)
     assert not any((tmp_path/"jobs").iterdir())
+
+@browser
+def test_hosted_generator_and_outage(tab):
+    p,local=tab
+    # Use a virtual HTTPS origin with our own loopback responses. No player
+    # data or requests leave this fixture.
+    host="https://planetsechoes.com/"
+    available=True
+    def intercept(route):
+        request=route.request
+        path=request.url.removeprefix(host)
+        if path.startswith("api/") and not available:
+            route.fulfill(status=503)
+        else:
+            assert path.split("?")[0] not in ["api/v2/job", "api/v2/job/start"]
+            content=p.request.fetch(local+path,method=request.method,data=request.post_data_buffer,
+                headers={"content-type":"application/json"} if request.post_data_buffer else {})
+            route.fulfill(response=content)
+    p.route(host+"**",intercept)
+    p.goto(host+"?lang=en")
+    p.locator("#alpha-continue").click()
+    p.locator("#validation.good").wait_for()
+    assert p.locator("#create").inner_text()=="Generate disc"
+    p.locator("#create").click()
+    p.get_by_text("I accept",exact=True).click()
+    assert p.locator(".disc-row").count()==3
+    assert p.get_by_text("Upload and generate",exact=True).is_disabled()
+    available=False
+    p.reload()
+    p.locator("#validation.good").wait_for()
+    assert p.locator("#create").inner_text()=="Reconnect generator"
+    assert p.locator("#export").inner_text()=="Export"
+    available=True
+    p.locator("#create").click()
+    p.get_by_text("Generate disc",exact=True).wait_for()
 
 
 @browser
