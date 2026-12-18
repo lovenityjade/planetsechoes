@@ -15,7 +15,8 @@ CONFIG=0x3c680
 CLOCK_SLOT=CONFIG+224
 LINK_SLOT=0x3ed80
 DOORS_SLOT=0x3bd30
-MODULES={"doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
+MODULES={"directory":(FIELD_BASE+0x3b880,0x110),
+         "doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
          "field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
          "companion":(FIELD_BASE+LINK_SLOT,FIELD_END-LINK_SLOT),
          "tracker":(0x801d0000,0x8000),
@@ -33,7 +34,7 @@ MODULES={"doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
 def build(name):
     address,capacity=MODULES[name]
     OUT.mkdir(exist_ok=True,parents=True)
-    src=ROOT/"native"/(name+".c")
+    src=ROOT/"native"/(name+(".S" if name=="directory" else ".c"))
     obj=OUT/(name+".o")
     elf=OUT/(name+".elf")
     linker=OUT/(name+".ld")
@@ -86,6 +87,42 @@ def payload(name):
 def symbol(name,label):
     with (OUT/(name+".elf")).open("rb") as f:
         return ELFFile(f).get_section_by_name(".symtab").get_symbol_by_name(label)[0]["st_value"]
+
+# The directory loader has two calling conventions. Both use the delayed
+# instruction of the JAL to return an offset into five separate staging rows.
+LOOKUPS=((0x1394,3,2),(0x1404,3,2),(0x1670,3,2),(0x1610,4,3),(0xa980,4,3))
+ROWS=FIELD_TABLE+24*len(LOOKUPS)
+
+def expanded_fields(dst,fields):
+    """Pack exact file sizes, exploiting the contiguous DAT/MIM/BSX triples.
+    Keep US room IDs in scripts, card data and both trackers. The sector and
+    two large lengths share six high bits in the logical-to-physical index.
+    """
+    rooms=sorted(set(range(65))|set(fields)|{72,74,116,768})
+    here=MODULES["directory"][0]-FIELD_BASE
+    if (rooms[0]<0 or rooms[-1]>=787 or ROWS+len(rooms)*8>here or
+            ROWS!=0x3a630 or OFFSETS!=0x3c000):
+        raise ValueError("Expanded field directory does not fit")
+    original=dst[FIELD_TABLE:FIELD_END]
+    records=bytearray()
+    flags={}
+    for i,room in enumerate(rooms):
+        start,dat,art,mim,actors,bsx=struct.unpack_from("<6I",original,24*room)
+        if (not start<1<<17 or not 0<dat<1<<16 or not 0<mim<1<<19 or not 0<bsx<1<<18 or
+                start+(dat+2047)//2048!=art or art+(mim+2047)//2048!=actors):
+            raise ValueError(f"Non-contiguous or oversized field {room}")
+        records.extend(struct.pack("<4H",start&65535,dat,mim&65535,bsx&65535))
+        flags[room]=i|(start>>16)<<10|(mim>>16)<<11|(bsx>>16)<<14
+    dst[FIELD_TABLE:FIELD_END]=bytes(FIELD_END-FIELD_TABLE)
+    dst[ROWS:ROWS+len(records)]=records
+    struct.pack_into("<787H",dst,OFFSETS,*(flags.get(n,flags[72]) for n in range(787)))
+    code=payload("directory")
+    dst[here:here+len(code)]=code
+    for stage,(pos,src,out) in enumerate(LOOKUPS):
+        old=words(src<<16|out<<11|1<<6,out<<21|src<<16|out<<11|0x21,out<<16|out<<11|3<<6)
+        if dst[pos:pos+12]!=old:raise ValueError(f"Unexpected field lookup at {pos:#x}")
+        decoder=symbol("directory","entry" if src==3 else "from_a0")
+        dst[pos:pos+12]=words(src<<16|1<<11|1<<6,jump(decoder,True),0x24000000|out<<16|stage*24)
 
 def compact_fields(dst,fields):
     """Keep logical map numbers on disc and in saves. Map them to a packed
@@ -161,7 +198,8 @@ def movement(dst,o):
 
 def patch_field(layout,rooms,plan):
     dst=layout.overlay.data
-    compact_fields(dst,rooms)
+    if getattr(layout,"expanded",False):expanded_fields(dst,rooms)
+    else:compact_fields(dst,rooms)
     movement(dst,plan.o)
     if getattr(layout,"walking",False):
         if dst[0x2a00:0x2a04]!=words(jump(0x800abfe8,True)):raise ValueError("Unexpected field arrow renderer")

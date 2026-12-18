@@ -138,6 +138,45 @@ def test_field_loader_every_lookup():
         room=i if i<65 or i in selected or i in (72,74,116,768) else 72
         assert struct.unpack_from("<6I",dst,FIELD_TABLE+pos)==tuple(room*6+j for j in range(6))
 
+def test_full_directory_preserves_all_five_loader_slots():
+    from psx.native import FIELD_BASE,FIELD_TABLE,FIELD_END,LOOKUPS,expanded_fields
+    from unicorn.mips_const import UC_MIPS_REG_V1,UC_MIPS_REG_T0
+    active={i for i in range(65,787) if i%7<5}
+    dst=bytearray(FIELD_END)
+    for site,src,out in LOOKUPS:
+        dst[site:site+12]=words(src<<16|out<<11|64,out<<21|src<<16|out<<11|33,out<<16|out<<11|192)
+    def triple(i):
+        dat=(1,2047,2048,2049,65535)[i%5]
+        mip=(3072,65535,65536,131072,524287)[i%5]
+        models=(1843,65535,65536,131071,262143)[i%5]
+        first=54000+88*i
+        art=first+(dat+2047)//2048
+        return (first,dat,art,mip,art+(mip+2047)//2048,models)
+    for i in range(787):struct.pack_into("<6I",dst,FIELD_TABLE+i*24,*triple(i))
+    expanded_fields(dst,active)
+    g=Guest("field")
+    g.write(FIELD_BASE,dst)
+    active.update((*range(65),72,74,116,768))
+    pending={}
+    spare=[0xa000+i for i in range(6)]
+    for i,x in enumerate(spare):g.uc.reg_write(UC_MIPS_REG_T0+i,x)
+    for i in range(787):
+        room=i if i in active else 72
+        for stage,(site,src,out) in enumerate(LOOKUPS):
+            old=UC_MIPS_REG_V1 if src==3 else UC_MIPS_REG_A0
+            result=UC_MIPS_REG_V0 if out==2 else UC_MIPS_REG_V1
+            g.uc.reg_write(old,i)
+            g.uc.reg_write(UC_MIPS_REG_SP,0x801fffe0)
+            g.uc.reg_write(UC_MIPS_REG_GP,0x80062d44)
+            g.uc.emu_start(FIELD_BASE+site,FIELD_BASE+site+12,count=128)
+            assert g.uc.reg_read(UC_MIPS_REG_PC)==FIELD_BASE+site+12
+            assert g.uc.reg_read(old)==i and g.uc.reg_read(result)==stage*24
+            assert g.uc.reg_read(UC_MIPS_REG_SP)==0x801fffe0 and g.uc.reg_read(UC_MIPS_REG_GP)==0x80062d44
+            assert [g.uc.reg_read(UC_MIPS_REG_T0+j) for j in range(6)]==spare
+            pending[stage]=triple(room)
+            for slot,expected in pending.items():
+                assert struct.unpack("<6I",g.uc.mem_read(0xa0000+FIELD_TABLE+24*slot,24))==expected
+
 def on_field(**options):
     from psx.native import CONFIG,FIELD_BASE,field_config
     g=Guest("field")
