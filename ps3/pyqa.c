@@ -5,7 +5,7 @@
 #include <lv2/systime.h>
 
 #define BASE "/dev_hdd0/PECHOES/"
-#define MODULES(X) X(math) X(_struct) X(_random) X(_sha2) X(_json) X(binascii) X(zlib) X(_bisect)
+#define MODULES(X) X(math) X(_struct) X(_random) X(_sha2) X(_json) X(binascii) X(zlib) X(_bisect) X(_pecore)
 #define DECLARE(n) PyMODINIT_FUNC PyInit_##n(void);
 MODULES(DECLARE)
 
@@ -72,7 +72,7 @@ int main(void){
     int rc=PyRun_SimpleString(
         "import sys\n"
         "sys.stderr=sys.stdout=open('/dev_hdd0/PECHOES/compile.log','w',encoding='utf-8',buffering=1)\n"
-        "from parity import check\n"
+        "from probe import check\n"
         "check()\n");
     fprintf(out,"Result %d\n",rc);
     Py_FinalizeEx();

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import sys
-if sys.platform != "emscripten":
+if sys.platform == "ps3":
+    from pe_console import mapped, track_open, track_size, codec
+elif sys.platform != "emscripten":
     import ctypes as ct
     import mmap
 else:
@@ -17,10 +19,11 @@ import struct
 RAW=2352
 BLOCK=2048
 LIMIT=359850  # 80-minute CD, 150 sectors reserved at start
-LIB=Path(__file__).resolve().parents[1]/'.tmp/libsector.so'
+if sys.platform not in ("emscripten","ps3"):
+    LIB=Path(__file__).resolve().parents[1]/'.tmp/libsector.so'
 SYNC=bytes([0]+[255]*10+[0])
 
-if sys.platform != "emscripten":
+if sys.platform not in ("emscripten","ps3"):
     track_open=open
     track_size=os.path.getsize
     def mapped(path, scratch):
@@ -44,10 +47,12 @@ def check_sectors(path,progress=None):
     result=[]
     count=track_size(path)//RAW
     with track_open(path,'rb') as f:
-        if sys.platform=="emscripten":
-            for start in range(0,count,4096):
-                data=f.read(4096*RAW)
-                errors=codec("pe_scan",data,4096*4,start)
+        if sys.platform in ("emscripten","ps3"):
+            chunk=256 if sys.platform=="ps3" else 4096
+            for start in range(0,count,chunk):
+                data=f.read(chunk*RAW)
+                if len(data)!=min(chunk,count-start)*RAW:raise OSError("Short sector scan")
+                errors=codec("pe_scan",data,chunk*4,start)
                 result.extend(divmod(x,4) for x, in struct.iter_unpack("<i",errors))
                 if progress:progress((start+len(data)//RAW)/count)
             return result
@@ -61,7 +66,7 @@ def check_sectors(path,progress=None):
 
 def fix(buf):
     if len(buf)!=RAW:raise ValueError('wrong sector size')
-    if sys.platform=="emscripten":
+    if sys.platform in ("emscripten","ps3"):
         buf[:]=codec("pe_fix",buf,RAW)
         return
     engine().pe_fix(ct.byref(ct.c_char.from_buffer(buf)))

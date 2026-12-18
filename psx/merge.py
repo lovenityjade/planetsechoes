@@ -4,7 +4,13 @@ from pathlib import Path
 import struct
 import hashlib
 import zlib
-import numpy as np
+import sys
+if sys.platform == "ps3":
+    from pe_console import codec
+else:
+    import numpy as np
+
+CHUNK = 256 if sys.platform == "ps3" else 4096
 from .disc import BLOCK, RAW, LIMIT, Disc, fix, new_sector, track_open, track_size
 from .audit import SIZES
 
@@ -55,10 +61,15 @@ def move_stream(dst,source,extent,target):
     # The MSF address is excluded from both Mode 2 ECC and EDC calculations.
     if target+extent.n>LIMIT:raise ValueError('Movie budget exceeded')
     dst.seek(target*RAW)
-    for i in range(0,extent.n,4096):
-        n=min(extent.n-i,4096)
+    for i in range(0,extent.n,CHUNK):
+        n=min(extent.n-i,CHUNK)
         start=(extent.lba+i)*RAW
-        data=np.frombuffer(source.mm[start:start+RAW*n],dtype=np.uint8).reshape(n,RAW).copy()
+        raw=source.mm[start:start+RAW*n]
+        if sys.platform=="ps3":
+            if len(raw)!=RAW*n:raise OSError("Short movie read")
+            dst.write(codec("pe_move",raw,len(raw),target+i))
+            continue
+        data=np.frombuffer(raw,dtype=np.uint8).reshape(n,RAW).copy()
         t=np.arange(target+i+150,target+i+n+150)
         for offset,value in enumerate((t//4500,t//75%60,t%75)):
             data[:,12+offset]=value//10*16+value%10
@@ -98,9 +109,9 @@ def merge(paths,target,progress=lambda value:None):
         prefix=base.block(127670)[:96]
         target=Path(target)
         with track_open(target,'xb') as dst:
-            for i in range(0,base.count,4096):
-                dst.write(base.mm[i*RAW:(i+4096)*RAW])
-                progress(.72*min(i+4096,base.count)/base.count)
+            for i in range(0,base.count,CHUNK):
+                dst.write(base.mm[i*RAW:(i+CHUNK)*RAW])
+                progress(.72*min(i+CHUNK,base.count)/base.count)
             def place(key,at):
                 volume,original,out=CLIPS[key]
                 src=discs[volume-1]

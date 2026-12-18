@@ -1,7 +1,9 @@
 """FFVII PS1 archive formats. All transformations have fixed track budgets."""
 import struct, zlib
 import sys
-if sys.platform=="emscripten":
+if sys.platform=="ps3":
+    from pe_console import codec
+elif sys.platform=="emscripten":
     from pe_browser import codec
 else:
     from zopfli.gzip import compress as squeeze
@@ -9,7 +11,7 @@ else:
 def pack(data,tight=False):
     raw=bytes(data)
     if tight:
-        result=(codec("pe_gzip",raw,2*len(raw)+1024) if sys.platform=="emscripten"
+        result=(codec("pe_gzip",raw,2*len(raw)+1024) if sys.platform in ("emscripten","ps3")
                 else squeeze(raw,numiterations=1,blocksplitting=False))
     else:
         enc=zlib.compressobj(9,zlib.DEFLATED,31,6)

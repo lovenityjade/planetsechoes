@@ -44,6 +44,12 @@ On 2026-12-18 the PPU probe under RPCS3 firmware 4.93 and the Linux reference pr
 
 A match tests the rules and the recipe. Full BIN and CUE parity requires a separate run of the disc writer.
 
+## PPU merge probe
+
+Prepare the pinned Zopfli input with `python wasm/prepare.py` before building the probe. In an isolated emulator profile, place the three verified US tracks in PSXISO. Create an empty `PECHOES/merge-test.enabled` file next to the py314 directory. Launch the same probe. It refuses to overwrite merge-test.bin or merge-test.cue. Remove the marker to return to recipe testing.
+
+On 2026-12-18 RPCS3 generated 357495 sectors. The scanner found no invalid sectors. Both merge-test.bin and its CUE compared equal byte for byte to the Linux merge with the same basename. The BIN SHA-256 was `c5c695b1b115facabb72a53937e35fe2b45ccfcd8cc9405b2c37d1b4ac617819`. This is the base track before seed edits. The probe also checks an intentionally damaged sector, LZSS and tight gzip round trips.
+
 ## Legacy private alpha 01 · PECH00001
 
 This prototype tests the last step of local disc construction. A private build host creates a compressed delta from an existing verified seed disc and three user-provided originals. The native PS3 application reads those same original tracks, applies the delta and verifies the resulting BIN on disk. It has no network client, settings editor or support for the public service’s small procedural recipes. Keep the delta private because it can include game data. Never commit or distribute test media.
