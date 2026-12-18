@@ -97,3 +97,18 @@ def test_limits_and_incompatibilities(menu):
         resolve(editor.seed,editor.o)
     with pytest.raises(Invalid):
         editor.set_entry("targets","shards",400)
+
+
+def test_verify_list(menu, tmp_path):
+    menu.tracks = tmp_path
+    menu.press(32)
+    menu.press(1)
+    menu.press(64)
+    menu.press(1)
+    assert menu.stack[-1][0] == "build"
+    for name in ("untouched.bin", "Planets-Echoes-00000000.bin", "Planets-Echoes-123.bin"):
+        (tmp_path/name).touch()
+    menu.press(1)
+    assert menu.view()[2] == 1
+    assert menu.view()[4][0][0] == "00000000"
+    assert menu.press(1) == "inspect"

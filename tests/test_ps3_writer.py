@@ -80,3 +80,21 @@ def test_failed_publication_and_retry(job, monkeypatch):
     run()
     assert track.read_bytes() == b"disc"
     assert track.with_suffix(".cue").read_bytes() == b"index"
+
+
+def test_inspect_disc_offline(tmp_path):
+    import hashlib
+
+    path = tmp_path/"Planets-Echoes-0123ACDE.bin"
+    data = bytes(writer.RAW * 512)
+    path.write_bytes(data)
+    writer.make_cue(path)
+    fractions = []
+    assert writer.inspect_disc(tmp_path, "0123ACDE", fractions.append) == hashlib.sha256(data).hexdigest()
+    assert fractions == sorted(fractions) and fractions[-1] == 1
+    with pytest.raises(ValueError):
+        writer.inspect_disc(tmp_path, "../escape", fractions.append)
+    path.with_suffix(".cue").write_bytes(b"wrong")
+    with pytest.raises(ValueError, match="CUE"):
+        writer.inspect_disc(tmp_path, "0123ACDE", fractions.append)
+    assert path.read_bytes() == data

@@ -1,5 +1,6 @@
 """Button-driven PE2 settings browser, independent of the display backend."""
 import json
+import re
 from pathlib import Path
 from time import time_ns
 
@@ -19,6 +20,7 @@ TITLES = {
     "save": ("Save a copy", "Enregistrer une copie"),
     "load": ("Load a seed", "Charger une seed"),
     "language": ("Language", "Langue"),
+    "verify": ("Check a disc", "Vérifier un disque"),
     "build": ("Create disc", "Créer le disque"),
     "level": ("Difficulty", "Difficulté"),
     "length": ("Duration", "Durée"),
@@ -31,7 +33,8 @@ TITLES = {
 
 
 class Menu:
-    def __init__(self, directory, labels=None):
+    def __init__(self, directory, labels=None, tracks=None):
+        self.tracks = Path(tracks or "/dev_hdd0/PSXISO")
         self.directory = Path(directory)
         self.en = labels or json.loads(Path(__file__).with_name("en.json").read_bytes())
         self.fr = False
@@ -69,7 +72,13 @@ class Menu:
             self.draft = self.editor.seed if key == "seed" else self.editor.o[key]
             rows = list(range(64))
         elif key == "build":
-            rows = ["build"]
+            rows = ["build", "verify"]
+        elif key == "verify":
+            rows = sorted(p.stem[-8:] for p in self.tracks.iterdir()
+                          if re.fullmatch(r"Planets-Echoes-[0-9A-F]{8}\.bin", p.name))
+            if not rows:
+                self.message = self.t("No generated discs in PSXISO.", "Aucun disque créé dans PSXISO.")
+                return
         else:
             rows = self.editor.entries(key, group)
         if not rows:
@@ -155,6 +164,9 @@ class Menu:
             return f"{item:02d}", self.slot_label(item), self.t(
                 "Choose an empty slot to save. Loading replaces the current settings.",
                 "Choisis une case vide pour sauvegarder. Charger remplace les règles actuelles.")
+        if key == "verify" or (key == "build" and item == "verify"):
+            return self.title(item), "SHA-256", self.t("Read the local BIN and check its CUE. No connection needed.",
+                "Lis le BIN local et vérifie son CUE. Aucune connexion requise.")
         if key == "build":
             return self.title(key), "PSXISO", self.t("Confirm to verify all three originals and build the disc locally.",
                 "Confirme pour vérifier les trois originaux et créer le disque sur la console.")
@@ -239,7 +251,11 @@ class Menu:
             if confirm:
                 self.open(item)
         elif key == "build" and confirm:
-            return "generate"
+            if item == "build":
+                return "generate"
+            self.open("verify")
+        elif key == "verify" and confirm:
+            return "inspect"
         elif key == "preset":
             if item == "apply" and confirm:
                 e.apply(self.level,self.length)

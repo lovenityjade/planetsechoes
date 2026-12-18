@@ -1,6 +1,8 @@
 """Local PS3 construction. Network transport is separate from track access."""
 from pathlib import Path
 import os
+import hashlib
+import re
 
 from engine.patch import _compile
 from engine.settings import canonical, envelope, parse_envelope, require
@@ -10,6 +12,30 @@ from psx.disc import RAW, LIMIT, Disc, sha, check_sectors
 from psx.merge import identify_inputs, merge
 
 BASE_HASH = "c5c695b1b115facabb72a53937e35fe2b45ccfcd8cc9405b2c37d1b4ac617819"
+
+
+def inspect_disc(folder, seal, progress):
+    """Read an existing output without sending data or modifying any files."""
+    if not re.fullmatch(r"[0-9A-F]{8}", seal):
+        raise ValueError("Bad seal")
+    path = Path(folder) / f"Planets-Echoes-{seal}.bin"
+    expected = f'FILE "{path.name}" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'.encode("ascii")
+    with path.with_suffix(".cue").open("rb") as sheet:
+        if sheet.read(len(expected)+1) != expected:
+            raise ValueError("CUE mismatch")
+    length = os.path.getsize(path)
+    if length <= 0 or length > RAW*LIMIT or length % RAW:
+        raise ValueError("Incorrect track size")
+    hashed = hashlib.sha256()
+    done = 0
+    with path.open("rb") as source:
+        while block := source.read(1024*1024):
+            hashed.update(block)
+            done += len(block)
+            progress(done / length)
+    if done != length:
+        raise OSError("Unexpected track length")
+    return hashed.hexdigest()
 
 
 def request_recipe(config):

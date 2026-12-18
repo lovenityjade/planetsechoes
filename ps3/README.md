@@ -13,6 +13,10 @@ This is a private test build. Keep the three US MODE2/2352 tracks in `/dev_hdd0/
 5. Save a copy in a free slot, or use Start from the home page. Load restores the PE2 seed and rules. The 32 JSON slots under `/dev_hdd0/PECHOES` can contain private tournament settings. Never share a race file until authorized.
 6. Choose Create disc and confirm. The completed BIN and CUE are written to PSXISO. Existing outputs block regeneration. Circle requests cancellation between stages. A network failure does not trigger a disc upload.
 
+7. **Create disc → Check a disc** reads the selected generated BIN locally, validates the CUE contents and displays the SHA-256 in four groups of 16 hexadecimal digits. Concatenate the four groups to compare with a trusted reference. This operation requires no network access and never edits the disc. A matching CUE only confirms the track declaration.
+
+See [private validation](VALIDATION.md) for tested versions, real hardware observations and remaining checks.
+
 ### Private packaging
 
 Complete the prerequisites under the PPU test section. Use Node 22 and a CA bundle with the ISRG Root X1 and X2 labels. Run `sh ps3/studio.sh` to produce a uniquely named package under `.tmp/ps3`. The build stages a fresh directory, excludes test entry points and checks the staged file list. Do not distribute before reviewing the contents and validating on physical hardware. The developer SELF uses `STUDIO=1 sh ps3/pyqa.sh` and the unpacked runtime in PECHOES. The installed variant reads its own runtime and CA roots from the game's USRDIR.

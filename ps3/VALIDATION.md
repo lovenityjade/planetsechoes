@@ -25,6 +25,16 @@ The first hardware attempt stopped during map production after reaching 56%. The
 
 The diagnostic PKG reused the previous EBOOT and replaced four Python modules. Its SHA-256 is `ff75a84f8b79e257edc595b6a91bccdaa2e6475b54e8b1870a2d189125b7319a`. Verified the package by readback before installation and each replaced script after installation. A second controller run with the updated modules under RPCS3 loaded the same A5412E88 configuration, completed, and matched the reference BIN and CUE via `cmp`. Firmware installation tests and a developer SELF run are distinct.
 
+The physical console reloaded the saved Beginner / Sprint configuration, verified all three tracks, packed the rooms, rendered the atlas and published A5412E88 in about 15 minutes. The BIN was 840995232 bytes, the CUE 86 bytes. The isolated work directory was gone after publication. The previous failure did not recur. The precise root cause of the first failure remains unknown.
+
+### Offline verification revision 03c
+
+The next private package added read-only verification of existing discs. PKG SHA-256 `62df3a8857c87c5e2b5723a2048f668dee1d8d97611f49148f3496ba19fe9a39`. The application validates the full CUE and displays the BIN hash locally. A wrong CUE or malformed identifier is rejected. The PS3-supplied originals and generated disc were never sent to the service.
+
+### Regression runs on Gaming-PC
+
+The general suite passed 449 tests with 58 environment-dependent skips. The overlapping private runs covered the skipped groups with local US tracks (52 passed), Chromium and the remaining game integrations (238 passed, one DuckStation scenario skipped). The separate `test_duckstation_bridge` run then passed with the private emulator enabled. Do not add the totals. Most of these checks preceded the room progress change. The bridge test confirms the first tracked Kalm pickup and manual Sector 5 Key simulation in the desktop companion. The app is independent of that companion.
+
 ## Reproduce the game checks
 
 Set up the private test tree as in [field tests](../docs/field-tests.md). Use standard zlib 1.3.1 and Pillow 12.2.0 for the browser reference. Set BASE to the directory containing the reference build for the test seed, including the PE2 export, CUE and BIN. Use unique profile names.

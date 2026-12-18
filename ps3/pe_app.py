@@ -4,7 +4,7 @@ import os
 
 from _pedisplay import render, buttons
 from pe_menu import Menu
-from pe_writer import request_recipe, generate
+from pe_writer import request_recipe, generate, inspect_disc
 from psx.merge import SIZES
 from engine.settings import Invalid, resolve
 
@@ -85,8 +85,29 @@ def create(menu):
         return f"{reason}. {t(*STAGES[stage])} ({code})"
 
 
+def inspect(menu):
+    page = menu.stack[-1]
+    seal = page[2][page[3]]
+    last = -1
+    def progress(x):
+        nonlocal last
+        if buttons() in (-1, 2):
+            raise InterruptedError()
+        pct = int(100*x)
+        if pct != last:
+            render(*menu.view()[:5], f"SHA-256   {pct}%", menu.fr, pct)
+            last = pct
+    try:
+        digest = inspect_disc(menu.tracks, seal, progress)
+    except InterruptedError:
+        return menu.t("Cancelled.", "Annulé.")
+    except (OSError, ValueError):
+        return menu.t("Check the BIN and CUE in PSXISO.", "Vérifie le BIN et le CUE dans PSXISO.")
+    return "CUE OK. BIN SHA-256 " + " ".join(digest[i:i+16] for i in range(0,64,16))
+
+
 def run():
-    menu = Menu(HOME)
+    menu = Menu(HOME, tracks=TRACKS)
     render(*menu.view(), -1)
     while True:
         b = buttons()
@@ -97,6 +118,8 @@ def run():
         action = menu.press(b)
         if action == "exit":
             return
+        if action == "inspect":
+            menu.message = inspect(menu)
         if action == "generate":
             menu.message = create(menu)
             menu.stack.pop()
