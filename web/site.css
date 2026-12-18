@@ -369,3 +369,9 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
  .alpha .buttons{justify-content:space-around;gap:12px}
  .alpha .buttons .primary{width:100%}
 }
+
+.bounded{display:inline-grid;justify-items:center;gap:4px}
+.bounded .range{font:500 .81rem/1.2 var(--title);color:var(--aqua);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bounded input:enabled:invalid{border-color:var(--gold)}
+.bounded input:enabled:invalid+.range{color:var(--gold)}
+.editor-row .bounded input{width:110px}

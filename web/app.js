@@ -164,7 +164,7 @@ $("#save").onclick=run(()=>{
 });
 async function flagString() {
   const area=el("textarea");
-  area.rows=5;area.spellcheck=false;area.setAttribute("aria-label",msg("Flags PE2"));
+  area.maxLength=65535;area.rows=5;area.spellcheck=false;area.setAttribute("aria-label",msg("Flags PE2"));
   area.value=await makeFlags(state.o);
   const go=button(msg("Appliquer"),run(async ()=>{
     const settings=await parseFlags(area.value.trim());

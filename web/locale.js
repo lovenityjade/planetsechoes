@@ -11,6 +11,10 @@ if(["fr","en"].includes(requested)){
 export const english=preference==="en";
 
 const phrases={
+  "Pas de ":"Step ",
+  "Indisponible":"Unavailable",
+  "Limite atteinte":"Limit reached",
+  "Valeur ajustée":"Value adjusted",
   "Interface PlayStation": "PlayStation interface",
   "Les graphismes viennent de ta piste locale. Ils disparaissent quand tu fermes la page.": "The graphics come from your local disc image and disappear when you close this page.",
   "Retirer": "Remove",

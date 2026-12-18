@@ -1,7 +1,7 @@
 import { msg } from "./locale.js";
 import { C } from "./catalog.js";
-import { activeAreas, activeChecks, clone, defaults, canonical, full, inventoryLimit, weightFields } from "./seed.js";
-import { $, actions, ascii, button, choice, close, crystal, el, heading, help, input,
+import { activeAreas, activeChecks, clone, defaults, canonical, full, inventoryLimit, weightFields, goalLimits, numericLimits, typed } from "./seed.js";
+import { $, actions, ascii, bounded, button, choice, close, crystal, el, heading, help, input,
   kinds, modal, notify, number, optionName, placeName, run } from "./site.js";
 import { label } from "./disc.js";
 
@@ -195,8 +195,7 @@ export function settingsPane(state,onChange) {
       if(!list.children.length) list.append(help(msg("Aucune entrée personnalisée.")));
     }
     function numeric(v,min,max,step,name) {
-      const n=input("number",v,name);
-      Object.assign(n,{min,max,step,required:true});return n;
+      return number(v,min,max,step,name);
     }
     function add(group,k,v) {
       if(group){obj[group]??={};obj[group][k]=v;}
@@ -206,8 +205,12 @@ export function settingsPane(state,onChange) {
     if(key==="inventory") {
       const options=C.inventory.filter(k=>k!=="Black Materia");
       const qty=numeric(1,1,99,1,msg("Quantité"));
-      const name=choice(options,"Potion",msg("Objet"),k=>{qty.max=inventoryLimit(k);qty.value=1;});
-      pick.append(name,qty,button(msg("Ajouter"),()=>{if(qty.reportValidity())add(null,name.value,Number(qty.value));}));
+      const name=choice(options,"Potion",msg("Objet"),k=>{
+        qty.max=inventoryLimit(k);qty.value=1;
+        const old=qty.parentElement;
+        old.replaceWith(bounded(qty));
+      });
+      pick.append(name,bounded(qty),button(msg("Ajouter"),()=>{if(qty.reportValidity())add(null,name.value,Number(qty.value));}));
     } else if(key==="weights") {
       const choices=weightFields().map(k=>[k,C.fields[k].label]).sort((a,b)=>a[1].localeCompare(b[1]));
       const name=choice(choices,"bossmizer","Option",draw), qty=numeric(1,0,10000,1,msg("Poids"));
@@ -215,7 +218,7 @@ export function settingsPane(state,onChange) {
         const k=name.value, opt=C.fields[k];
         const value=opt.kind==="number"?numeric(opt.default,opt.min,opt.max,opt.step,msg("Valeur")):
           choice(opt.kind==="bool"?["true","false"]:opt.options,String(opt.default),msg("Valeur"));
-        pick.replaceChildren(name,value,qty,button(msg("Ajouter"),()=>{
+        pick.replaceChildren(name,opt.kind==="number"?bounded(value):value,bounded(qty),button(msg("Ajouter"),()=>{
           if(value.reportValidity()&&qty.reportValidity())add(k,value.value,Number(qty.value));
         }));
       }
@@ -240,6 +243,7 @@ export function settingsPane(state,onChange) {
     const detail=key==="weights"?msg("Le poids de chaque valeur est relatif aux autres valeurs de la même option. Active Mystery Seed pour lancer les tirages."):key==="plando"?msg("Un placement incompatible avec la progression sera refusé à la validation."):msg("Les clés et les véhicules sont uniques. Le départ accepte jusqu’à 80 matérias.");
     modal(f.label,help(detail),pick,list,actions(button(msg("Annuler"),close),button(msg("Appliquer"),run(()=>{
       if(key==="weights"&&Object.values(obj).some(v=>!Object.values(v).some(Boolean)))throw Error(msg("Il faut au moins un poids positif par option."));
+      typed({[key]:obj});
       change(key,obj);close();
     }),"primary")));
   }
@@ -273,9 +277,8 @@ export function settingsPane(state,onChange) {
       const options=f.options.map(v=>[v,key==="reward"?(v==="Victory"?msg("Victoire directe"):msg("Matéria noire")):displayKey(key)(v)]);
       control=choice(options,value,f.label,update);
     } else if(f.kind==="number") {
-      const max=key==="required"?Math.max(1,o.random_goals?o.goal_count:o.goals.length):
-        key==="goal_count"?Math.max(1,o.goals.length):f.max;
-      control=el("div","num",number(value,f.min,max,f.step,f.label,update),el("span","",f.unit));
+      const {min,max}=numericLimits(o,key);
+      control=el("div","num",bounded(number(value,min,max,f.step,f.label,update)),el("span","",f.unit));
     } else if(f.kind==="text") {
       control=input("text",value,f.label);
       control.placeholder=msg("Même seed"); control.maxLength=64;
@@ -301,7 +304,7 @@ export function settingsPane(state,onChange) {
 
   function goals() {
     const o=current();
-    const block=el("div","cards");
+    const block=el("div","cards"),limits=goalLimits(o);
     for(const g of Object.values(C.goals)) {
       const selected=o.goals.includes(g.id);
       const tile=el("div","goal"+(selected?" selected":""));
@@ -315,11 +318,11 @@ export function settingsPane(state,onChange) {
       press.setAttribute("aria-pressed",selected);
       const foot=el("div","goal-footer",el("small","teal",g.npc+" · "+optionName(g.area)));
       if(g.maximum>1&&!(g.id==="checks"&&o.all_checks)) {
-        const count=number(o.targets[g.id]??g.target,1,g.maximum,1,msg("Quota de ")+g.name,n=>{
+        const count=number(o.targets[g.id]??g.target,1,limits[g.id],1,msg("Quota de ")+g.name,n=>{
           const targets={...o.targets,[g.id]:n};change("targets",targets,false);
         });
-        count.disabled=!selected;
-        foot.append(el("label","num", "×", count));
+        count.disabled=!selected||!limits[g.id];
+        foot.append(el("label","num", "×", bounded(count)));
       }
       tile.append(press,help(g.desc),foot);block.append(tile);
     }

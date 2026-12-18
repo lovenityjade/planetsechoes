@@ -38,11 +38,35 @@ export function choice(options,value,name,change=()=>{}) {
 export function number(value,min,max,step,name,change) {
   const field=input("number",value,name);
   Object.assign(field,{min,max,step,required:true});
-  field.onchange=()=>{
-    if(!field.checkValidity()){field.reportValidity();field.value=value;return;}
-    value=Number(field.value);change(value);
+  // Keep partial values editable (including the minus sign and leading digits).
+  field.oninput=()=>{
+    if(field.validity.rangeOverflow){
+      field.value=field.max;
+      if(change)notify(msg("Limite atteinte")+" · "+name+" · "+field.max);
+    }
+  };
+  if(change)field.onchange=()=>{
+    if(!field.validity.valid){
+      const raw=Number.isFinite(field.valueAsNumber)?field.valueAsNumber:value;
+      field.value=Math.max(min,Math.min(max,min+Math.round((raw-min)/step)*step));
+      notify(msg("Valeur ajustée")+" · "+name+" · "+field.value);
+    }
+    value=field.valueAsNumber;
+    change(value);
   };
   return field;
+}
+export function bounded(field) {
+  const range=el("small","range");
+  const describe=()=>{
+    const {min,max,step}=field;
+    const text=Number(max)<Number(min)?msg("Indisponible"):
+      (min===max?min:min+" – "+max)+(Number(step)>1?" · "+msg("Pas de ")+step:"");
+    range.textContent=text;
+    field.setAttribute("aria-description",text);
+  };
+  describe();
+  return el("span","bounded",field,range);
 }
 export function heading(text) {return el("h2","",label(text));}
 export const help = s=>el("p","hint",s);

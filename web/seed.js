@@ -2,7 +2,7 @@ import { msg } from "./locale.js";
 // Local editing, reachability checks and tracker simulation. Only the private
 // generator builds the game. Keep the deterministic draws in sync with engine/.
 import { C } from "./catalog.js";
-import { validateWorld } from "./progression.js";
+import { validateWorld, shardLimit } from "./progression.js";
 
 export const clone = structuredClone;
 const entries = Object.entries, keys = Object.keys, build = Object.fromEntries;
@@ -163,6 +163,45 @@ export function derive(o) {
   return o;
 }
 const pool = o => C.heroes.filter(k=>!o.excluded_characters.includes(k)&&!o.restricted_characters.includes(k)&&!(o.solo&&!o.legends&&k==="Aerith"));
+// Upper bounds before placement. The solver still verifies actual reachability.
+export function goalLimits(settings) {
+  const o=derive(clone(settings)), areas=activeAreas(o);
+  const live=activeChecks(o).filter(c=>!o.pacifist||!["boss","arena"].includes(c.kind));
+  const count=kind=>live.filter(c=>c.kind===kind).length;
+  const caps={
+    checks:live.length,visits:areas.length,roster:C.heroes.filter(h=>!o.excluded_characters.includes(h)).length,
+    bosses:count("boss"),chests:count("chest"),ground:count("ground"),reports:count("npc"),
+    games:count("game"),battle:count("arena"),rumors:o.rumors?areas.length:0,
+    northern:areas.filter(a=>C.areas[a].group==="North").length,
+    pagoda:live.filter(c=>C.pagoda.includes(c.guardian)).length,
+    reactors:live.filter(c=>[324,364].includes(c.guardian)).length,
+    midgar:live.filter(c=>c.area==="raid"&&c.kind==="boss").length,
+    summons:o.no_summons||o.no_materia?0:C.summons.filter(s=>!o.banned_materia.includes(s)).length,
+    materia:o.no_materia?0:live.length,
+    shards:shardLimit(o,live)
+  };
+  if(!o.goals.includes("battle")&&!o.battle_square&&!o.pacifist){
+    caps.battle=activeChecks({...o,battle_square:true}).filter(c=>c.kind==="arena").length;
+  }
+  // A Mystery draw can change which locations and rewards are enabled.
+  return build(entries(C.goals).map(([id,g])=>[id,o.mystery?g.maximum:Math.min(g.maximum,caps[id]??g.maximum)]));
+}
+export function numericLimits(o,key) {
+  const f=C.fields[key];
+  let {min,max}=f;
+  if(!o.mystery){
+    if(key==="required")max=Math.max(1,o.random_goals?o.goal_count:o.goals.length);
+    if(key==="goal_count")max=Math.max(1,o.goals.length);
+    if(key==="monster_box")max=100-o.boss_box;
+    if(key==="boss_box")max=100-o.monster_box;
+    if(key==="starting_level")max=o.level_cap;
+    if(key==="level_cap")min=o.starting_level;
+    if(key==="party_size")min=o.start_count;
+    if(key==="start_count")max=Math.min(o.party_size,Math.max(1,pool(o).length));
+    if(key.startsWith("hybrid_"))max=Math.min(max,goalLimits(o)[key.slice(7)]);
+  }
+  return {min,max};
+}
 export function issues(settings) {
   const o=derive(clone(settings)), warnings=[], add=(bad,group,msg)=>{if(bad)warnings.push([group,msg]);};
   const goals=o.goals, areas=activeAreas(o), total=o.random_goals?o.goal_count:goals.length;

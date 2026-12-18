@@ -488,3 +488,56 @@ def test_english_catalogue(tab):
                 Object.values(C.goals).filter(g=>g.name===g.fr && g.desc).length];
     }""")
     assert stats==[195,25]
+
+@browser
+def test_visible_numeric_limits(tab):
+    p,url=tab
+    p.locator('[data-section="Victoire"]').click()
+    shards=p.locator('[data-goal="shards"] input')
+    assert shards.get_attribute("max")=="60"
+    assert "1 – 60" in p.locator('[data-goal="shards"] .range').inner_text()
+    before=p.locator("#hash").inner_text()
+    shards.fill("400")
+    assert shards.input_value()=="60"
+    shards.blur()
+    p.wait_for_selector("#validation.good")
+    assert before!=p.locator("#hash").inner_text()
+    assert int(p.locator('[data-goal="checks"] input').get_attribute("max"))<500
+    assert p.locator("#field-required input").get_attribute("max")=="3"
+    p.locator('[data-section="Butin"]').click()
+    monster=p.locator("#field-monster_box input")
+    monster.fill("75")
+    monster.blur()
+    assert p.locator("#field-boss_box input").get_attribute("max")=="25"
+    p.locator("#field-inventory button").click()
+    p.locator("#modal .editor-row select").select_option("Restore")
+    assert p.locator("#modal .range").inner_text()=="1 – 5"
+    p.locator("#modal .editor-row input").fill("99")
+    assert p.locator("#modal .editor-row input").input_value()=="5"
+    p.keyboard.press("Escape")
+    p.locator('[data-section="Équipe"]').click()
+    assert p.locator("#field-start_count input").get_attribute("max")=="3"
+    assert p.evaluate("""async ()=>{
+        const m=await import("./seed.js");
+        const {C}=await import("./catalog.js");
+        const rejects=cfg=>{try{m.tournament("test",cfg);return false;}catch{return true;}};
+        return Object.entries(C.fields).every(([k,f])=>f.kind!=="number"||
+          [f.min-1,f.max+1,1.5].every(v=>rejects({[k]:v}))) &&
+          Object.entries(C.goals).every(([k,g])=>rejects({targets:{[k]:g.maximum+1}})) &&
+          rejects({weights:{exp:{"1005":1}}}) && rejects({inventory:{Potion:100}});
+    }""")
+
+
+def test_import_limits():
+    from engine.catalog import FIELDS
+    from engine.goals import GOALS
+    from engine.settings import Invalid, parse_envelope
+    doc=envelope("test",{})
+    for key,field in FIELDS.items():
+        if field["kind"]=="number":
+            for bad in (field["min"]-1,field["max"]+1,1.5):
+                with pytest.raises(Invalid):
+                    parse_envelope({**doc,"settings":{key:bad}})
+    for name,goal in GOALS.items():
+        with pytest.raises(Invalid):
+            parse_envelope({**doc,"settings":{"targets":{name:goal.maximum+1}}})

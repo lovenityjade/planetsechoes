@@ -40,6 +40,14 @@ function guardians(o,checks,rng) {
   return new Set(selected.values());
 }
 
+const shardCount=quota=>Math.ceil(quota*1.35);
+export function shardLimit(o,live){
+  const slots=live.filter(c=>eligible(o,c,"Planet Shard")).length;
+  let quota=C.goals.shards.maximum;
+  while(quota>0&&shardCount(quota)>slots)quota--;
+  return quota;
+}
+
 async function requiredLoot(o,goals,routes,checks,party,random) {
   const needs=new Set([...routes,...checks].flatMap(c=>c.needs));
   if(goals.vehicles||o.progressive_vehicles) for(const k of C.vehicles) needs.add(k);
@@ -64,7 +72,7 @@ async function requiredLoot(o,goals,routes,checks,party,random) {
     items.push(...C.huge.filter(k=>!present.has(k)).slice(0,Math.max(0,goals.keys-present.size)));
   }
   if(goals.relics) items.push(...C.relics);
-  if(goals.shards) items.push(...Array(Math.ceil(goals.shards*1.35)).fill("Planet Shard"));
+  if(goals.shards) items.push(...Array(shardCount(goals.shards)).fill("Planet Shard"));
   if(goals.summons) {
     const choices=C.summons.filter(k=>allows(o,k));
     require(choices.length>=goals.summons,msg("Quota d’invocations trop élevé avec les exclusions actuelles."));
