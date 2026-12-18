@@ -12,7 +12,7 @@ from engine.settings import parse_flags,parse_envelope,envelope,canonical
 from . import combat,party,shops,title,world,state,battle,equipment,legends
 from .archive import Kernel,Scenes
 from .base import make_cue
-from .disc import Disc,LIMIT,RAW,check_sectors,sha
+from .disc import Disc,LIMIT,RAW,check_sectors,sha,track_size
 from .merge import identify_inputs,merge
 
 def edit(d,p,progress=lambda stage,n:None,save_maps=None,*,debug_navigation=False):
@@ -90,7 +90,7 @@ def _build_plan(paths,out,p,settings,progress,*,debug_navigation=False):
         target=out/f"Planets-Echoes-{p.seal}.bin"
         merge(ordered,target,lambda x:progress("merge",.09+.14*x))
         with Disc(target,scratch=True) as d:report=edit(d,p,progress,lambda maps:save("maps.json",maps),debug_navigation=debug_navigation)
-        if target.stat().st_size!=report["sectors"]*RAW or report["sectors"]>LIMIT:
+        if track_size(target)!=report["sectors"]*RAW or report["sectors"]>LIMIT:
             raise ValueError("Output would not fit one CD")
         progress("verify",.80)
         if check_sectors(target,lambda x:progress("verify",.80+.12*x)):

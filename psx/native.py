@@ -1,7 +1,11 @@
 """Link small, freestanding MIPS-I modules. Never run on the host."""
 from pathlib import Path
 import struct,sys,subprocess,os
-from elftools.elf.elffile import ELFFile
+if sys.platform!="emscripten":
+    from elftools.elf.elffile import ELFFile
+else:
+    import json
+    _symbols=json.loads(Path("/pe/symbols.json").read_bytes())
 from .title import words,jump
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -86,6 +90,7 @@ def payload(name):
     return code
 
 def symbol(name,label):
+    if sys.platform=="emscripten":return _symbols[name][label]
     with (OUT/(name+".elf")).open("rb") as f:
         return ELFFile(f).get_section_by_name(".symtab").get_symbol_by_name(label)[0]["st_value"]
 

@@ -1,11 +1,15 @@
 """Read ISO 9660 extents and modify XA Form 1 sectors of a private scratch BIN."""
 from __future__ import annotations
 
-import ctypes as ct
+import sys
+if sys.platform != "emscripten":
+    import ctypes as ct
+    import mmap
+else:
+    from pe_browser import mapped, track_open, track_size, codec
 from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
-import mmap
 import os
 from pathlib import Path
 import struct
@@ -16,8 +20,15 @@ LIMIT=359850  # 80-minute CD, 150 sectors reserved at start
 LIB=Path(__file__).resolve().parents[1]/'.tmp/libsector.so'
 SYNC=bytes([0]+[255]*10+[0])
 
+if sys.platform != "emscripten":
+    track_open=open
+    track_size=os.path.getsize
+    def mapped(path, scratch):
+        with open(path,'r+b' if scratch else 'rb') as f:
+            return mmap.mmap(f.fileno(),0,access=mmap.ACCESS_WRITE if scratch else mmap.ACCESS_READ)
+
 def sha(path,algorithm='sha256'):
-    with open(path,'rb') as f:return hashlib.file_digest(f,algorithm).hexdigest()
+    with track_open(path,'rb') as f:return hashlib.file_digest(f,algorithm).hexdigest()
 
 @lru_cache(maxsize=1)
 def engine():
@@ -31,8 +42,15 @@ def engine():
 def check_sectors(path,progress=None):
     """Scan the whole track, including inactive sectors. Return (LBA, issue) pairs."""
     result=[]
-    count=os.stat(path).st_size//RAW
-    with open(path,'rb') as f:
+    count=track_size(path)//RAW
+    with track_open(path,'rb') as f:
+        if sys.platform=="emscripten":
+            for start in range(0,count,4096):
+                data=f.read(4096*RAW)
+                errors=codec("pe_scan",data,4096*4,start)
+                result.extend(divmod(x,4) for x, in struct.iter_unpack("<i",errors))
+                if progress:progress((start+len(data)//RAW)/count)
+            return result
         errors=(ct.c_int*4096)()
         for start in range(0,count,4096):
             data=f.read(4096*RAW)
@@ -43,6 +61,9 @@ def check_sectors(path,progress=None):
 
 def fix(buf):
     if len(buf)!=RAW:raise ValueError('wrong sector size')
+    if sys.platform=="emscripten":
+        buf[:]=codec("pe_fix",buf,RAW)
+        return
     engine().pe_fix(ct.byref(ct.c_char.from_buffer(buf)))
 
 def new_sector(lba,data):
@@ -67,12 +88,11 @@ class Disc:
     def __init__(self,path,*,scratch=False):
         self.path=Path(path)
         self.scratch=scratch
-        self.count=self.path.stat().st_size//RAW
+        self.count=track_size(self.path)//RAW
         self.dirty=set()
-        if self.path.stat().st_size%RAW or self.count<20 or self.count>LIMIT:
+        if track_size(self.path)%RAW or self.count<20 or self.count>LIMIT:
             raise ValueError('Expected a MODE2/2352 data track within the 80 min CD budget')
-        with self.path.open('r+b' if scratch else 'rb') as f:
-            self.mm=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_WRITE if scratch else mmap.ACCESS_READ)
+        self.mm=mapped(self.path,scratch)
         try:
             pvd=self.block(16)
             if pvd[:7]!=b'\x01CD001\x01' or int.from_bytes(pvd[128:130],'little')!=BLOCK:

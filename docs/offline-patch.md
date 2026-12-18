@@ -1,6 +1,16 @@
 # P0 · Offline disc construction
 
-**Private reference implementation.** The existing website still uses its upload service. The new endpoint is isolated and is not routed through production. No web, Android, PS3 or Vita application ships in this change.
+**Private PC browser build.** The public alpha still uses its upload service. Android, PS3 and Vita clients are outside this phase.
+
+## Build on this PC
+
+Use a current desktop Chromium browser such as Chrome, Edge or Brave in a normal window. Select **Build on this PC**, choose the three original US BINs in any order and allow about 3 GB of free space. Keep the tab open. Choose **Save ZIP** when verification finishes, extract it and open the CUE. No additional application is required. Firefox supports WebAssembly but lacks the [direct save picker](https://developer.mozilla.org/en-US/docs/Web/API/Window/showSaveFilePicker) used by this client. Incompatible browsers stop before file selection. The separate upload flow always requires explicit user action.
+
+Run `make setup wasm` on the build host, then `.tmp/venv/bin/python -m server`. Visit `http://127.0.0.1:17879/ff7pe/`. The server checks for the allowlisted runtime at startup. The public API leaves this feature disabled. The build fetches pinned Pyodide (MPL-2.0), NumPy, Pillow and Zopfli sources or packages. The first browser build loads roughly 20 MB from the same origin. The worker uses WebAssembly for Python and the native codecs, reads immutable files in chunks, and stores the output track in origin-private storage. It streams a ZIP to the chosen file. The scratch directory is removed on completion or cancellation and cleared before a retry after a crash. The browser also holds maps and engine data in memory. Quotas, RAM and private browsing restrictions can prevent completion.
+
+Only JSON is posted to `/ff7pe/api/v2/preview` and `/ff7pe/api/v2/patch` for the local path. Once program files and the recipe have loaded, disc construction needs no network. There is no 24-hour download link for this path.
+
+For private parity tests use `python -m wasm.reference` with standard zlib 1.3.1 and Pillow 12.2.0 in an isolated environment matching the browser libraries. Then run `python -m wasm.check` and `python -m wasm.check --race` with Playwright Chromium. The test substitutes a browser-owned file handle for the OS chooser and compares the saved archive to the reference. PNGs are checked as decoded pixels and metadata. Compression libraries and Pillow versions can change binary output across environments. Keep the generated test files under `.tmp`.
 
 ## Division of work
 
@@ -56,7 +66,7 @@ The adapter accepts US MODE2/2352 BIN tracks in any order. It hashes each in a s
 
 The writer reuses the existing merge, field, battle, native menu and sector routines. It checks capacity, sector parity, boot record and extents, computes the final SHA-256 and writes a CUE. The server cannot attest to the final disc hash without media. Reference parity is checked separately against known builds.
 
-**Porting boundary.** CRC and SHA checks are streamed. The desktop writer still relies on memory mappings, Python, native helpers and local assets. A 1 MiB hashing buffer is not a 1 MiB memory budget for disc construction. Browser, Android, PS3 and Vita clients will need local random-access I/O, a compatible writer and resource measurements. Conversion to EBOOT.PBP is a later step.
+**Porting boundary.** CRC and SHA checks are streamed. The desktop writer still relies on memory mappings, Python, native helpers and local assets. A 1 MiB hashing buffer is not a 1 MiB memory budget for disc construction. Android, PS3 and Vita clients will need local random-access I/O, a compatible writer and resource measurements. Conversion to EBOOT.PBP is a later step.
 
 ## Reproduction and measurements
 

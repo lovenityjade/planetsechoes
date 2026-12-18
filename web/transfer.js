@@ -2,7 +2,7 @@ import { $, $$, api, diskSize, el } from "./site.js";
 import { msg, serverMessage } from "./locale.js";
 import { runner } from "./runner.js";
 
-const stages={queue:msg("En attente du générateur"),identify:msg("Vérification des trois disques"),
+export const stages={queue:msg("En attente du générateur"),identify:msg("Vérification des trois disques"),
   merge:msg("Assemblage des données"),party:msg("Équipe et matérias"),battles:msg("Préparation des combats"),
   shops:msg("Stocks et prix des boutiques"),world:msg("Création des escales"),atlas:msg("Décodage des cartes PS1"),
   routes:msg("Entrées, objectifs et rencontres"),parity:msg("Calcul des secteurs du CD"),verify:msg("Lecture de contrôle"),

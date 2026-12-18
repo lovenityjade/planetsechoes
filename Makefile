@@ -28,6 +28,12 @@ probe: .tmp/libretro/probe.so
 .PHONY: native
 native: .tmp/libsector.so
 	$(PYTHON) -m psx.native
+.PHONY: wasm
+wasm: native
+	$(PYTHON) wasm/prepare.py
+	PATH="$(CURDIR)/.tmp/venv/bin:$$PATH" sh wasm/codecs.sh
+	PYTHONPATH=. $(PYTHON) wasm/bundle.py
+
 .PHONY: web test-web
 web:
 	$(PYTHON) -m engine.export

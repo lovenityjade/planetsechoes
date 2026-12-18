@@ -5,7 +5,7 @@ import struct
 import hashlib
 import zlib
 import numpy as np
-from .disc import BLOCK, RAW, LIMIT, Disc, fix, new_sector
+from .disc import BLOCK, RAW, LIMIT, Disc, fix, new_sector, track_open, track_size
 from .audit import SIZES
 
 DIGESTS=(
@@ -37,11 +37,11 @@ def checksums(source):
 def identify_inputs(paths):
     result={}
     for p in paths:
-        size=Path(p).stat().st_size
+        size=track_size(p)
         if size not in SIZES:raise ValueError('Use original NTSC-U MODE2/2352 tracks')
         n=SIZES.index(size)
         if n in result:raise ValueError('Duplicate disc')
-        with Path(p).open("rb") as source:
+        with track_open(p,"rb") as source:
             if checksums(source)!=(CRC32[n],DIGESTS[n]):
                 raise ValueError(f'Disc {n+1} integrity mismatch')
         result[n]=p
@@ -57,7 +57,8 @@ def move_stream(dst,source,extent,target):
     dst.seek(target*RAW)
     for i in range(0,extent.n,4096):
         n=min(extent.n-i,4096)
-        data=np.frombuffer(source.mm,dtype=np.uint8,offset=(extent.lba+i)*RAW,count=RAW*n).reshape(n,RAW).copy()
+        start=(extent.lba+i)*RAW
+        data=np.frombuffer(source.mm[start:start+RAW*n],dtype=np.uint8).reshape(n,RAW).copy()
         t=np.arange(target+i+150,target+i+n+150)
         for offset,value in enumerate((t//4500,t//75%60,t%75)):
             data[:,12+offset]=value//10*16+value%10
@@ -96,7 +97,7 @@ def merge(paths,target,progress=lambda value:None):
             table[i*20:i*20+20]=table[19*20:20*20]
         prefix=base.block(127670)[:96]
         target=Path(target)
-        with target.open('xb') as dst:
+        with track_open(target,'xb') as dst:
             for i in range(0,base.count,4096):
                 dst.write(base.mm[i*RAW:(i+4096)*RAW])
                 progress(.72*min(i+4096,base.count)/base.count)

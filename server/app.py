@@ -10,15 +10,17 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse, Response
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import ClientDisconnect
 
 from engine.data import VERSION
 from engine.settings import Invalid, envelope, flags, parse_flags, parse_envelope
 from engine.plan import generate
+from engine.patch import compile_patch, MIME
 from psx.state import abi
 from .jobs import DOWNLOAD_SECONDS, IDLE_SECONDS, ROOT, JobError, Registry
+from . import wasm
 from .public import Admission, HOSTS
 
 WEB = ROOT / "web"
@@ -26,13 +28,13 @@ PREFIX = "/ff7pe"
 API = PREFIX + "/api/v2"
 MAX_INPUT = 65536
 ASSETS = frozenset({
-    "index.html", "site.css", "app.js", "catalog.js","locale.js", "settings.js", "disc.js",
+    "index.html", "site.css", "app.js", "catalog.js","locale.js", "settings.js", "disc.js", "pc.js",
     "runner.js", "transfer.js", "tracker.js", "tracker.html", "tracker.css", "site.js", "music.js", "seed.js", "trace.js",
     "assets/planets-echoes.png", "score.js", "mixer.js", "progression.js",
     "assets/fonts/ChakraPetch-SemiBold.ttf", "assets/fonts/BarlowSemiCondensed-Medium.ttf",
     "assets/fonts/chakrapetch-OFL.txt", "assets/fonts/barlowsemicondensed-OFL.txt",
 })
-CSP = ("default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; "
        "media-src 'self' blob:; img-src 'self' blob: data:; font-src 'self' blob:; "
        "style-src 'self' 'unsafe-inline'; form-action 'self'; "
        "connect-src 'self' http://127.0.0.1:17877")
@@ -78,6 +80,7 @@ def prepare(payload):
 
 def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
     registry = Registry(base, **options)
+    browser_ready = not public and wasm.installed()
     admission = Admission()
     preparations = asyncio.Semaphore(4)
     @asynccontextmanager
@@ -135,7 +138,7 @@ def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
 
     @app.get(API + "/status")
     async def status():
-        return dict(version=VERSION, lifetime=DOWNLOAD_SECONDS, idle=IDLE_SECONDS, chunk_size=registry.chunk_size,
+        return dict(version=VERSION, local_build=browser_ready, lifetime=DOWNLOAD_SECONDS, idle=IDLE_SECONDS, chunk_size=registry.chunk_size,
                     media=[dict(disc=n, size=size, sha256=digest)
                            for n, (size, digest) in enumerate(registry.media, 1)])
 
@@ -150,6 +153,17 @@ def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
         if not p.o["race"]:
             result.update(tracker=manifest | {"abi": abi(p)}, ceilings=p.ceilings)
         return result
+
+    @app.post(API + "/patch")
+    async def patch(request: Request):
+        if public:
+            admission.allow(request.headers, "preview")
+        config = await body(request)
+        if preparations.locked():
+            raise JobError(503, "Générateur occupé.")
+        async with preparations:
+            data = await asyncio.to_thread(compile_patch, config)
+        return Response(data, media_type=MIME)
 
     @app.post(API + "/job", status_code=201)
     async def create(request: Request):
@@ -227,6 +241,13 @@ def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
     @app.get(PREFIX)
     async def redirect():
         return RedirectResponse(PREFIX + "/")
+
+    @app.get(PREFIX + "/wasm/{name}")
+    async def browser_program(name: str):
+        path = wasm.RUNTIME/name
+        if not browser_ready or name not in wasm.FILES or path.resolve()!=path:
+            raise JobError(404, "Page inconnue.")
+        return FileResponse(path)
 
     @app.get(PREFIX + "/{resource:path}")
     async def resource(resource: str):

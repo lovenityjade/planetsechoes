@@ -4,7 +4,7 @@ Only the user's private build gets graphics. Nothing here is a map facsimile.
 """
 from collections import defaultdict
 from io import BytesIO
-import base64, re, struct
+import base64, re, struct, sys
 import numpy as np
 from PIL import Image
 from .compress import unpack
@@ -237,10 +237,16 @@ def thumb(image,colors=256):
     left,top=(WIDTH-size[0])//2,(HEIGHT-size[1])//2
     canvas=Image.new("RGB",(WIDTH,HEIGHT))
     canvas.paste(image.resize(size,Image.Resampling.LANCZOS),(left,top))
-    reduced=canvas.quantize(colors,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
-    pal=np.array(reduced.getpalette(),dtype="<u2").reshape(-1,3)>>3
+    if sys.platform=="emscripten":
+        from pe_browser import quantize
+        pixels,pal=quantize(canvas,colors)
+    else:
+        reduced=canvas.quantize(colors,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+        pixels=reduced.tobytes()
+        pal=np.array(reduced.getpalette(),dtype="<u2").reshape(-1,3)
+    pal=pal>>3
     clut=np.array((pal[:,0]|(pal[:,1]<<5)|(pal[:,2]<<10)|0x8000),dtype="<u2")
-    raw=reduced.tobytes()+clut.tobytes().ljust(512,b"\0")
+    raw=pixels+clut.tobytes().ljust(512,b"\0")
     if len(raw)!=SECTORS*2048:raise ValueError("Invalid map format")
     def locate(x,y):
         return (left+round(min(1,max(0,x))*(size[0]-1)),top+round(min(1,max(0,y))*(size[1]-1)))

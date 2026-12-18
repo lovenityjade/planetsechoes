@@ -1,4 +1,5 @@
 import { msg } from "./locale.js";
+import { localDisc, pcText } from "./pc.js";
 import { paintJob as paintProgress, progressPanel, uploadDisc } from "./transfer.js";
 import { C } from "./catalog.js";
 import { FIRST, matchingPreset, settingsPane } from "./settings.js";
@@ -96,6 +97,10 @@ function update() {
   const round=++revision;
   clearTimeout(timer);verified=null;snapshot=null;
   $("#create").disabled=!active;
+  $("#pc-build").disabled=true;
+  $("#pc-build").hidden=$("#pc-note").hidden=!service?.local_build||!!active;
+  $("#pc-build").textContent=pcText.title;
+  $("#pc-note").textContent=pcText.hint;
   $("#create").textContent=active?msg("Rouvrir ma partie"):service?msg("Générer le disque"):
     hosted?msg("Reconnecter le générateur"):msg("Exporter le tournoi");
   $("#build-note").hidden=!generator()||!!active;
@@ -122,6 +127,7 @@ function update() {
       readout(data);
       validation("good",service?msg("Progression vérifiée"):msg("Accès vérifiés en local"));
       $("#create").disabled=false;
+      $("#pc-build").disabled=!service||!!active;
     }catch(e){
       if(round!==revision)return;
       if(hosted&&service&&!active&&(!e.status||e.status>=500)){
@@ -249,17 +255,19 @@ function guide() {
 }
 
 
-let accepted=false;
-function terms(next=()=>{}) {
+let accepted=false,acceptedPC=false;
+function terms(next=()=>{},pc=false) {
   const text=el("div","terms",
+    pc?el("p","teal",pcText.privacy):null,
     el("p","",msg("Planet’s Echoes est une création indépendante de TheLovenityJade. Ce mode de jeu non officiel n’est ni affilié à Square Enix ni approuvé par cette société. Final Fantasy VII et les éléments d’origine appartiennent à leurs ayants droit.")),
     el("p","",msg("Utilise tes propres copies des trois disques US. Conserve tes originaux et tes sauvegardes. Ne publie ni les pistes, ni le jeu modifié, ni les fichiers de carte extraits de ta copie.")),
-    el("p","",hosted?msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » transfère tes trois pistes au serveur via Cloudflare. Les copies serveur sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif."):
+    pc?null:el("p","",hosted?msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » transfère tes trois pistes au serveur via Cloudflare. Les copies serveur sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif."):
       msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » envoie tes pistes au générateur local. Ses copies sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif.")),
-    el("p","",msg("Ton lien privé expire 24 h après génération. Toute personne qui le détient peut récupérer ou effacer l’archive. Le code de téléchargement ne figure ni dans la seed, ni dans les flags.")),
+    pc?null:el("p","",msg("Ton lien privé expire 24 h après génération. Toute personne qui le détient peut récupérer ou effacer l’archive. Le code de téléchargement ne figure ni dans la seed, ni dans les flags.")),
     el("p","",msg("Cette alpha peut contenir des bugs. En acceptant, tu autorises également la lecture du Main Theme depuis ta copie. Tu peux couper la musique à tout moment.")));
   modal(msg("Conditions d’utilisation"),text,actions(button(msg("Fermer"),close),button(msg("J’accepte"),()=>{
-    accepted=true;close();soundConsent();next();
+    if(pc)acceptedPC=true;else accepted=true;
+    close();soundConsent();next();
   },"primary")));
 }
 $("#terms").onclick=()=>terms();
@@ -476,6 +484,11 @@ function showJob(job,message) {
     privateLink(job),actions(musicToggle(),pause,remove));
   paintJob(job);
 }
+$("#pc-build").onclick=run(()=>{
+  const config=requireReady(), seal=verified.hash;
+  const open=()=>localDisc(config,seal);
+  if(!acceptedPC)terms(open,true);else open();
+});
 $("#create").onclick=run(()=>{
   if(active)return showJob(active);
   if(hosted&&!service){location.reload();return;}
