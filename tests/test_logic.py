@@ -127,3 +127,16 @@ def test_boss_traps_use_local_reference():
         if c.area=="kalm":assert encounter_reference(c)==324
         if c.area=="reactor":assert encounter_reference(c)==324
         if c.area=="junon":assert encounter_reference(c)==480
+
+def test_restricted_characters_cannot_be_bought_early_even_with_plando():
+    settings={"character_shops":True,"restricted_characters":["Vincent","Yuffie"]}
+    with pytest.raises(Invalid,match="incompatible"):
+        generate("kalm",settings|{"plando":{"characters":{"kalm.shop.0":"Vincent"}}})
+    for i in range(24):
+        p=generate(f"advanced {i}",settings|{"duplicates":"Recruit copies"})
+        prove(p)
+        assert sum(r.name in HEROES for r in p.rewards.values())==11
+        for c in p.checks:
+            if p.rewards[c.id].name in settings["restricted_characters"]:
+                assert AREAS[c.area].level>=3
+        assert p.ceilings["roster"]==9

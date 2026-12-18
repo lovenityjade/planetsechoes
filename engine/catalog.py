@@ -68,7 +68,7 @@ choice("recruitment","Recrutement","Mixed|Locations|Chests","Utilise les lieux d
 toggle("random_characters","Random Characters","Mélange l’identité des recrues aux emplacements compatibles.",True)
 subset("excluded_characters","Character Exclusion",HEROES,"Ces héros sont entièrement retirés du pool.")
 subset("restricted_characters","Character Restrictions",HEROES,"Réserve ces héros aux régions avancées.")
-choice("duplicates","Duplicate Characters","Off|Recruit copies","Une copie de recrutement renforce le héros déjà trouvé. Les neuf identités jouables restent distinctes.")
+choice("duplicates","Duplicate Characters","Off|Recruit copies","Trois recrues supplémentaires donnent chacune +5 en Force et Vitalité au héros déjà trouvé, jusqu’à 255. Chaque héros garde une seule place et compte une seule fois.")
 toggle("character_gating","Character Gating","Des récompenses annexes exigent un héros précis. Incompatible avec Permadeath.")
 toggle("character_stats","Random Character Stats","Redistribue les statistiques des héros.")
 toggle("permanent_party","Permanent Party","Les combattants qui rejoignent l’équipe active y restent.")

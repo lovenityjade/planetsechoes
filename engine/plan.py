@@ -110,12 +110,12 @@ def assign_bosses(o,checks,seed):
     return result
 
 def eligible(o,c,r,initial=False):
+    if r.name in o["restricted_characters"] and AREAS[c.area].level<3:return False
     if c.kind=="shop":
         if r.kind=="hero":return o["character_shops"] and r.name in HEROES
         if r.kind=="key":return o["key_shops"]
         return True
     if r.kind=="hero" and r.name in HEROES:
-        if r.name in o["restricted_characters"] and AREAS[c.area].level<3:return False
         if c.kind=="recruit":return o["random_characters"] or c.origin==r.name
         if o["recruitment"]=="Locations":return False
         return c.kind=="chest"

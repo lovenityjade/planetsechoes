@@ -855,3 +855,24 @@ def test_field_cross_chooses_cancel(key,confirm,expected):
     g.uc.reg_write(UC_MIPS_REG_V0,key)
     assert g.call("confirm_choice")==confirm
     assert g.get(address,2)==expected
+
+@pytest.mark.parametrize("rule",["Average","Highest","Random","Original"])
+def test_repeated_recruit_is_a_permanent_bonus_only(rule):
+    g=on_field(recruitment_level=rule,permadeath=True,duplicates="Recruit copies")
+    g.set(EV+167,0x101,2)
+    g.set(EV+232,0x100,2)
+    g.set(EV+180,1,1)
+    hero=SAVES+8*132
+    g.write(hero,[8,17,19,244,25,17,15,9,3,8,2,3,4,5])
+    g.set(hero+44,0,2)
+    for expected in (8,13):
+        g.write(EV+236,[3,8])
+        g.call("entry")
+        assert g.get(hero+8,2)==expected+(11<<8)
+        assert g.get(hero+10,4)==0x05040302
+        assert g.get(hero+44,2)==0
+        assert g.get(hero+1,1)==17
+        assert g.get(EV+167,2)==0x101
+        assert g.get(EV+232,2)==0x100
+        assert g.get(EV+180,1)==1
+        assert g.get(PARTY,3)==0xffff00

@@ -54,10 +54,10 @@ def own(s,k):
 
 def recruit(s,plan,name):
     hero=HEROES.index(name)
+    s.emit(setb(3,st.RECIPIENT,hero),st.invoke(3))
     with s.test(st.HERO[name]):
-        s.emit(item(71),item(72)).message(name+" grew stronger!")
+        s.message(name+"  -  Reinforcement\nSTR and VIT +5  (max 255)")
     with s.test(st.HERO[name],False):
-        s.emit(setb(3,st.RECIPIENT,hero),st.invoke(3))
         own(s,name)
         s.emit(0xcd,1,hero,0xcf,hero)
         if not plan.o["skip_naming"] and name!="Aerith":s.emit(0x49,0,6,hero)

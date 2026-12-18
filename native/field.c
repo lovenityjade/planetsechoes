@@ -64,8 +64,18 @@ static unsigned xp(unsigned id,unsigned lv){
 }
 static unsigned bounded(unsigned v,unsigned cap){return v<cap?v:cap;}
 void recruit(unsigned id){
-    if(id>=9||CFG.recruitment>1)return;
+    if(id>=9)return;
     volatile Record *h=&HEROES[id];
+    if(ROSTER&(1u<<id)){
+        /* A second recruitment is a permanent STR/VIT bonus on the
+           original save record. It cannot heal, revive or count twice. */
+        for(unsigned i=0;i<2;i++){
+            unsigned total=h->stats[i]+h->bonus[i];
+            if(total<255)h->bonus[i]+=bounded(255-total,5);
+        }
+        return;
+    }
+    if(CFG.recruitment>1)return;
     unsigned sum=0,high=0,count=0;
     for(int i=0;i<3;i++){
         unsigned other=MEMBER(i);
