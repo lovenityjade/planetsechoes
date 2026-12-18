@@ -35,13 +35,27 @@ class DuckPad:
         self.run(7,key)
         self.run(delay)
     def shot(self,name):self.pad("@"+name)
+    def start_game(self):
+        # Shader compilation and CD reads can substantially delay boot.
+        # Wait for the seed seal and the white glove on the 640x480 output.
+        self.run(1300)
+        for _ in range(36):
+            pic=self.pad("@title")
+            seal=pic.crop((28,424,160,451)).get_flattened_data()
+            if sum(g>120 and b>120 and r<90 for r,g,b in seal)>28:break
+            self.press("Start",330)
+        else:raise RuntimeError("Title seal did not appear")
+        for _ in range(8):
+            glove=pic.crop((230,206,274,235)).convert("L")
+            if sum(glove.histogram()[155:])>50:break
+            self.press("Up",56)
+            pic=self.pad("@title")
+        else:raise RuntimeError("Could not select New Game")
+        self.press("Circle",1650)
+
     def steps(self,seq):
         if seq[0]=="1200":
-            self.run(2580)
-            self.press("Start",900)
-            self.shot("title")
-            self.press("Up",100)
-            self.press("Circle",1650)
+            self.start_game()
             return
         for s in seq:
             if s.isdigit():self.run(int(s))
