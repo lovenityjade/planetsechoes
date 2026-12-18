@@ -227,6 +227,7 @@ function isVisible(c) {
     optionName(routes[c.area].origin)].join(" ")).includes(term);
 }
 function groupButton(name,checks,action,cls="") {
+  if(!checks.length)return button(el("span","group-text",name),action,"group-btn transit "+cls);
   const {state,done,total}=summary(checks);
   const counter=checks.some(c=>c.departure)?"?":done+"/"+total;
   const b=line(el("span","group-text",name,el("b","",counter)),state,action,"group-btn "+cls);
@@ -319,11 +320,30 @@ function paintMap(){
   $("#globe").disabled=!room;
   $("#local").setAttribute("aria-pressed",following);
   $("#areas").value=area;
-  $("#rooms").hidden=!area||!doc.trackers.map_tracker;
-  if(area) {
+  const browse=area&&doc.trackers.map_tracker;
+  $("#rooms").hidden=!browse;
+  const next=$("#next-room");
+  next.hidden=!browse||area==="ship";
+  next.disabled=true;
+  next.onclick=null;
+  const rooms=[];
+  if(browse) {
     const choices=area==="ship"?entries(extraRooms):roomsFor(doc,area);
-    $("#rooms").replaceChildren(...choices.map(([k,s])=>new Option(s,k)));
+    const visible=(byArea.get(area)||[]).filter(isVisible);
+    for(const [k,name] of choices){
+      const checks=visible.filter(c=>c.room===k);
+      const {done,total}=summary(checks);
+      rooms.push({id:String(k),name,checks,done,total});
+    }
+    $("#rooms").replaceChildren(...rooms.map(({id,name,done,total})=>
+      new Option(total?name+" · "+done+"/"+total:name,id)));
     $("#rooms").value=room;
+    const index=rooms.findIndex(r=>r.id===room);
+    const pending=[...rooms.slice(index+1),...rooms.slice(0,index)].find(r=>r.done<r.total);
+    if(pending){
+      next.disabled=false;
+      next.onclick=()=>selectRoom(pending.id);
+    }
   }
   const title=room?((area==="ship"?"":optionName(area)+" · ")+roomNames[room]):msg("Carte du monde");
   $("#location").textContent=title;
@@ -388,9 +408,8 @@ function paintMap(){
     visible.forEach(c=>panel.append(checkRow(c)));
     if(area!=="ship"&&doc.trackers.map_tracker) {
       const places=el("div","area-rooms");
-      for(const [id,name] of roomsFor(doc,area)){
-        const checks=byArea.get(area).filter(c=>c.room===id&&isVisible(c));
-        const b=groupButton(name,checks,()=>selectRoom(String(id)),String(id)===room?"chosen":"");
+      for(const {id,name,checks} of rooms){
+        const b=groupButton(name,checks,()=>selectRoom(id),id===room?"chosen":"");
         places.append(b);
       }
       panel.append(heading(msg("Salles")),places);

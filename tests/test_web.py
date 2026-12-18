@@ -323,6 +323,35 @@ def test_tracker_manual_and_shared_points(tab):
         assert p.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
 
 @browser
+def test_tracker_pending_room_selection_and_filters(tab):
+    p,url=tab
+    p.goto(url+"tracker.html?lang=en")
+    p.locator("#areas").select_option("tower")
+    rooms=p.locator("#rooms")
+    rooms.select_option("228")
+    assert p.locator("#point-panel .check-row").count()==0
+    assert not p.locator(".area-rooms .chosen .mark").count()
+    next_room=p.locator("#next-room")
+    assert next_room.inner_text()=="Next unfinished room"
+    next_room.click()
+    assert rooms.input_value()!="228"
+    assert p.locator("#point-panel .check-row").count()>0
+    first=rooms.input_value()
+    for button in p.locator("#point-panel .check-row").all():button.click()
+    rooms.select_option("228")
+    next_room.click()
+    assert rooms.input_value() not in ("228",first)
+    p.locator("#search").fill("xyzzzz-no-match")
+    assert next_room.is_disabled()
+    p.locator("#search").fill("")
+    assert next_room.is_enabled()
+    for w in (360,820,1366):
+        p.set_viewport_size({"width":w,"height":860})
+        assert p.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+    p.locator("#globe").click()
+    assert next_room.is_hidden()
+
+@browser
 @pytest.mark.skipif(os.getenv("PE_DUCK")!="1" or os.getenv("PE_RETAIL")!="1",reason="requires private emulator")
 def test_duckstation_bridge(tab,tmp_path):
     from duck import launch
@@ -529,6 +558,7 @@ def test_race_map_reveals_only_seen_routes_and_hides_guest(tab):
     assert p.locator("#locations [data-area^='?']").count()==41
     assert p.locator("#locations [data-area='rocket']").count()==0
     p.locator("[data-area='?kalm']").click()
+    assert p.locator("#next-room").is_hidden()
     assert "0/7" not in p.locator("#locations").inner_text()
     attach(frame(["rocket"],[10,0,7]))
     p.locator("#locations [data-area='rocket']").wait_for()

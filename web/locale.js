@@ -523,6 +523,7 @@ const phrases={
   "Monde": "World",
   "Changer de région": "Change region",
   "Changer de salle": "Change room",
+  "Prochaine salle à faire": "Next unfinished room",
   "Réduire": "Zoom out",
   "Revenir au zoom initial": "Reset zoom",
   "Agrandir": "Zoom in",

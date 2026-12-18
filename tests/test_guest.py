@@ -1079,9 +1079,11 @@ def echo_menu(*,charts=None,**options):
     g.set(0x707c0,0x80072000)
     for addr in (0x800230c4,0x8001eb2c,0x80026f44,0x8001e040,0x8001fa28,0x8002305c,0x8002120c):
         g.stub(addr)
+    g.stub(0x80046794)
     g.call("submenu_init")
     def press(*keys):
         for key in keys:
+            g.set(0x62f24,0x80077f64)
             g.set(0x62d7c,key,2)
             g.set(0x62d7e,key,2)
             g.call("submenu_frame",0)
@@ -1113,8 +1115,6 @@ def test_echoes_restores_both_vram_rectangles_after_switching_maps(leave):
         assert n==9*2048
         loaded.append(lba)
         g.write(dest,bytes([lba])*n)
-    g.set(0x62f24,0x80077f64)
-    g.stub(0x80046794)
     g.stub(0x80043dd8)
     g.stub(0x80044064,store)
     g.stub(0x80044000,upload)
@@ -1132,6 +1132,48 @@ def test_echoes_restores_both_vram_rectangles_after_switching_maps(leave):
     assert loaded==([101,102,101] if leave[0]==64 else [101,102])
     assert saved==[pixels,clut]
     assert vram==original and read(start,CAPACITY-DATA)==ledger
+
+def test_echoes_select_finds_unfinished_rooms_without_moving_or_revealing_them():
+    from engine.rooms import fields
+    from engine.plan import generate
+    from psx import state as st
+    p=generate("Menu tests",{})
+    real=353
+    area="fort"
+    g,press=echo_menu()
+    g.set(EV+184,real,2)
+    g.call("submenu_init")
+    session=0x1e7000
+    def cursor():
+        return tuple(g.get(session+4*i) for i in (7,12,11))
+    ok,select,here,back=32,256,128,64
+    # A transit room in Fort Condor. Mark all checks on its next screen
+    # complete, then ensure Select lands at the next pending room instead.
+    local=fields(area,p.o)
+    first=next(i for i,(n,_) in enumerate(local) if any(c.room==n for c in p.checks))
+    for i,c in enumerate(p.checks):
+        if c.room==local[first][0]:
+            bank,idx,b=st.done(i)
+            pos=0x9c6e4+st.offset(bank,idx)
+            g.set(pos,g.get(pos,1)|(1<<b),1)
+    pending=[i for i,(n,_) in enumerate(local) if i>first and any(c.room==n for c in p.checks)]
+    assert len(pending)>1
+    before=g.get(0x9c6e4+0xca4,256)
+    press(ok,here)
+    assert cursor()==(2,0,0)
+    press(select)
+    assert cursor()==(2,pending[0],0)
+    press(back,select)
+    assert cursor()==(1,pending[1],0)
+    press(*([select]*(len(pending)-1)))
+    assert cursor()==(1,pending[0],0)
+    assert g.get(0x9c6e4+0xca4,256)==before
+    g,press=echo_menu(race=True,entrances="Decoupled")
+    press(ok,ok,select,ok)
+    assert cursor()[0]==0
+    g,press=echo_menu(map_tracker=False,minimap=True)
+    press(ok,select)
+    assert cursor()==(3,0,0)
 
 def test_echoes_does_not_touch_textures_for_plain_exit():
     g,press=echo_menu()

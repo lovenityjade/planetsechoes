@@ -120,6 +120,22 @@ static int same_point(int current){
     }
     return current;
 }
+/* Skip transit screens and completed rooms. This only moves the map
+   cursor. Restrict it to an already-open region, including in races. */
+static void next_unfinished(void){
+    const Area *a=&A[ROW];
+    for(int j=1;j<a->nr;j++){
+        int i=cycle(S.detail+j,a->nr);
+        const Room *r=&RM[a->room+i];
+        for(int k=0;k<r->nc;k++){
+            if(!readflag(C[r->first+k].bit)){
+                S.detail=i;
+                S.filter=S.depth==1?0:k;
+                return;
+            }
+        }
+    }
+}
 static int menu_size(void) {
     switch(S.tab) {
         case MAP:if(S.depth==1)return A[S.row[MAP]].nr;
@@ -148,8 +164,8 @@ static void fit(int x,int y,int width,u16 name,int color) {
     draw(x,y,trimmed,color);
 }
 static void line(int x,int y,int width,u16 name,int state,int sel) {
-    fit(x+16,y,width-19,name,sel?YELLOW:state==DONE?GREY:WHITE);
-    marker(x+7,y+7,state,0);
+    fit(x+16,y,width-19,name,sel?YELLOW:state<0||state==DONE?GREY:WHITE);
+    if(state>=0)marker(x+7,y+7,state,0);
     if(sel)rect(x,y,width,16,0x9a500e);
 }
 
@@ -192,14 +208,13 @@ static void chart(void) {
     int y=!S.depth?a->y:has?C[selected].y:here?S.py:r->y;
     int w=160>>S.zoom,h=112>>S.zoom;
     int u=clamp(x-(w>>1),160-w),v=clamp(y-(h>>1),112-h);
-    int valid=has||!S.depth;
     if(here && S.px>=u && S.py>=v && S.px<u+w && S.py<v+h) {
         int hx=localx(S.px,u,w),hy=localy(S.py,v,h);
         rect(hx-1,hy-1,3,3,0xffffff);
         rect(hx-2,hy-2,5,5,0xff8011);
         rect(hx-3,hy-3,7,7,0);
     }
-    if(!here||has)marker(localx(x,u,w),localy(y,v,h),!S.depth?area_status(a):valid?status(selected):SEEN,1);
+    if(has||!S.depth)marker(localx(x,u,w),localy(y,v,h),has?status(selected):area_status(a),1);
     int k=S.depth?r->nc:H.na;
     for(int i=0;i<k;i++){
         int xx,yy,state;
@@ -254,7 +269,7 @@ static void map_screen(void) {
             state=area_status(A+i);name=unknown(A+i)?A[i].origin:A[i].name;
         }else if(S.depth==1){
             const Room *t=&RM[a->room+i];
-            state=aggregate(t->first,t->nc,0); name=t->name;
+            state=t->nc?aggregate(t->first,t->nc,0):-1; name=t->name;
         }else{
             state=status(r->first+i);name=C[r->first+i].name;
         }
@@ -264,8 +279,9 @@ static void map_screen(void) {
     window(0,26,204,160);
     window(203,26,161,160);
     text(10,190,!S.depth&&same_point(ROW)!=ROW?"Select  Next here     O  Open     L2 / R2  Zoom":
-         S.depth<2?(MINI&&!S.world?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
-         S.depth==3?"O  Mark seen     L2 / R2  Zoom":"O  Mark seen     Left / Right  Area     R2  Zoom",WHITE);
+         S.depth==1?"Select  Next pending    O  Open    L2 / R2  Zoom":
+         !S.depth?(MINI&&!S.world?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
+         S.depth==3?"O  Mark seen     L2 / R2  Zoom":"Select  Next pending    O  Seen    L2 / R2  Zoom",WHITE);
 }
 
 
@@ -394,10 +410,15 @@ static int input(int key,int arrows){
     if(S.tab==MAP) {
         if(key&R2)S.zoom=clamp(S.zoom+1,2);
         if(key&L2)S.zoom=clamp(S.zoom-1,2);
+        if((key&SELECT)&&(S.depth==1||S.depth==2)){
+            next_unfinished();
+            return 1;
+        }
         if(S.depth>=2){
             if((arrows&(LEFT|RIGHT))&&S.depth!=3){
                 S.detail=cycle(S.detail+(arrows&LEFT?-1:1),A[ROW].nr);
                 S.filter=0;
+                size=menu_size();
             } else if(delta)S.filter=cycle(S.filter+delta,size);
             if(size&&key&CIRCLE){
                 int id=RM[active_room()].first+S.filter;
