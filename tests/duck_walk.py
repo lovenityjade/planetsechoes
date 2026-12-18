@@ -65,7 +65,7 @@ class DuckPad:
             self.press("Start",330)
         else:raise RuntimeError("Title seal did not appear")
         for _ in range(8):
-            glove=pic.crop((230,206,274,235)).convert("L")
+            glove=pic.crop((181,279,225,304)).convert("L")
             if sum(glove.histogram()[155:])>50:break
             self.press("Up",56)
             pic=self.pad("@title")
