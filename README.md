@@ -18,12 +18,14 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 ## Development status
 
-**Public alpha.** The generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable. PS1, PS2, PS3 and Vita hardware remain unverified.
+**Public alpha.** The generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable.
+
+**Console play.** TheLovenityJade confirmed the game runs on her PS3 and PS Vita. PS1 and PS2 hardware tests are still pending. The in-game tracker works offline.
 
 1. [Generate a disc](https://planetsechoes.com/?lang=en) or [open the French version](https://planetsechoes.com/?lang=fr). Pick a difficulty and duration, customise your objectives or import tournament rules.
 2. Choose **Generate disc**, read the terms and select your three original US PS1 BIN files in any order. Your browser loads the PS1 menu graphics and music locally. **Upload and generate** starts the transfer to the server.
 3. Save the private link. If interrupted, open it within one hour of the last successful upload and reselect any missing tracks. The running bird and progress bar follow the upload, build, verification and packaging stages.
-4. Download the ZIP, extract it and open the CUE in DuckStation. The server deletes its three input copies before delivery. Your ZIP expires after 24 hours. **Delete now** revokes the link and removes the files immediately. Anyone with the link can download or delete the result. Never share a link, game file, memory card or BIOS in a bug report.
+4. Download and extract the ZIP. If you use DuckStation, open the CUE file. The server deletes its three input copies before delivery. Your ZIP expires after 24 hours. **Delete now** revokes the link and removes the files immediately. Anyone with the link can download or delete the result. Never share a link, game file, memory card or BIOS in a bug report.
 
 For self-hosting or local-only generation, see [the service guide](docs/private-service.md).
 

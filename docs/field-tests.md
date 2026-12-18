@@ -91,7 +91,7 @@ Run `PE_RETAIL=1 python -m pytest tests/test_retail.py::test_original_field_gate
 - A complete run requires the game's victory and credits flags, the correct number of approvals, matching check bits and final percentage. Test output includes the seed seal, team, counters and in-game time. DuckStation's frame counts are estimates. Its F1 snapshots supply read-only observations and are never restored by the walking driver.
 - `tests/reboot.py` uses two independent emulator processes and checks the memory card after hearing one rumor, equipping materia, switching Auto Save off and on, and practicing aboard the Highwind. To restart a private playthrough from its most recent file 15, pass `--witness --card .tmp/retro/PROFILE/save/card.mcd` to `tests/traverse.py` in a fresh profile. Only the complete raw memory card is passed to the frontend before boot. The game loads it through Continue.
 
-These are emulator tests. Physical PS1, PS2, PS3 and Vita compatibility still needs hardware testing.
+These runs used an emulator. Separately, TheLovenityJade confirmed the game runs on her PS3 and PS Vita. PS1 and PS2 hardware tests are still pending. The console report does not establish a full playthrough. For each console, record the model, launch method, build and seed hash. Check cold boot, field transitions, menu and tracker rendering, battle return, saving and reloading after a restart. Record the ending separately when reached.
 
 ## Beginner balance
 

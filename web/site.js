@@ -210,7 +210,7 @@ const issues = [
     ["Formats et langues du jeu","Disc formats and game languages","Le générateur accepte uniquement les trois pistes BIN US d’origine en MODE2/2352. Les fichiers ISO, CHD, les autres régions et la traduction française du jeu ne sont pas pris en charge. Le site est bilingue.","The generator accepts only the three original US MODE2/2352 BIN tracks. ISO files, CHD files, other regions and French in-game text are unsupported. The website is bilingual."]
   ]],
   ["À valider","Still under test",[
-    ["Consoles et combinaisons de règles","Consoles and rule combinations","Les deux voies de victoire ont été atteintes sous DuckStation. PS1, PS2, PS3 et Vita restent à valider sur matériel réel. L’équilibrage et la fin de partie restent à vérifier pour l’ensemble des combinaisons.","Both victory paths have reached the credits in DuckStation. PS1, PS2, PS3 and Vita still need hardware verification. Balance and completion have yet to be verified across all rule combinations."]
+    ["Consoles et combinaisons de règles","Consoles and rule combinations","Les deux voies de victoire ont été atteintes sous DuckStation. TheLovenityJade a confirmé que le jeu fonctionne sur ses consoles PS3 et PS Vita. La PS1 et la PS2 restent à tester. L’équilibrage et la fin de partie restent à vérifier pour l’ensemble des combinaisons.","Both victory paths have reached the credits in DuckStation. TheLovenityJade confirmed the game runs on her PS3 and PS Vita. PS1 and PS2 hardware tests are still pending. Balance and completion have yet to be verified across all rule combinations."]
   ]]
 ];
 

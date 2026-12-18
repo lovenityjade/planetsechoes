@@ -27,7 +27,7 @@ Fixes apply to newly generated discs. Keep your original ZIP and back up your me
 
 ### Still under test
 
-- **Consoles and rule combinations** — Both victory paths have reached the credits in DuckStation. PS1, PS2, PS3 and Vita still need hardware verification. Balance and completion have yet to be verified across all rule combinations.
+- **Consoles and rule combinations** — Both victory paths have reached the credits in DuckStation. TheLovenityJade confirmed the game runs on her PS3 and PS Vita. PS1 and PS2 hardware tests are still pending. Balance and completion have yet to be verified across all rule combinations.
 
 [Report a bug](https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml) with the version, title hash, platform and steps to reproduce. Keep race settings private. Never share discs, BIOS files, saves or private links.
 
@@ -56,6 +56,6 @@ Les correctifs concernent les disques nouvellement générés. Conserve ton ZIP 
 
 ### À valider
 
-- **Consoles et combinaisons de règles** — Les deux voies de victoire ont été atteintes sous DuckStation. PS1, PS2, PS3 et Vita restent à valider sur matériel réel. L’équilibrage et la fin de partie restent à vérifier pour l’ensemble des combinaisons.
+- **Consoles et combinaisons de règles** — Les deux voies de victoire ont été atteintes sous DuckStation. TheLovenityJade a confirmé que le jeu fonctionne sur ses consoles PS3 et PS Vita. La PS1 et la PS2 restent à tester. L’équilibrage et la fin de partie restent à vérifier pour l’ensemble des combinaisons.
 
 [Signaler un bug](https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml) en indiquant la version, le hash de l’écran titre, la plateforme et les étapes pour reproduire le problème. Garde les règles de course privées. Ne partage jamais de disque, BIOS, sauvegarde ou lien privé.
