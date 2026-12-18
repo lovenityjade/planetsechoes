@@ -1,7 +1,7 @@
 import { msg } from "./locale.js";
 import { C } from "./catalog.js";
 import { $, $$, actions, ascii, button, close, dialogInit, displaySeal, el, failure, fileJSON,
-  heading, help, kinds, modal, notify, optionName, run, saved, save } from "./site.js";
+  heading, help, kinds, modal, notify, optionName, run, saved, save, trackerGuide } from "./site.js";
 import { assert, simulate } from "./seed.js";
 import { label, loadSkin } from "./disc.js";
 import { cardSlots, observe, project, readFrame, tail } from "./trace.js";
@@ -521,7 +521,10 @@ $("#source").onchange=run(async event=>{
 });
 
 
-$("#instructions").onclick=()=>modal(msg("Aide du tracker"),
+$("#instructions").onclick=()=>modal(msg("Guide du tracker web"),
+  actions(button(msg("Importer"),()=>$("#load").click(),"primary"),
+    button(msg("Relier l’émulateur"),()=>$("#connect").click())),
+  trackerGuide(),heading(msg("Aide du tracker")),
   help(msg("Clique sur un objet, un personnage ou un boss pour tester son effet. « Annuler la simulation » rétablit immédiatement le dernier relevé réel.")),
   help(msg("Un carré indique un groupe de checks. Choisis un carré avec un chiffre pour voir les destinations qui se partagent le même point. Depuis une salle, clique sur le nom du check pour simuler sa collecte.")),
   help(msg("Les photos des salles et la carte du monde sont importées uniquement depuis maps.json. Avec un relevé connecté, « Ici » suit la position du groupe. Le zoom fonctionne aussi avec Ctrl et la molette.")),

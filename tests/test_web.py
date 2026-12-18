@@ -41,7 +41,7 @@ def tab(tmp_path):
                 p.set_default_timeout(int(os.getenv("PE_WEB_TIMEOUT","7"))*1000)
                 p.on("pageerror",lambda e:errors.append(str(e)))
                 p.add_init_script("delete window.showSaveFilePicker")
-                p.goto(url)
+                p.goto(url+"?lang=fr")
                 p.locator("#alpha-continue").click()
                 p.wait_for_selector("#validation.good")
                 yield p,url
@@ -386,7 +386,7 @@ def test_duckstation_bridge(tab,tmp_path):
         thread=threading.Thread(target=bridge.serve_forever,daemon=True)
         thread.start()
         try:
-            p.goto(f"http://127.0.0.1:{bridge.server_port}/ff7pe/tracker.html")
+            p.goto(f"http://127.0.0.1:{bridge.server_port}/ff7pe/tracker.html?lang=fr")
             p.locator("#alpha-continue").click()
             p.set_input_files("#source",[folder/"maps.json",folder/"tracker.json"])
             p.locator(".map-stage img").wait_for(timeout=14000)
@@ -641,6 +641,32 @@ def test_known_issues(tab):
         p.locator("#show-issues").click()
         panel.locator(".title-row button").click()
         assert not panel.count()
+
+@browser
+def test_english_default_and_tracker_tutorial(tab):
+    p,url=tab
+    p.set_viewport_size({"width":375,"height":780})
+    p.evaluate("localStorage.removeItem('pe.language')")
+    for lang,title,live in (("en","Web tracker guide","Follow a local log"),
+                            ("fr-CA","Guide du tracker web","Suivre un journal local")):
+        p.goto(url)
+        p.locator("#validation.good").wait_for()
+        assert p.locator("html").get_attribute("lang")==lang
+        assert p.locator(".tools .language-switch a").first.inner_text()=="EN"
+        p.locator('[data-page="guide"]').click()
+        p.locator("#guide button",has_text=title).click()
+        assert p.locator("#guide .tracker-steps li").count()==6
+        assert live in p.locator("#guide .tracker-steps").inner_text()
+        p.locator(".tracker-guide + * a").last.click()
+        p.locator("#token-tabs button").first.wait_for()
+        assert p.locator("#instructions").inner_text()==title
+        p.locator("#instructions").click()
+        assert live in p.locator("#modal .tracker-steps").inner_text()
+        assert p.locator("#modal").evaluate("m=>m.scrollWidth<=m.clientWidth")
+        p.keyboard.press("Escape")
+        if lang=="en":
+            p.locator(".topnav .language-switch [lang=fr]").click()
+            p.locator('html[lang="fr-CA"] #connect').wait_for()
 
 @browser
 def test_public_alpha_and_language(tab):

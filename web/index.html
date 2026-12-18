@@ -1,83 +1,83 @@
 <!doctype html>
-<html lang="fr-CA">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#070a23">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="Explore le monde de Final Fantasy VII sur PlayStation. Choisis ton équipe, tes objectifs et les règles de ta prochaine seed.">
-  <title>Planet’s Echoes • Randomizer de Final Fantasy VII</title>
+  <meta name="description" content="Explore Final Fantasy VII on PlayStation. Choose your party, objectives and rules for your next seed." data-fr="Explore le monde de Final Fantasy VII sur PlayStation. Choisis ton équipe, tes objectifs et les règles de ta prochaine seed.">
+  <title data-fr="Planet’s Echoes • Randomizer de Final Fantasy VII">Planet’s Echoes • Final Fantasy VII Randomizer</title>
   <link rel="icon" href="assets/planets-echoes.png">
   <link rel="stylesheet" href="site.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
-<a class="skip" href="#workspace">Passer au configurateur</a>
+<a class="skip" href="#workspace">Skip to settings</a>
 <div class="sky" aria-hidden="true"><div class="stars"></div><div class="arc"></div></div>
 <div class="shell">
   <header class="top">
-    <a href="./" class="brand" aria-label="Planet’s Echoes, accueil"><img src="assets/planets-echoes.png" width="384" height="180" alt="Final Fantasy VII — Planet’s Echoes"></a>
+    <a href="./" class="brand" aria-label="Planet’s Echoes home"><img src="assets/planets-echoes.png" width="384" height="180" alt="Final Fantasy VII — Planet’s Echoes"></a>
     <div class="head-right">
       <div class="tools">
-        <span class="language-switch" role="group" aria-label="Langue / Language"><a href="?lang=fr" hreflang="fr" lang="fr" aria-label="Français">FR</a><a href="?lang=en" hreflang="en" lang="en" aria-label="English">EN</a></span>
+        <span class="language-switch" role="group" aria-label="Language / Langue"><a href="?lang=en" hreflang="en" lang="en" aria-label="English">EN</a><a href="?lang=fr" hreflang="fr" lang="fr" aria-label="Français">FR</a></span>
         <span class="edition">PS1 <b>·</b> NTSC-U</span>
-        <button class="link" id="music" aria-pressed="false" title="Main Theme of Final Fantasy VII">♪ Musique</button>
+        <button class="link" id="music" aria-pressed="false" title="Main Theme of Final Fantasy VII">♪ Music</button>
         <a href="https://discord.gg/wew3qaqPbB" target="_blank" rel="noreferrer">Discord ↗</a>
       </div>
       <nav class="topnav" aria-label="Navigation">
-        <button data-page="generator" aria-current="page">Générateur</button>
-        <button data-page="library">Mes seeds</button>
+        <button data-page="generator" aria-current="page">Generator</button>
+        <button data-page="library">My seeds</button>
         <a href="tracker.html" id="tracker-link">Tracker</a>
         <button data-page="guide">Guide</button>
       </nav>
     </div>
   </header>
-  <noscript>Active JavaScript pour préparer une seed et afficher la carte des checks.</noscript>
+  <noscript>Enable JavaScript to set up your seed and view the map.</noscript>
   <main id="workspace">
     <div id="generator" class="workspace">
       <div class="rail">
-        <nav id="sections" class="window" aria-label="Catégories de réglages"></nav>
-        <button id="disc-skin" class="window skin"><span class="disc-symbol" aria-hidden="true"></span><span id="skin-text">Interface PS1</span></button>
+        <nav id="sections" class="window" aria-label="Settings categories"></nav>
+        <button id="disc-skin" class="window skin"><span class="disc-symbol" aria-hidden="true"></span><span id="skin-text">PS1 interface</span></button>
         <input type="file" accept=".bin" id="skin-file" hidden>
       </div>
       <section class="window pages" aria-labelledby="section-title">
         <div class="title-row">
-          <h1 id="section-title" tabindex="-1">Nouvelle partie</h1>
-          <button class="link" id="find" aria-label="Rechercher un réglage"><span class="glass" aria-hidden="true"></span>Rechercher</button>
+          <h1 id="section-title" tabindex="-1">New game</h1>
+          <button class="link" id="find" aria-label="Search settings"><span class="glass" aria-hidden="true"></span>Search</button>
         </div>
         <div id="sheet"></div>
       </section>
       <aside id="summary" class="stack" tabindex="-1">
         <section class="window summary">
-          <div class="summary-head"><h2>Ma seed</h2><span class="flag" id="custom">Standard</span></div>
-          <label class="small" for="seed">Numéro de seed</label>
+          <div class="summary-head"><h2>My seed</h2><span class="flag" id="custom">Standard</span></div>
+          <label class="small" for="seed">Seed number</label>
           <div class="form-row seed-row">
             <input id="seed" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-            <button class="square" id="reroll" aria-label="Nouveau numéro aléatoire" title="Nouveau numéro aléatoire">↻</button>
+            <button class="square" id="reroll" aria-label="Random seed number" title="Random seed number">↻</button>
           </div>
           <div class="seal-title"><span>Hash</span><strong id="hash">········</strong></div>
-          <div id="seal" class="seal" aria-label="Icônes de vérification"></div>
+          <div id="seal" class="seal" aria-label="Verification icons"></div>
           <dl id="readout"></dl>
           <div class="validation" id="validation" aria-live="polite"></div>
           <div class="stack small-gap">
             <div class="launch">
               <button id="seed-overview" class="link" aria-controls="summary">
-                <span>Ma seed</span><strong id="summary-hash">········</strong>
+                <span>My seed</span><strong id="summary-hash">········</strong>
               </button>
-              <button class="primary" id="create" disabled>Générer le disque</button>
+              <button class="primary" id="create" disabled>Generate disc</button>
               <small id="build-note" class="hint" hidden></small>
             </div>
-            <button id="save">Sauvegarder la seed</button>
-            <div class="duo"><button id="export">Exporter</button><button id="import">Importer</button></div>
+            <button id="save">Save seed</button>
+            <div class="duo"><button id="export">Export</button><button id="import">Import</button></div>
             <button class="link" id="flag-string">Flag String</button>
           </div>
           <input type="file" accept=".json,application/json" id="import-file" hidden>
         </section>
         <section class="window memory">
-          <div class="tinyline"><b id="edited-count">0</b> <span id="edited-label">réglage personnalisé</span></div>
+          <div class="tinyline"><b id="edited-count">0</b> <span id="edited-label">custom setting</span></div>
           <div id="comparison"></div>
-          <div id="edit-actions" hidden><button id="changes" class="link">Détails</button>
-          <button id="reset" class="link">Réinitialiser</button></div>
+          <div id="edit-actions" hidden><button id="changes" class="link">Details</button>
+          <button id="reset" class="link">Reset</button></div>
         </section>
       </aside>
     </div>
@@ -85,11 +85,11 @@
     <section id="guide" class="window subpage" hidden></section>
   </main>
   <footer><span>Planet’s Echoes <span id="version"></span> · TheLovenityJade</span>
-    <div><button class="link" id="terms">Conditions</button><a href="https://github.com/lovenityjade/planetsechoes" target="_blank" rel="noreferrer">GitHub ↗</a></div>
+    <div><button class="link" id="terms">Terms</button><a href="https://github.com/lovenityjade/planetsechoes" target="_blank" rel="noreferrer">GitHub ↗</a></div>
   </footer>
 </div>
 <dialog class="window modal" id="modal" aria-labelledby="modal-title">
-  <div class="title-row"><h2 id="modal-title"></h2><button id="close" class="square" aria-label="Fermer">×</button></div>
+  <div class="title-row"><h2 id="modal-title"></h2><button id="close" class="square" aria-label="Close">×</button></div>
   <div id="dialog-inner"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>

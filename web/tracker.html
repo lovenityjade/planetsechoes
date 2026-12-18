@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr-CA">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,9 +17,9 @@
   <header class="top">
     <a class="brand" href="./"><img src="assets/planets-echoes.png" width="300" height="144" alt="Final Fantasy VII — Planet’s Echoes"></a>
     <nav class="topnav" aria-label="Navigation">
-      <span class="language-switch" role="group" aria-label="Langue / Language"><a href="?lang=fr" hreflang="fr" lang="fr" aria-label="Français">FR</a><a href="?lang=en" hreflang="en" lang="en" aria-label="English">EN</a></span>
-      <a href="./">Générateur</a><a href="tracker.html" aria-current="page">Tracker</a>
-      <button id="instructions">Aide</button>
+      <span class="language-switch" role="group" aria-label="Language / Langue"><a href="?lang=en" hreflang="en" lang="en" aria-label="English">EN</a><a href="?lang=fr" hreflang="fr" lang="fr" aria-label="Français">FR</a></span>
+      <a href="./">Generator</a><a href="tracker.html" aria-current="page">Tracker</a>
+      <button id="instructions">Web tracker guide</button>
     </nav>
   </header>
   <main id="main">
@@ -27,16 +27,16 @@
       <div class="identity"><span class="small">Seed</span><b id="id">—</b></div>
       <div id="seal" class="seal"></div>
       <div class="identity"><span class="small">Checks</span><b id="collected">—</b></div>
-      <div class="identity"><span class="small">Rapports</span><b id="reports">—</b></div>
-      <div class="identity"><span class="small">Logique</span><b id="logic">—</b></div>
+      <div class="identity"><span class="small">Reports</span><b id="reports">—</b></div>
+      <div class="identity"><span class="small">Logic</span><b id="logic">—</b></div>
       <div class="buttons">
-        <button id="load">Importer</button>
-        <button id="connect" class="primary">Relier l’émulateur</button>
+        <button id="load">Import</button>
+        <button id="connect" class="primary">Connect emulator</button>
       </div>
     </section>
     <div class="statusline"><span id="status" role="status">Simulation</span><span id="team"></span>
-      <button id="disconnect" class="link" hidden>Déconnecter</button>
-      <button id="reset-sim" class="link">Annuler la simulation</button>
+      <button id="disconnect" class="link" hidden>Disconnect</button>
+      <button id="reset-sim" class="link">Reset simulation</button>
     </div>
     <div class="panes">
       <section class="window tokens">
@@ -46,19 +46,19 @@
       <section class="window map-pane">
         <div class="map-head">
           <div class="buttons">
-            <button id="globe">Monde</button>
-            <button id="local">Ici</button>
+            <button id="globe">World</button>
+            <button id="local">Here</button>
           </div>
-          <select id="areas" aria-label="Changer de région"></select>
-          <select id="rooms" aria-label="Changer de salle"></select>
-          <button id="next-room" hidden>Prochaine salle à faire</button>
+          <select id="areas" aria-label="Change region"></select>
+          <select id="rooms" aria-label="Change room"></select>
+          <button id="next-room" hidden>Next unfinished room</button>
         </div>
         <div class="title-row">
-          <h1 id="location" tabindex="-1">Carte du monde</h1>
+          <h1 id="location" tabindex="-1">World map</h1>
           <div class="zoom">
-            <button id="out" class="square" aria-label="Réduire">−</button>
-            <button id="zoom" aria-label="Revenir au zoom initial">1×</button>
-            <button id="in" class="square" aria-label="Agrandir">+</button>
+            <button id="out" class="square" aria-label="Zoom out">−</button>
+            <button id="zoom" aria-label="Reset zoom">1×</button>
+            <button id="in" class="square" aria-label="Zoom in">+</button>
           </div>
         </div>
         <div class="viewport" id="viewport">
@@ -68,22 +68,22 @@
         <div id="point-panel"></div>
       </section>
       <section class="window destinations">
-        <div class="title-row"><h2>Emplacements</h2><b id="remaining" class="teal"></b></div>
-        <input type="search" id="search" aria-label="Rechercher un lieu ou une condition" placeholder="Lieu, check, clé…">
+        <div class="title-row"><h2>Locations</h2><b id="remaining" class="teal"></b></div>
+        <input type="search" id="search" aria-label="Search locations or requirements" placeholder="Location, check, key…">
         <div class="form-row">
-          <select id="filter" aria-label="Filtrer par statut">
-            <option value="">Tous les statuts</option>
-            <option value="open">Accessibles</option>
-            <option value="missing">Restants</option>
-            <option value="locked">Bloqués</option>
-            <option value="unexplored" hidden>Entrées à explorer</option>
+          <select id="filter" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="open">Available</option>
+            <option value="missing">Remaining</option>
+            <option value="locked">Locked</option>
+            <option value="unexplored" hidden>Unexplored entrances</option>
             <option value="glitch">Glitch</option>
-            <option value="combat">Combats</option>
-            <option value="cost">Achats</option>
-            <option value="seen">Vus</option>
-            <option value="done">Terminés</option>
+            <option value="combat">Battles</option>
+            <option value="cost">Purchases</option>
+            <option value="seen">Seen</option>
+            <option value="done">Completed</option>
           </select>
-          <select id="type" aria-label="Filtrer par catégorie"><option value="">Tous les types</option></select>
+          <select id="type" aria-label="Filter by category"><option value="">All types</option></select>
         </div>
         <div id="locations"></div>
       </section>
@@ -96,7 +96,7 @@
   <input type="file" id="static-log" accept=".log,.txt" hidden>
 </div>
 <dialog class="window modal" id="modal" aria-labelledby="modal-title">
-  <div class="title-row"><h2 id="modal-title"></h2><button id="close" class="square" aria-label="Fermer">×</button></div>
+  <div class="title-row"><h2 id="modal-title"></h2><button id="close" class="square" aria-label="Close">×</button></div>
   <div id="dialog-inner"></div>
 </dialog>
 <div id="toast" role="status" hidden></div>

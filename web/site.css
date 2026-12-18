@@ -218,6 +218,12 @@ button.toggle[aria-checked=true] .toggle-dot:before{left:auto;right:8px;border-c
 .library-entry .hint{margin-top:3px}
 .subpage{max-width:1100px;margin:auto;min-height:420px}
 .empty{text-align:center;padding:55px 8px;display:grid;justify-items:center;gap:13px}
+.tracker-guide{line-height:1.5;overflow-wrap:anywhere}
+.tracker-steps{padding-inline-start:1.6em;margin:1em 0}
+.tracker-steps li+li{margin-top:1em}
+.tracker-steps li::marker,.tracker-guide a{color:var(--aqua)}
+.tracker-steps p{margin:.25em 0}
+.tracker-guide a{text-decoration:underline;text-underline-offset:3px}
 .chapter{max-width:80ch;margin:25px auto}
 .chapter h2{margin-bottom:8px;color:var(--aqua)}
 .subpage>.hint{max-width:80ch;margin-inline:auto}

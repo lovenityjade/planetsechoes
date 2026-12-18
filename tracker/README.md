@@ -1,6 +1,30 @@
+# Web tracker guide
+
+[English](#getting-started) · [Français](#suivre-sa-partie)
+
+## Getting started
+
+1. Extract the private ZIP. Open [the web tracker](https://planetsechoes.com/tracker.html?lang=en), click **Import** and choose `tracker.json` with the optional `maps.json`. Compare the hash with the title screen.
+2. Click a numbered square to browse checks. Toggle an item or a recruit to try another route. **Reset simulation** restores the last actual reading. The tracker does not write to your game.
+3. For live updates, open the matching CUE in DuckStation. Enable BIOS TTY logging and file logging at Info level. The profile settings are `TTYLogging = true` under `[BIOS]`, plus `LogToFile = true` and `LogLevel = Info` under `[Logging]`.
+4. On foot, turn on **Triangle → Echoes → Web tracker** and close the menu. Choose **Connect emulator → Follow a local log** in the browser and select DuckStation’s active log file.
+5. Click **Here** and change rooms. Readings pause during menus, battles and movies. If **Last reading** persists, check the hash and the selected log.
+
+## Local bridge
+
+If the live file picker is unavailable, download this repository and run the following command from its root with Python 3.10 or later. Replace the example path with your DuckStation log.
+
+```sh
+python3 tracker/bridge.py --log "/path/to/duckstation.log"
+```
+
+Open [the local tracker](http://127.0.0.1:17877/ff7pe/tracker.html?lang=en), import the same files, then select **Connect emulator → Local companion**. Stop the bridge with Ctrl+C. For BizHawk, load `tracker/echoes.lua` in **Tools → Lua Console** and run `python3 tracker/bridge.py` to read `tracker/live.log`. The Lua path has only been tested with simulated APIs.
+
+For a one-time update, select **Read a saved log** or **Read a memory card** with a raw 128 KiB PS1 card. Keep logs, saves, maps, seed files and private links out of public reports.
+
 # Suivre sa partie
 
-Le [tracker intégré au disque](../docs/native-tracker.md) se lance à pied depuis **Triangle → Echoes → Map tracker**, y compris hors connexion. Le [compagnon HTML](https://planetsechoes.com/tracker.html) propose aussi une vue côte à côte pour l’ordinateur. Le jeu ne dépend d’aucun serveur après génération.
+Le [tracker intégré au disque](../docs/native-tracker.md) se lance à pied depuis **Triangle → Echoes → Map tracker**, y compris hors connexion. Le [compagnon HTML](https://planetsechoes.com/tracker.html?lang=fr) propose aussi une vue côte à côte pour l’ordinateur. Le jeu ne dépend d’aucun serveur après génération.
 
 ## Fichiers personnels
 

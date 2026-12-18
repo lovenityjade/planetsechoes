@@ -171,6 +171,27 @@ export function save(key,value,storage=localStorage) {
   storage.setItem("pe2."+key,JSON.stringify(value));
 }
 
+const trackerSteps=[
+  [["Import your seed","Extract your private ZIP. In the web tracker, choose Import and select tracker.json. Add maps.json for the PS1 maps. Check that the hash matches the title screen. The demo is separate from your run."],["Importe ta seed","Extrais ton ZIP privé. Dans le tracker web, clique sur Importer et sélectionne tracker.json. Ajoute maps.json pour les cartes PS1. Vérifie que le hash correspond à l’écran titre. La démo est indépendante de ta partie."]],
+  [["Explore manually","Select a numbered square to see its checks. Click a check to simulate collecting it, or toggle an item or recruit to see which routes open. Reset simulation restores the latest reading. These changes never affect your save."],["Explore manuellement","Choisis un carré numéroté pour voir ses checks. Clique sur un check pour simuler sa collecte, ou active un objet ou une recrue pour voir les accès. Annuler la simulation rétablit le dernier relevé. Ta sauvegarde reste intacte."]],
+  [["Enable live updates in DuckStation","Open the CUE from the same ZIP. Enable BIOS TTY logging and logging to file at Info level. The settings are TTYLogging = true under [BIOS], then LogToFile = true and LogLevel = Info under [Logging]."],["Active le suivi dans DuckStation","Ouvre le CUE du même ZIP. Active le journal TTY du BIOS et l’écriture du journal sur fichier au niveau Info. Les réglages sont TTYLogging = true sous [BIOS], puis LogToFile = true et LogLevel = Info sous [Logging]."]],
+  [["Connect your game","On foot, open Triangle → Echoes, turn on Web tracker and close the menu. In your browser, choose Connect emulator → Follow a local log and select DuckStation’s active .log file."],["Relie ta partie","À pied, ouvre Triangle → Echoes, active Web tracker et ferme le menu. Dans le navigateur, choisis Relier l’émulateur → Suivre un journal local et sélectionne le fichier .log actif de DuckStation."]],
+  [["Check the connection","Choose Here and walk into another room. The tracker should follow you. Updates pause in menus, battles and movies. If Last reading persists, check the hash and reopen the current log."],["Vérifie la connexion","Clique sur Ici et change de salle. Le tracker devrait te suivre. Les menus, combats et cinématiques suspendent les relevés. Si Dernier relevé persiste, vérifie le hash et rouvre le journal actif."]],
+  [["No live log option?","Use Read a saved log for a one-time snapshot or follow the local bridge guide. Keep logs, memory cards, maps and private links to yourself."],["L’option de suivi manque ?","Choisis Lire un relevé enregistré pour un relevé ponctuel ou consulte le guide de la passerelle locale. Garde tes journaux, cartes mémoire, cartes du jeu et liens privés pour toi."]]
+];
+
+export function trackerGuide(){
+  const list=el("ol","tracker-steps");
+  for(const step of trackerSteps){
+    const [title,body]=step[english?0:1];
+    list.append(el("li","",el("strong","teal",title),el("p","",body)));
+  }
+  const bridge=link("https://github.com/lovenityjade/planetsechoes/tree/main/tracker",
+    english?"Local bridge guide ↗":"Guide de la passerelle locale ↗");
+  bridge.target="_blank";bridge.rel="noopener noreferrer";
+  return el("div","tracker-guide",list,bridge);
+}
+
 const issues = [
   ["Signalements et risques","Reports and risks",[
     ["Décor abîmé après le menu","Damaged scenery after closing the menu","Un correctif restaure les textures après le tracker de cartes. Si le décor reste corrompu dans DuckStation, précise la salle, le menu ouvert, le moteur graphique et la version de l’émulateur. Joins une capture recadrée.","A fix restores textures after viewing tracker maps. If scenery stays corrupted in DuckStation, include the room, menu, renderer and emulator version. Attach a cropped screenshot."],

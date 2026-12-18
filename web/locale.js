@@ -8,7 +8,7 @@ if(["fr","en"].includes(requested)){
   preference=requested;
   try{localStorage.setItem("pe.language",requested);}catch{}
 }
-export const english=preference==="en";
+export const english=preference!=="fr";
 
 const phrases={
   "Pas de ":"Step ",
@@ -337,6 +337,7 @@ const phrases={
   "Tracker importé": "Tracker imported",
   " cartes chargées.": " maps loaded.",
   "Tracker chargé.": "Tracker loaded.",
+  "Guide du tracker web": "Web tracker guide",
   "Aide du tracker": "Tracker help",
   "Clique sur un objet, un personnage ou un boss pour tester son effet. « Annuler la simulation » rétablit immédiatement le dernier relevé réel.": "Click an item, character or boss to test its effect. Reset simulation restores the latest reading from your game.",
   "Un carré indique un groupe de checks. Choisis un carré avec un chiffre pour voir les destinations qui se partagent le même point. Depuis une salle, clique sur le nom du check pour simuler sa collecte.": "Each square groups checks. Select a numbered square to see destinations at the same point. In a room, click a check to simulate collecting it.",
@@ -818,20 +819,42 @@ if(english) {
 }
 
 export function translatePage(){
-  if(!english)return;
-  document.documentElement.lang="en";
-  document.title=msg(document.title);
-  const meta=document.querySelector('meta[name=description]');
-  if(meta)meta.content=msg(meta.content);
-  // Translate only the initial HTML, before importing any user data.
+  document.documentElement.lang=english?"en":"fr-CA";
+  if(english)return;
+  const title=document.querySelector("title[data-fr]");
+  const meta=document.querySelector('meta[name=description][data-fr]');
+  if(title)document.title=title.dataset.fr;
+  if(meta)meta.content=meta.dataset.fr;
+  // Only reverse labels used by the English HTML. Other contexts can share
+  // the same English text with different French translations.
+  const labels=[
+    "Passer au configurateur","Planet’s Echoes, accueil","♪ Musique","Générateur",
+    "Mes seeds","Catégories de réglages","Interface PS1","Nouvelle partie",
+    "Rechercher un réglage","Rechercher","Ma seed","Numéro de seed",
+    "Nouveau numéro aléatoire","Icônes de vérification","Générer le disque","Sauvegarder la seed",
+    "Exporter","Importer","réglage personnalisé","Détails",
+    "Réinitialiser","Conditions","Fermer","Guide du tracker web",
+    "Rapports","Logique","Relier l’émulateur","Déconnecter",
+    "Annuler la simulation","Monde","Ici","Changer de région",
+    "Changer de salle","Prochaine salle à faire","Carte du monde","Réduire",
+    "Revenir au zoom initial","Agrandir","Emplacements","Rechercher un lieu ou une condition",
+    "Lieu, check, clé…","Filtrer par statut","Tous les statuts","Accessibles",
+    "Restants","Bloqués","Entrées à explorer","Combats",
+    "Achats","Vus","Terminés","Filtrer par catégorie",
+    "Tous les types"
+  ];
+  const french=new Map(labels.map(key=>[phrases[key],key]));
   const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
   while(walker.nextNode()){
     const node=walker.currentNode;
     const key=node.data.trim();
-    if(key && msg(key)!==key)node.data=node.data.replace(key,()=>msg(key));
+    if(french.has(key))node.data=node.data.replace(key,()=>french.get(key));
   }
   for(const key of ["title","placeholder","aria-label"]){
-    for(const n of document.querySelectorAll("["+key+"]"))n.setAttribute(key,msg(n.getAttribute(key)));
+    for(const n of document.querySelectorAll("["+key+"]")){
+      const value=n.getAttribute(key);
+      if(french.has(value))n.setAttribute(key,french.get(value));
+    }
   }
 }
 export function changeLanguage(){

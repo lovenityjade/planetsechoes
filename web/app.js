@@ -6,7 +6,7 @@ import { assert, canonical, derive, full, issues, makeFlags, parseFlags, parseTo
   tournament, typed } from "./seed.js";
 import { clearSkin, discNumber, label, loadSkin } from "./disc.js";
 import { $, $$, actions, api, button, close, copy, dialogInit, diskSize, displaySeal, download,
-  downloadJSON, el, failure, fileJSON, heading, help, hosted, input, link, modal, notify, optionName, run, save, saved } from "./site.js";
+  downloadJSON, el, failure, fileJSON, heading, help, hosted, input, link, modal, notify, optionName, run, save, saved, trackerGuide } from "./site.js";
 import { chooseMusic, musicSource, soundConsent } from "./music.js";
 
 const randomId=()=>crypto.getRandomValues(new Uint32Array(2)).join("").slice(0,10);
@@ -222,6 +222,9 @@ function guide() {
   const section=$("#guide");
   section.replaceChildren(el("div","title-row",el("h1","",msg("Guide de vol")),button(msg("Générateur"),()=>page("generator"))),
     help(msg("Planet’s Echoes est un mode d’exploration pour les trois disques nord-américains de Final Fantasy VII sur PlayStation.")));
+  const tutorial=el("article","chapter",heading(msg("Guide du tracker web")),trackerGuide(),
+    actions(link("tracker.html",msg("Tracker")+" ↗")));
+  section.append(actions(button(msg("Guide du tracker web"),()=>tutorial.scrollIntoView())));
   const articles=[
     [msg("Préparer la partie"),msg("Choisis une difficulté puis une durée. La recherche trouve aussi les options en anglais. Une condition de victoire prend effet seulement après ton rapport au PNJ. Pour finir sans Sephiroth, choisis les éclats de la Planète et la victoire directe, puis rejoins Bugenhagen.")],
     [msg("Conserver ou partager une seed"),msg("Le JSON reprend le numéro, les règles et la version. Les flags gardent uniquement les options. Le hash et les cinq icônes servent à vérifier la partie sur l’écran titre. Le mode course masque les journaux et les aperçus sensibles. Garde le fichier de tournoi privé jusqu’à la fin de la course.")],
@@ -241,6 +244,7 @@ function guide() {
     [msg("État de l’alpha"),msg("Des générations complètes et les deux voies de victoire ont été testées sous DuckStation. Les réglages expérimentaux sont en cours d’intégration. Un disque généré et vérifié peut encore contenir un problème de gameplay. Signale-le avec le hash et les réglages, sans joindre de disque ni de BIOS.")]
   ];
   for(const [title,body] of articles)section.append(el("article","chapter",heading(title),el("p","",body)));
+  section.append(tutorial);
   section.append(actions(link("https://discord.gg/wew3qaqPbB","Discord ↗"),link("https://github.com/lovenityjade/planetsechoes",msg("Sources et crédits ↗")),button(msg("Conditions"),()=>terms())));
 }
 
