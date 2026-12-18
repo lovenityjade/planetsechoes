@@ -355,7 +355,11 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
 .alpha .buttons a{color:var(--aqua);text-decoration:underline;text-underline-offset:4px}
 .alpha .buttons .primary{margin-left:auto}
 .tools,.atlas .topnav{flex-wrap:wrap;justify-content:flex-end}
-.language{color:var(--aqua)}
+.language-switch{display:inline-flex;flex:none;background:#081432;border:1px solid var(--aqua);border-radius:7px;padding:2px;gap:2px}
+.language-switch a[lang]{display:grid;place-items:center;min-width:42px;min-height:34px;padding:0;border-radius:4px;font:700 .94rem var(--title);color:white;text-decoration:none;text-shadow:none}
+.language-switch a[lang]:hover{background:#23486c}
+.language-switch a[aria-current=true]{background:var(--aqua);color:#051737}
+.language-switch a:focus-visible{outline:2px solid white;outline-offset:2px}
 @media(max-width:950px){
  .tools,.atlas .topnav{justify-content:center;gap:8px 15px}
 }

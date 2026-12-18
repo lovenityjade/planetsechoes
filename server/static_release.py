@@ -2,7 +2,7 @@
 from pathlib import Path
 import hashlib
 import os
-import shutil
+import re
 import sys
 
 from .app import WEB, ASSETS, ROOT
@@ -14,10 +14,9 @@ def export(out:Path):
     if not out.resolve().is_relative_to(ROOT/".tmp"):
         raise ValueError("Stage under .tmp")
     out.mkdir(mode=0o755,parents=True,exist_ok=False)
-    hashes=[]
+    assets={}
     for name in sorted(ASSETS):
         src=WEB/name
-        target=out/name
         if src.resolve()!=src or not src.is_file() or src.stat().st_size>2*1024**2:
             raise ValueError(f"Unexpected asset {src}")
         data=src.read_bytes()
@@ -25,6 +24,25 @@ def export(out:Path):
             text=data.decode("utf8")
             if "<svg" in text.lower() or "data:image/png;base64,"+"iVBORw0KGgo" in text and name!="tracker.js":
                 raise ValueError("Do not embed game graphics")
+        assets[name]=data
+
+    # Give the entire module graph a common cache key, including nested imports.
+    digest=hashlib.sha256()
+    for name,data in assets.items():
+        digest.update(name.encode()+b"\0"+hashlib.sha256(data).digest())
+    version=digest.hexdigest()[:16]
+    reference=re.compile(r'"(\./)?([\w-]+\.(?:js|css))"')
+    def versioned(match):
+        prefix,name=match.groups()
+        if name not in assets:
+            raise ValueError(f"Missing static dependency {name}")
+        return f'"{prefix or ""}{name}?v={version}"'
+
+    hashes=[]
+    for name,data in assets.items():
+        target=out/name
+        if name.endswith((".html",".js")):
+            data=reference.sub(versioned,data.decode("utf8")).encode("utf8")
         target.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
         target.write_bytes(data)
         target.chmod(0o644)

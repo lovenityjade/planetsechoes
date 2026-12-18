@@ -145,13 +145,25 @@ export function save(key,value,storage=localStorage) {
 }
 
 function initAlpha(){
-  const lang=()=>button(english?"Français":"English",changeLanguage,"link language");
+  const languages=$(".language-switch");
+  const picker=languages.cloneNode(true);
+  for(const group of [languages,picker]){
+    for(const choice of group.querySelectorAll("a")){
+      const active=choice.lang===(english?"en":"fr");
+      if(active)choice.setAttribute("aria-current","true");
+      choice.addEventListener("click",event=>{
+        if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        if(!active)changeLanguage();
+      });
+    }
+  }
   const panel=el("dialog","window modal alpha");
   panel.id="alpha";
   panel.setAttribute("aria-labelledby","alpha-title");
   const title=el("h2","",english?"Public alpha":"Alpha publique");
   title.id="alpha-title";
-  const heading=el("div","title-row",title,lang());
+  const heading=el("div","title-row",title,picker);
   const tracker=!!$("#connect");
   const local=["127.0.0.1","localhost"].includes(location.hostname);
   const scope=tracker?
@@ -175,7 +187,7 @@ function initAlpha(){
   const header=$(".tools")||$(".topnav");
   const reportButton=button(report,open,"link");
   reportButton.id="report-bug";
-  header.append(reportButton,lang());
+  header.append(reportButton);
   const key="pe.alpha."+C.version;
   panel.addEventListener("close",()=>{try{sessionStorage.setItem(key,"seen");}catch{}});
   let seen=false;

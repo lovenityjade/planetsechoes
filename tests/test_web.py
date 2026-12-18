@@ -444,11 +444,16 @@ def test_public_alpha_and_language(tab):
     p.goto(url)
     p.locator("#alpha[open]").wait_for()
     assert "Alpha publique" in p.locator("#alpha").inner_text()
-    assert p.locator("#alpha a").first.get_attribute("href").endswith("issues/new?template=bug_report.yml")
+    for page in ("","tracker.html"):
+        html=p.request.get(url+page).text()
+        for code in ("fr","en"):
+            assert f'href="?lang={code}"' in html
+    assert p.locator("#alpha .language-switch a[aria-current]").inner_text()=="FR"
+    assert p.locator("#alpha a[target]").first.get_attribute("href").endswith("issues/new?template=bug_report.yml")
     assert p.locator("#alpha a").last.get_attribute("href")=="https://discord.gg/wew3qaqPbB"
     p.locator("#validation.good").wait_for()
     before=p.locator("#hash").inner_text()
-    p.locator("#alpha .language").click()
+    p.locator("#alpha .language-switch [lang=en]").click()
     p.locator("html[lang=en] #alpha[open]").wait_for()
     assert "Public alpha" in p.locator("#alpha").inner_text()
     p.locator("#alpha-continue").click()
@@ -468,7 +473,7 @@ def test_public_alpha_and_language(tab):
     p.locator("#report-bug").click()
     assert "Report a bug" in p.locator("#alpha").inner_text()
     p.keyboard.press("Escape")
-    p.locator(".topnav .language").click()
+    p.locator(".topnav .language-switch [lang=fr]").click()
     p.locator('html[lang="fr-CA"] #connect').wait_for()
     assert p.locator("#connect").inner_text()=="Relier l’émulateur"
 
