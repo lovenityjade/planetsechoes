@@ -31,6 +31,10 @@ The physical console reloaded the saved Beginner / Sprint configuration, verifie
 
 The next private package added read-only verification of existing discs. PKG SHA-256 `62df3a8857c87c5e2b5723a2048f668dee1d8d97611f49148f3496ba19fe9a39`. The application validates the full CUE and displays the BIN hash locally. A wrong CUE or malformed identifier is rejected. The PS3-supplied originals and generated disc were never sent to the service.
 
+On the physical console, 03c checked the disc made by 03b. The CUE passed exact comparison and all 64 SHA-256 digits matched the Linux reference above. The PS3 mounted the BIN, displayed the A5412E88 title seal and accepted New Game and Skip. The pilot enabled world flight. Landing at Kalm and collecting an X-Potion advanced the in-game tracker to 1/264.
+
+With no internal card assigned the game paused Auto Save and allowed play to continue. Rescue returned the party to the Highwind. After assigning the existing PS1 card to slot 1 and retrying through Echoes, the game wrote file 15 into a free block. The existing occupied block retained its original digest. After PS3 Reset Game, Continue selected file 15 on card 1. Loading it returned to the Highwind with A5412E88, 1/264 checks and Auto Save on. This was a game restart, not a power cycle. The 03c staging tree contained 440 files including the runtime, application, licenses, UI resources and certificate bundle. No disc image or memory card was staged.
+
 ### Regression runs on Gaming-PC
 
 The general suite passed 449 tests with 58 environment-dependent skips. The overlapping private runs covered the skipped groups with local US tracks (52 passed), Chromium and the remaining game integrations (238 passed, one DuckStation scenario skipped). The separate `test_duckstation_bridge` run then passed with the private emulator enabled. Do not add the totals. Most of these checks preceded the room progress change. The bridge test confirms the first tracked Kalm pickup and manual Sector 5 Key simulation in the desktop companion. The app is independent of that companion.
@@ -49,4 +53,4 @@ python tests/traverse.py "$BASE" fresh-win --witness
 
 ## Open release checks
 
-Verify the completed physical disc, console boot, gameplay, progression and memory-card recovery. Test physical controller input, insufficient space, interruptions, retry, invalid media and offline behavior. Review bilingual text fitting, the elapsed time on hardware and the package contents. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
+Generate a fresh disc on the final package and test longer routes on hardware. Test physical controller input, insufficient space, interruptions, retry, invalid media and offline behavior. Review bilingual text fitting, the elapsed time on hardware and the package contents. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.

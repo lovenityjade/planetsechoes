@@ -12,8 +12,9 @@ This is a private test build. Keep the three US MODE2/2352 tracks in `/dev_hdd0/
 4. On the home page Square rolls a new number. In the seed editor select a position with Up or Down, change the character with Left or Right, truncate with Square and confirm with Cross. Circle abandons edits.
 5. Save a copy in a free slot, or use Start from the home page. Load restores the PE2 seed and rules. The 32 JSON slots under `/dev_hdd0/PECHOES` can contain private tournament settings. Never share a race file until authorized.
 6. Choose Create disc and confirm. The completed BIN and CUE are written to PSXISO. Existing outputs block regeneration. Circle requests cancellation between stages. A network failure does not trigger a disc upload.
-
 7. **Create disc → Check a disc** reads the selected generated BIN locally, validates the CUE contents and displays the SHA-256 in four groups of 16 hexadecimal digits. Concatenate the four groups to compare with a trusted reference. This operation requires no network access and never edits the disc. A matching CUE only confirms the track declaration.
+
+8. Before playing, assign a PS1 internal memory card to **Slot 1** in the PS3 menu. Check for the small **1** next to the card name. Leave a block free for file 15. If you see **Auto Save paused**, check the assignment, return to **Triangle → Echoes → Auto Save**, turn it back on and return to the Highwind. Wait for the write to finish before quitting.
 
 See [private validation](VALIDATION.md) for tested versions, real hardware observations and remaining checks.
 
