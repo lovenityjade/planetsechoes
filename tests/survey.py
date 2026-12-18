@@ -7,7 +7,7 @@ import argparse,json,re,subprocess,sys
 from pathlib import Path
 from engine.plan import generate
 from engine.settings import parse_envelope
-from engine.rooms import fields
+from engine.rooms import borders,fields
 from retro import ROOT
 
 def main():
@@ -37,12 +37,18 @@ def main():
         events=[json.loads(v) for v in out.read_text().splitlines() if v.startswith('{"action":')]
         event=events[-1] if events else {}
         visited={v["room"] for v in events if v["action"]=="enter"}
+        local={n for n,_ in fields(area,plan.o)}
+        required=set(local)
+        if not a.quick:
+            for n,m in borders(plan.routes,plan.o):
+                if n in local:required.add(m)
+                if m in local:required.add(n)
         ok=(result.returncode==0 and event.get("action")=="complete" and
-            visited=={n for n,_ in fields(area,plan.o)} and not event["missed"])
+            visited==required and not event["missed"] and event["fields"]==len(local))
         if ok:
             for name in summary:summary[name]+=event[name]
         else:failed.append(area)
-        print(json.dumps(dict(area=area,ok=ok,count=len(visited),room=event.get("room"),
+        print(json.dumps(dict(area=area,ok=ok,count=len(visited&local),room=event.get("room"),
                   error="" if ok else (err.read_text().splitlines() or ["incomplete"])[-1],**summary)),flush=True)
     print(json.dumps(dict(areas=len(areas),failed=failed,**summary)),flush=True)
     if failed:raise SystemExit(1)

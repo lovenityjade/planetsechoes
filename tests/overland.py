@@ -9,7 +9,7 @@ from pathlib import Path
 from collections import deque
 from typing import NamedTuple
 from engine.data import AREAS
-from engine.rooms import locations,entry,original,walk,neighbors
+from engine.rooms import borders,locations,entry,original,walk,neighbors
 from engine.dungeons import COPIES
 from engine.plan import generate
 from engine.settings import parse_envelope
@@ -279,6 +279,7 @@ class Walk:
             xyz=self.read(self.triggers()+548+16*i,"3i")
             t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
             self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
+            self.crossed.add((n,i+1))
         self.g.shot("door-"+str(n)+"-"+str(target))
         self.g.run(3,"Square")
         if n in LIFTS and rows:
@@ -297,7 +298,12 @@ class Walk:
             self.wait_for(target)
             if rows and n not in LIFTS:
                 expected=opening.landing
-                assert root(self.mesh(),self.entity(self.player())[3])==root(self.mesh(),expected),(n,target,expected)
+                arrived=self.entity(self.player())[3]
+                assert root(self.mesh(),arrived)==root(self.mesh(),expected),(n,target,expected)
+                from psx.footholds import DOOR_LADDERS
+                if (target,n) in DOOR_LADDERS:
+                    assert arrived==expected,(n,target,expected,arrived)
+                    self.event("climbed",source=n,triangle=arrived)
         else:
             self.g.run(380)
             assert self.read(0xa0000,"I")==0x2057454e
@@ -334,11 +340,50 @@ class Walk:
         self.steps("Triangle 160 Up Up Circle 210 @echoes Up Circle 44 @rescue Circle 1040")
         self.wait_for(72)
 
+def refused(g,areas):
+    """Test missing keys without leaving the field, then walk back out."""
+    g.start()
+    g.pilot()
+    connected=borders(g.plan.routes,g.plan.o)
+    denied=[]
+    def has(key):
+        bank,index,b=st.OWN[key]
+        return g.read(0x9c6e4+st.offset(bank,index))&(1<<b)
+    for k in areas:
+        src=entry(k,g.plan.o)
+        g.fly(k)
+        room=src
+        count=0
+        for n,dest in [*connected,*[(m,n) for n,m in connected]]:
+            if g.rooms[n]!=k:continue
+            access=g.plan.routes[g.rooms[dest]]
+            if access.open({v for v in access.needs if has(v)}):continue
+            for step in walk(k,room,n,g.plan.o):g.door(step)
+            room=n
+            rows=g.openings()
+            opening=g.passage([q for q in rows if q.target==dest],rows)
+            g.approach(opening)
+            before=g.entity(g.player())
+            g.press("Square",80)
+            g.g.shot("locked-"+str(n)+"-"+str(dest))
+            assert g.window()==6 and g.room()==n,(n,dest,g.room(),g.window())
+            g.press(delay=95)
+            assert not g.window() and not g.read(0x9ac26)
+            assert g.room()==n and g.entity(g.player())==before
+            denied.append((n,dest))
+            g.event("refused",target=dest)
+            count+=1
+        assert count,k
+        for step in walk(k,room,src,g.plan.o):g.door(step)
+        g.door(0)
+    g.event("complete",denied=denied,areas=len(areas))
+
 def survey(g,areas,actors,*,all_paths=False):
     g.start()
     g.pilot()
     missed=[]
     seen=set()
+    expected=set()
     def visit(k,room):
         seen.add(room)
         g.g.shot("area-"+str(room))
@@ -353,6 +398,9 @@ def survey(g,areas,actors,*,all_paths=False):
                     g.event("miss",actor=i,error=str(e))
                     g.g.shot(f"miss-{room}-{i}")
         if all_paths:
+            openings=g.openings()
+            if openings:expected.update((room,p.index) for p in openings if p.target!=-1)
+            else:expected.update((room,i) for i,n in enumerate(paths.links(g.plan,room,k),1) if n!=-1)
             # Visit every local crossing and its reverse, including dead
             # ends that contain no progression item and optional ladders.
             for p in g.openings():
@@ -373,13 +421,20 @@ def survey(g,areas,actors,*,all_paths=False):
                 for dest in paths.links(g.plan,room,k):
                     g.door(dest)
                     g.door(room)
+            if room in paths.OUTDOORS and room!=entry(k,g.plan.o) and original(g.plan.o):
+                # Prove that every secondary exit returns to the Highwind
+                # too, then fly back and walk to the same room.
+                g.door(0)
+                g.fly(k)
+                for dest in walk(k,entry(k,g.plan.o),room,g.plan.o):g.door(dest)
     for k in areas:
         g.fly(k)
         visit(k,entry(k,g.plan.o))
         assert set(neighbors(k,g.plan.o))<=seen
         g.door(0)
-    g.event("complete",missed=missed,areas=len(areas),paths=len(g.crossed),
-            steps=sum(v["action"]=="cross" for v in g.trace),fields=len({v["room"] for v in g.trace if v["action"]=="enter"}),
+    assert not (expected-g.crossed),sorted(expected-g.crossed)
+    g.event("complete",missed=missed,areas=len(areas),paths=sum(n in seen for n,i in g.crossed),
+            steps=sum(v["action"]=="cross" for v in g.trace),fields=len(seen),
             interactions=sum(v["action"]=="nearby" for v in g.trace))
     assert not missed
 
@@ -425,6 +480,7 @@ def main():
     a.add_argument("profile")
     a.add_argument("--verbose",action="store_true")
     a.add_argument("--survey",help="all or comma-separated area keys")
+    a.add_argument("--refused",help="comma-separated open regions with adjacent locked doors")
     a.add_argument("--approach",action="store_true")
     a.add_argument("--all-paths",action="store_true")
     a.add_argument("--walk-out",action="store_true")
@@ -437,7 +493,8 @@ def main():
         core=Probe(base,args.profile)
         try:
             w=Walk(core,plan,disc,args.verbose)
-            if args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths)
+            if args.refused:refused(w,args.refused.split(","))
+            elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths)
             else:shards(w,rescue=not args.walk_out)
         except Exception:
             core.shot("stopped")

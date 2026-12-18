@@ -356,6 +356,9 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
           +setb(3,219,level)+setb(3,225,level))
     if room==489 and p.o["date"]:init+=st.invoke(11)
     s.emit(wait(5))
+    if floor:
+        from .passages import arrivals
+        s.emit(arrivals(floor.rows,paths.REQUEST))
     route=p.routes[key]
     if not route.shortcut:actions.gate(s,route.needs,"home")
     with s.test(st.VISITED[key],False):

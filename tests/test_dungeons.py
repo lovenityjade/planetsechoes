@@ -9,7 +9,7 @@ from engine.data import AREAS
 from engine.dungeons import TRAILS,TRANSIT,COPIES
 from engine.logic import checks_for
 from engine.plan import generate
-from engine.rooms import entry,fields,locations,neighbors,original,title,walk,contact
+from engine.rooms import borders,entry,fields,locations,neighbors,original,title,walk,contact
 from engine.settings import (DIFFICULTIES,LENGTHS,Invalid,envelope,parse_envelope,flags,
                              parse_flags,preset,typed)
 from psx.ff7.ff7text import encode
@@ -71,6 +71,22 @@ def test_every_room_reachable_both_ways_from_world(mode):
             if n!=start:
                 assert walk(k,start,n,p.o)[-1]==n
                 assert walk(k,n,start,p.o)[-1]==start
+
+def test_adjacent_regions_keep_their_gates_and_disappear_with_shuffle():
+    p=generate("Doorways",{"entrances":"Vanilla"})
+    linked=set(borders(p.routes,p.o))
+    assert len(linked)==18 and {(300,301),(224,227),(534,546),(695,700)}<=linked
+    where=locations(p.routes,p.o)
+    for src,dst in linked:
+        assert where[src]!=where[dst]
+        assert not (src in neighbors(where[dst],p.o) or dst in neighbors(where[src],p.o))
+    for settings in ({"entrances":"All"},{"entrances":"Towns"},{"dungeon_layout":"Compact"}):
+        alt=generate("Doorways",settings)
+        assert not borders(alt.routes,alt.o)
+    for settings in ({"exclude":["basement"]},{"exclude":["nibel"]},
+                     {"plando":{"entrances":{"basement":"fort","fort":"basement"}}}):
+        alt=generate("Doorways",settings)
+        assert set(borders(alt.routes,alt.o))==linked-{(300,301)}
 
 def test_crater_forks_basement_and_entrance_exclusions():
     p=generate("Explore",{"exclude":["tower","mine"],"goals":["heart"]})

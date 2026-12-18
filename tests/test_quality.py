@@ -90,7 +90,8 @@ def test_physical_safety_is_independent_of_rescue(monkeypatch):
         with pytest.raises(ValueError,match="arrow"):audit(t,p)
 
 @pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="private US disc required")
-def test_original_passage_corruption_is_rejected(monkeypatch):
+@pytest.mark.parametrize("entrances",["Decoupled","Vanilla"])
+def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
     import struct
     from psx import world,passages
     from psx.disc import Disc
@@ -100,7 +101,7 @@ def test_original_passage_corruption_is_rejected(monkeypatch):
     from psx.terrain import Terrain
     from psx.vm import jump
     from engine.rooms import locations
-    p=generate("Layers",dict(goals=["shards"],entrances="Decoupled",keycards="Separate",
+    p=generate("Layers",dict(goals=["shards"],entrances=entrances,keycards="Separate",
         character_gating=True,sephiroth=True,remember_cursor=True))
     with Disc(".tmp/pristine/ff7-3.bin") as disc:
         from psx.outfits import flashback
@@ -116,6 +117,37 @@ def test_original_passage_corruption_is_rejected(monkeypatch):
             idx=[i for i,c in enumerate(p.checks) if c.area==key]
             world.destination(l,t,p,n,key,idx,cast,songs)
         assert audit(t,p)["fields"]==len(locations(p.routes,p.o))+2
+        if entrances=="Vanilla":
+            from psx import state
+            from psx.safety import check_room,routed
+            world_table=t.world_table(p.routes)
+            for wm,room in ((4,350),(5,349),(10,79),(14,458),(15,450),(26,629),
+                            (44,311),(46,313),(57,626),(58,630),(64,682)):
+                assert t.foot_exit(room,t.locations[room])==wm
+                for i in (0,1):
+                    assert struct.unpack_from("<H",world_table,(2*wm-2+i)*12+6)[0]==room
+                if t.entry(t.locations[room])!=room and room in t.floors:
+                    door=next(p for p in t.floors[room].rows if p.target==0)
+                    x,y,z,tri=door.point
+                    assert struct.unpack_from("<hhh",world_table,24*(wm-1))==(x,y,tri)
+            for n,dest,key in [(300,301,"Basement Key"),(534,546,"Mythril"),
+                               (654,658,"Snowboard"),(654,658,"Glacier Map")]:
+                row=next(p for p in t.floors[n].rows if p.target==dest)
+                program=l[n].scripts[0,0]
+                branch=routed(program,row.index,n)
+                bank,idx,b=state.OWN[key]
+                pos=len(program)-len(branch)+branch.index(bytes((0x15,bank<<4,idx,b,10)))
+                for at,error in ((pos+2,"requirement"),(pos+21,"control")):
+                    with monkeypatch.context() as m:
+                        damaged=bytearray(program)
+                        damaged[at]^=1
+                        m.setitem(l[n].scripts,(0,0),bytes(damaged))
+                        with pytest.raises(ValueError,match=error):check_room(t,n)
+        else:
+            assert not any(p.target==301 for p in t.floors[300].rows)
+            for route in p.routes.values():
+                wm=t.foot.get(route.origin)
+                if wm:assert t.foot_exit(t.entry(route.target),route.target)==wm
         floor=t.floors[749]
         lanes=[v for v in floor.rows if v.target==750]
         assert len(lanes)==5 and len({v.arrival() for v in lanes})==5
@@ -134,6 +166,18 @@ def test_original_passage_corruption_is_rejected(monkeypatch):
             with monkeypatch.context() as m:
                 m.setitem(l[355].scripts,(actor,4),b"\0")
                 with pytest.raises(ValueError,match="leader movement"):audit(t,p)
+        # The bottom of a transfer ladder can be offscreen. The field
+        # must finish climbing onto a visible triangle before releasing input.
+        from psx.paths import REQUEST
+        for n,dest in ((164,167),(166,168),(166,169)):
+            step=next(p for p in t.floors[n].rows if p.target==dest)
+            assert step.hidden and step.mate.arrival()[3]==step.hidden[3]
+            assert step.point[3] in t.meshes[n].view
+            with monkeypatch.context() as m:
+                scripts=l[n].scripts
+                start=passages.arrivals(t.floors[n].rows,REQUEST)
+                m.setitem(scripts,(0,0),scripts[0,0].replace(start,bytes(len(start))))
+                with pytest.raises(ValueError,match="entrance climb"):audit(t,p)
         raw=l[604].map.sections[4]
         off=struct.unpack_from("<H",raw,740+passages.HEADER.size)[0]
         raw[740+off+4]^=1

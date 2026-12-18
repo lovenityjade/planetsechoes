@@ -8,9 +8,10 @@ import struct
 from collections import defaultdict
 from engine.data import AREAS
 from engine.goals import GOALS
+from engine.rooms import borders
 from engine.quality import verify
 from . import menus, paths, state as st
-from .vm import jump, setb, bit
+from .vm import jump, setb, setw, bit
 
 def closure(start,edges):
     seen={start}
@@ -51,7 +52,7 @@ def floors(t,n,tri):
     Intermediate jump frames never grant control. The only walkmesh edge
     added for a sequence is the one from its first to its last triangle.
     """
-    from .passages import HEADER,ACTION,MAGIC,CLIMB,root
+    from .passages import HEADER,ACTION,MAGIC,CLIMB,root,arrivals
     area=t.floors[n]
     mesh=area.mesh
     field=mesh.field
@@ -70,6 +71,7 @@ def floors(t,n,tri):
         require(k in mesh.view and mesh.area[k] and mesh.visible((x,y,k,0)),n,"invisible landing")
     seen=set()
     require(len(area.rows)==len(t.doors[n]),n,"wrong number of exits")
+    require(arrivals(area.rows,paths.REQUEST) in field.scripts[0,0],n,"missing entrance climb")
     for group,rows in pages.items():
         off=offsets[group]
         first,size,_=struct.unpack_from("<BBH",extra,off)
@@ -83,27 +85,49 @@ def floors(t,n,tri):
             require(extra[pos:pos+ACTION.size]==p.record(),n,"invalid passage record")
             check_point(p.point)
             if not p.motion:continue
-            require(p.target==n and p.mate.mate is p and p.mate in area.rows,n,"one-way crossing")
+            if p.hidden:
+                require(p.target!=n and len(p.via)==1 and p.mate.mate is p,n,"invalid ladder transfer")
+                x,y,z,k=p.hidden
+                require(mesh.area[k] and (x,y,z)==mesh.centers[k],n,"bad ladder endpoint")
+            else:require(p.target==n and p.mate.mate is p and p.mate in area.rows,n,"one-way crossing")
             require(routed(field.scripts[0,0],index,n).startswith(CLIMB),n,"missing movement request")
             start=p.point
             for q,facing in p.via:
-                check_point(q)
+                if q!=p.hidden:check_point(q)
                 if facing is not None:
                     require(abs(q[2]-start[2])>=12,n,"short ladder")
                 start=q
-            require(start==p.mate.point,n,"wrong crossing endpoint")
-            test=bytes((0x15,0x50,paths.REQUEST,index,0))
+            require(start==(p.hidden or p.mate.point),n,"wrong crossing endpoint")
             for hero in [*range(1,10),*([field.ev.numModels] if t.options["sephiroth"] else [])]:
                 body=field.scripts.get((hero,4),b"")
-                k=body.find(test)
-                require(k>=0 and any(body[k+7:].startswith(p.move(anim)) for anim in (1,3)),
-                        n,"missing leader movement")
-            graph[p.point[3]].add(start[3])
+                for entering in ((False,True) if p.hidden else (False,)):
+                    test=bytes((0x15,0x50,paths.REQUEST,255-index if entering else index,0))
+                    k=body.find(test)
+                    require(k>=0 and any(body[k+7:].startswith(p.move(anim,entering=entering)) for anim in (1,3)),
+                            n,"missing leader movement")
+            if not p.hidden:graph[p.point[3]].add(start[3])
     require(len(seen)==len(area.rows),n,"missing floor")
     return graph
 
+def guarded_exit(program,branch,room,route):
+    """Read back every access check and its refusal branch from the field VM."""
+    if route.shortcut:return branch
+    resume=setb(5,239,0)+b"\x33\x00\x4a\x00"+setw(4,st.LAST_ROOM,room)
+    for key in route.needs:
+        bank,index,b=st.OWN[key]
+        test=bytes((0x15,bank<<4,index,b,10))
+        require(branch.startswith(test) and len(branch)>=23,room,"missing entrance requirement")
+        end=5+struct.unpack_from("<H",branch,5)[0]
+        # WINDOW, MESSAGE and a backward jump to the local control loop.
+        require(end==23 and branch[7]==0x50 and branch[17]==0x40 and branch[20]==0x13,
+                room,"invalid refusal branch")
+        target=len(program)-len(branch)+20-struct.unpack_from("<H",branch,21)[0]
+        require(target>=0 and program.startswith(resume,target),room,"no control after refused passage")
+        branch=branch[end:]
+    return branch
+
 def check_room(t,n):
-    from .passages import PANEL,group_for
+    from .passages import PANEL,group_for,CLIMB
     mesh=t.meshes[n]
     field=mesh.field
     room,x,y,tri,face=t.points[n]
@@ -145,7 +169,10 @@ def check_room(t,n):
             require(area and area.rows[j].motion,n,"unexpected loop")
         elif target>0:
             landing=area.rows[j].arrival() if area else t.points[target]
-            require(target in t.doors and branch.startswith(jump(*landing)),n,"absent exit command")
+            if area and t.locations[n]!=t.locations[target]:
+                branch=guarded_exit(program,branch,n,t.routes[t.locations[target]])
+            motion=CLIMB if area and area.rows[j].hidden else b""
+            require(target in t.doors and branch.startswith(motion+jump(*landing)),n,"absent exit command")
             if area:
                 mate=area.rows[j].mate
                 require(mate in t.floors[target].rows and
@@ -165,8 +192,21 @@ def audit(t,p):
     result=verify(p)
     require(set(t.doors)==set(t.locations)|{72,74}==set(t.actors),0,"uncompiled room")
     graph={n:check_room(t,n) for n in t.doors}
+    actual={(n,dest) for n,key in t.locations.items() for dest in graph[n]
+            if dest and t.locations[dest]!=key}
+    expected=set(borders(p.routes,p.o))
+    require(actual==expected|{(b,a) for a,b in expected},0,"incorrect inter-area passages")
+    # Even with all the optional inter-area doors locked, local exploration
+    # must work and every room needs a way back to the world.
+    for n,key in t.locations.items():
+        graph[n]=[dest for dest in graph[n] if not dest or t.locations[dest]==key]
     graph[0]=[t.entry(k) for k in p.routes]
-    require(closure(0,graph)==set(t.locations)|{0},0,"unreachable room")
+    reachable=set(t.locations)|{0}
+    require(closure(0,graph)==reachable,0,"unreachable room")
+    incoming=defaultdict(set)
+    for n,exits in graph.items():
+        for dest in exits:incoming[dest].add(n)
+    require(closure(0,incoming)==reachable,0,"no independent way back")
     require(graph[72]==[74] and graph[74]==[72] and "pilot" in t.actors[72],72,"crew or pilot missing")
     for k in p.routes:
         room=t.entry(k)

@@ -13,7 +13,7 @@ COPIES={101:116,102:121,103:587,104:481,105:406,106:408,107:133,108:134,109:135,
 
 # Land on the approach, including when entering on foot or via a shuffled gate.
 # The shop, mission and recruitment checks remain at their own physical rooms.
-ENTRIES={"fort":353,"reactor":101,"market":194,"raid":732,"basement":301,
+ENTRIES={"fort":353,"reactor":101,"market":194,"raid":732,"basement":301,"underwater":417,
          "forest":622,"maze":700,"crater":744,"pagoda":103}
 
 # Intermediate rooms, mapped to short unique names for the PS1 exit prompts.
@@ -124,6 +124,22 @@ RENAMED={117:"Station",120:"Security doors",127:"Reactor bridge",227:"Forecourt"
          520:"Shop loft",653:"Inn basement",588:"Temple entry",589:"Shrine",609:"Clock passage",
          612:"Mural",620:"Plant trail",621:"Treetops",622:"Forest gate",623:"Clearing",
          631:"Shell house",644:"Water curtain",745:"Cave entrance",752:"Right fork"}
+
+# Foot connections where the game's regions touch. Each end still uses
+# its region's requirements. Keep these separate from the local trails
+# so no area ever depends on crossing an excluded region to get home.
+BORDERS=(
+    (139,146),          # Train to the Sector 7 station
+    (146,156),(156,192),(172,191),
+    (224,227),          # Upper wall to the Shinra forecourt, past the FMV
+    (395,417),          # Junon reactor lift
+    (457,496),(504,471),(460,728),  # Ropeway, prison chute and coal train
+    (534,546),          # Sealed door above the Cave of the Gi
+    (300,301),          # Mansion staircase
+    (579,592),(587,586),
+    (631,645),(642,644),
+    (654,658),(682,686),(695,700),  # Snow route to the Whirlwind Maze
+)
 
 # Independent trails share vertices. Switches, timers, plot gates and
 # one-way falls are replaced by reversible passages at their physical site.

@@ -20,7 +20,7 @@ LANDINGS={
 
 # Walkable floor sometimes lies underneath an opaque foreground layer
 # (bar furniture, the wall around an exit or an overhanging rock).
-OCCLUDED={330:{2}}
+OCCLUDED={330:{2},336:{16}}
 # In these views the automatic point either lies behind a foreground
 # sprite or below the camera. Each override is a walkable triangle.
 TREASURES={205:10,322:14,344:8,546:44,557:22,589:116,604:89,660:0,752:28,761:277}
@@ -138,12 +138,15 @@ def marker(field,point,idx=0):
     struct.pack_into("<4i",data,548+16*idx,x,y,z,2)
     field.map.sections[4]=data
 
-def origin_fields():
+def origin_fields(*,expanded=False):
     original={room:a.id for a in AREAS.values() for room,_ in a.rooms}
     original.update({previous:original[current] for current,previous in TREASURE_IDS.items()})
     original.update({70:None,71:None,72:None,451:"corel",551:"rocket",574:"wutai",572:"wutai",
                      573:"wutai",441:"costa",347:"weapons",654:"snow",626:"capital",629:"capital",
                      744:"crater",439:"junon",85:"islands",84:"islands",682:"glacier",348:"farm"})
+    # Coral Valley leads back to Bone Village on foot. The compact
+    # layout has no 626 and historically used the Capital for this slot.
+    if expanded:original[626]="bone"
     return original
 
 class Terrain:
@@ -158,16 +161,19 @@ class Terrain:
         self.meshes={}
         self.world=[]
         self.foot={}
+        self.outside={}
         self.doors={}
         self.actors={}
         self.markers={}
         incoming=defaultdict(list)
         binary=layout.d.read("WORLD/FIELD.TBL")
-        originals=origin_fields()
+        originals=origin_fields(expanded=layout.expanded)
         for i in range(128):
             x,y,t,dest,face=struct.unpack_from("<hhhHB",binary,12*i)
             self.world.append(dest)
-            if dest and originals.get(dest):self.foot.setdefault(originals[dest],i//2+1)
+            if dest and originals.get(dest):
+                self.foot.setdefault(originals[dest],i//2+1)
+                self.outside.setdefault(dest,i//2+1)
             if dest:incoming[dest].append((x,y,t,face))
         for room in self.locations:
             field=layout[room]
@@ -206,15 +212,32 @@ class Terrain:
                 exit_links[target]=self.points[self.entry(dest)]
         connect(self.layout[room],inside,exit_links)
 
+    def foot_exit(self,room,key):
+        origin=self.routes[key].origin
+        if original(self.options) and self.options["entrances"]=="Vanilla" and origin==key:
+            return self.outside.get(room,self.foot.get(origin))
+        return self.foot.get(origin)
+
     def world_table(self,routes):
+        from .footholds import OUTDOORS
         source_to_target={r.origin:r.target for r in routes.values()}
-        original=origin_fields()
+        full=original(self.options)
+        origins=origin_fields(expanded=full)
         out=bytearray()
         for k,dest in enumerate(self.world):
             if not dest:dest=self.world[k^1]
-            origin=original.get(dest)
+            origin=origins.get(dest)
             target=source_to_target.get(origin)
             number,x,y,t,face=DECK if target is None else self.points[self.entry(target)]
+            if (full and self.options["entrances"]=="Vanilla" and target and origin==target
+                    and dest in OUTDOORS and self.locations.get(dest)==target):
+                # Enter from the side the player actually approached.
+                # Never land on a secondary screen in a shuffled region.
+                number,x,y,t,face=self.points[dest]
+                if dest in self.floors:
+                    portal=next(p for p in self.floors[dest].rows if p.target==0)
+                    x,y,_,t=portal.point
+                    face=portal.facing
             out.extend(struct.pack("<hhhH4B",x,y,t,number,face,face,face,face))
         return bytes(out)
 

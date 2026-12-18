@@ -10,13 +10,13 @@ import math
 import struct
 
 from engine.dungeons import COPIES,TRAILS
-from engine.rooms import neighbors,title
+from engine.rooms import borders,neighbors,title
 from . import atlas
 from .ff7.field import instructionSize
 from .ff7.ff7text import encode
 from .terrain import gates
-from .footholds import STEPS,LANDINGS,OUTDOORS,CHAINS
-from .vm import Script,u16
+from .footholds import STEPS,LANDINGS,OUTDOORS,CHAINS,DOOR_LADDERS
+from .vm import Script,u16,setb
 
 MAGIC=b"PEXT"
 HEADER=struct.Struct("<4sHH")
@@ -38,11 +38,12 @@ class Port:
     mate:object=None
     index:int=0
     via:tuple=()
+    hidden:tuple=()
     def pair(self,other):
         self.mate=other
         other.mate=self
     def arrival(self):
-        x,y,_,tri=self.mate.point
+        x,y,_,tri=self.mate.hidden or self.mate.point
         return self.target,x,y,tri,self.mate.facing
     def record(self):
         text=encode("☐ "+self.label,True,False)
@@ -51,7 +52,8 @@ class Port:
         return ACTION.pack(text,0x7fff,self.radius,0x4550,x,y,z,2 if self.target in (WORLD,BACK) else 1,
                            tri,self.target,self.mate.point[3] if self.mate else 0,
                            self.mate.index if self.mate else 0)
-    def move(self,anim):
+    def move(self,anim,*,entering=False):
+        if entering:return self.segment(self.hidden,self.point,self.via[0][1],anim)
         body=bytearray()
         start=self.point
         for end,face in self.via:
@@ -68,12 +70,25 @@ class Port:
         direction=round(math.atan2(x-start[0],start[1]-y)*128/math.pi)%256
         return bytes((0xb3,0,direction,0xc0,0,0))+u16(x)+u16(y)+u16(i)+u16(steps)
 
+def arrivals(rows,request):
+    """Finish a transfer ladder before giving control back to the player."""
+    from .state import LAST_ROOM
+    s=Script([])
+    for p in rows:
+        if not p.hidden:continue
+        with s.word(4,LAST_ROOM,0,p.target):
+            s.emit(0x33,1,0x4a,1,setb(5,request,255-p.index),CLIMB,setb(5,request,0))
+    return s.build()
+
 def movement(field,rows,request,*,guest=False,climbers=()):
     for anim in (1,3):
         script=Script(field.text)
         for p in rows:
             if p.motion:
                 with script.when(5,request,0,p.index):script.emit(p.move(anim))
+                if p.hidden:
+                    if 255-p.index<=len(rows):raise ValueError("Transfer index collision")
+                    with script.when(5,request,0,255-p.index):script.emit(p.move(anim,entering=True))
         if not script.buf:return
         body=script.build()
         for model in range(9):
@@ -246,6 +261,12 @@ class Floor:
             high.via=tuple(reversed(tuple(zip(points,faces))))
 
     def edge(self,dest,here,loc):
+        if (self.n,dest) in DOOR_LADDERS:
+            top,bottom,face=DOOR_LADDERS[self.n,dest]
+            p=self.marker(dest,tri=top,motion="ladder",face=face)
+            p.hidden=(*self.mesh.centers[bottom],bottom)
+            p.via=((p.hidden,face),)
+            return p
         if self.n in LIFTS:
             if not self.rows:self.marker(PANEL,label="Lift controls")
             return self.rows[0]
@@ -317,6 +338,14 @@ class Floor:
 def connect(t):
     """Bind endpoints in both directions before overwriting any PS1 scripts."""
     floors={n:Floor(t,n) for n,key in t.locations.items() if key in TRAILS}
+    def pair(n,target):
+        a,b=floors[n],floors[target]
+        for (left,l),(right,r) in lane_pairs(a.mesh,b.mesh,a.exits(target),b.exits(n)):
+            x=a.edge(target,left,r)
+            y=b.edge(n,right,l)
+            if n in LIFTS:a.panels[target]=y;y.mate=x
+            elif target in LIFTS:b.panels[n]=x;x.mate=y
+            else:x.pair(y)
     for key,route in t.routes.items():
         if key not in TRAILS:continue
         entry=t.entry(key)
@@ -328,13 +357,8 @@ def connect(t):
                 a.marker(WORLD,world)
                 if n==entry and route.back not in ("Highwind",key):a.marker(BACK)
             for target in targets:
-                if n>target:continue
-                b=floors[target]
-                for (left,l),(right,r) in lane_pairs(a.mesh,b.mesh,a.exits(target),b.exits(n)):
-                    x=a.edge(target,left,r)
-                    y=b.edge(n,right,l)
-                    if n in LIFTS:a.panels[target]=y;y.mate=x
-                    elif target in LIFTS:b.panels[n]=x;x.mate=y
-                    else:x.pair(y)
+                if n<target:pair(n,target)
+    # Reserve the old local arrows first, including those on short ledges.
+    for n,target in borders(t.routes,t.options):pair(n,target)
     for floor in floors.values():floor.order()
     return floors

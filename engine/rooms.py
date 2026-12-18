@@ -1,7 +1,7 @@
 """Player-visible room names and the walkable graph shared with the PS1 fields."""
 from collections import deque
 from .data import AREAS
-from .dungeons import ENTRIES, RENAMED, TRANSIT, TRAILS
+from .dungeons import BORDERS, ENTRIES, RENAMED, TRANSIT, TRAILS
 
 # Compact layout only. Each room after the first has the indicated parent.
 # Dungeons use successive passages by default. Towns branch from the
@@ -40,6 +40,12 @@ def fields(key,options):
 
 def locations(routes,options):
     return {room:key for key in routes for room,_ in fields(key,options)}
+
+def borders(routes,options):
+    """Only connect neighbouring regions at their real, unchanged entrances."""
+    if not original(options) or options["entrances"]!="Vanilla":return ()
+    active=locations((k for k,r in routes.items() if k==r.origin),options)
+    return tuple((n,m) for n,m in BORDERS if n in active and m in active)
 
 def neighbors(key,options):
     if original(options) and key in TRAILS:

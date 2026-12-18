@@ -115,7 +115,16 @@ def follow(s,t,p,room,key,targets):
                 x,y,_,tri=end.point
                 s.label("floor/"+str(dest)).emit(jump(dest,x,y,tri,end.facing)).goto("resume")
         elif n==room:s.emit(CLIMB).goto("resume")
-        elif n>0 and floor:s.emit(jump(*floor.rows[i-1].arrival())).goto("resume")
+        elif n>0 and floor:
+            if t.locations[n]!=key:
+                # Denied at the door. The traveller stays exactly where
+                # they stood with all the ordinary controls re-enabled.
+                from .actions import gate
+                route=p.routes[t.locations[n]]
+                if not route.shortcut:gate(s,route.needs,"resume")
+            portal=floor.rows[i-1]
+            if portal.hidden:s.emit(CLIMB)
+            s.emit(jump(*portal.arrival())).goto("resume")
         else:
             dest=n if n>0 else entry(p.routes[key].back,p.o)
             s.emit(jump(*t.points[dest])).goto("resume")
@@ -123,7 +132,7 @@ def follow(s,t,p,room,key,targets):
     s.label("home").emit(0x33,1,0x4a,1)
     # Preserve the party's mode of travel. A direct approach returns to
     # the airship at its exact position. Walking in uses the US WM exit.
-    wm=t.foot.get(p.routes[key].origin)
+    wm=t.foot_exit(room,key)
     if wm:
         with s.test(st.OPTION["airborne"]):
             with s.when(13,253,0,0):s.emit(jump(wm,0,0,0,0))
