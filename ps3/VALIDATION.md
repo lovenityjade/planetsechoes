@@ -1,6 +1,6 @@
 # PECH00003 private validation · 2026-12-18
 
-**Status: development preview.** No public PS3 release. This report covers the package built from the application code in `470d53b`. The package SHA-256 is `ebf27d3ad0f9cbd749073a2960a32d01fdc2ddc77ceccd685526b15e823028d7`. The project uses AI-assisted development. Tests below distinguish the app, the PPU test harness, a Linux build matching the browser libraries and the PS1 game itself.
+**Status: development preview.** No public PS3 release. The initial results cover the package built from the application code in `470d53b`. The package SHA-256 is `ebf27d3ad0f9cbd749073a2960a32d01fdc2ddc77ceccd685526b15e823028d7`. The project uses AI-assisted development. Tests below distinguish the app, the PPU test harness, a Linux build matching the browser libraries and the PS1 game itself.
 
 ## Confirmed
 
@@ -57,11 +57,33 @@ In a separate RPCS3 profile, an empty media directory stopped the job before net
 
 The 04d package (SHA-256 `67b845c6ec565db6ef0678693c76c5cae049c484bbe1ecff70e5d68e58896dcf`) includes the weight and controller changes in `a8afdef`. The package gate checked 440 entries. All 65 PS3 tests passed with the staged and installed directories. The RPCS3 controller test set the first weight to 1, cleared it and loaded the saved race. EBOOT matched its staged prefix with a 48-byte trailer. The gate checks runtime contents and installation integrity. It is not a legal or licensing review.
 
-On the physical PS3, 04c finished building the new race disc in about 14 minutes. The status log reached publication, the temporary directory disappeared and the PSXISO folder contained the expected 840995232-byte BIN and exact 86-byte CUE. The capture device stopped providing usable frames at application launch. Hardware progress was checked using the local status log, output metadata and CUE. The BIN stayed on the console. Its SHA-256 is unconfirmed. No claim of hardware gameplay on this second disc is made.
+On the physical PS3, 04c finished building the new race disc in about 14 minutes. The status log reached publication, the temporary directory disappeared and the PSXISO folder contained the expected 840995232-byte BIN and exact 86-byte CUE. The capture device stopped providing usable frames at application launch. Hardware progress was checked using the local status log, output metadata and CUE. The BIN stayed on the console. The subsequent 04e offline check below verifies its SHA-256. No claim of hardware gameplay on this second disc is made.
 
 On RPCS3 the installed 04d completed the same race in about four minutes. Both output files passed cmp against both 04c and the PC reference. The reference BIN SHA-256 is `f7e9fb16d21c2c6d46064c2870ed19b48b30b77bcabbd2b530b7912f5a7e0b90` and CUE SHA-256 is `8e3daa1f045e53a99a550883a438f17df8ea7fb1ccf6fd222f30982fa1403239`. No private race configuration is included here.
 
+## Local checksum and controller checks · 04e
+
+Private installer SHA-256 `d95f2f2130c34f7704a02c336851908064c9864483d5dee8f09c14e7e5a229b7`. The package gate checked 440 entries. All 67 PS3 tests passed. The installed application ran on RPCS3 and the physical PS3. Capture resumed on the console. Offline inspection of the 04c race disc on both systems matched the PC reference above, including all 64 hex digits on the physical display. The result also matched the new local readback log. The user-supplied images stayed on each device.
+
+Both controller sessions applied Normal / Standard and saved a fresh configuration. The two files matched by SHA-256. The installed RPCS3 app generated 7BD2826B. Both files passed cmp against a separate PC build. BIN SHA-256 `9ebd8b1e36bce0c42ed79d52ff1709ba84931396ba6802c570ea2794e7a66843`, CUE SHA-256 `4705b40e98439fac1340d308d7bcc3ddfdf9ae8dd8aae906e4febb77afb34dbc`.
+
+The PCSX-ReARMed walkthrough of that reference reached the credits and returned to room 72 with 21/270 checks (7.78%), 12 shards, 5 recruits and two reports. The in-game clock showed 00:40:15. No boss was defeated on this route. This is an assisted route using the progression witness.
+
+## Contextual controller prompts · 04f
+
+The private package built from `8c7d70a` has SHA-256 `50ab4b7d7261312f1e1ca0254cd2a820d6aebea5c7b0c648a00f7a7cbec36fd5`. RPCS3 required interactive PKG installation. The headless attempt left the dedicated title directory empty and the installed-payload test caught it. After interactive installation, the 440-entry package check and all 69 PS3 tests passed. These counts precede the separate log comparison test.
+
+RPCS3 showed the English and French controller prompts in context. Checked Start on the home screen, Square for text trimming, L1/R1 for paging, and the single Circle prompt during offline inspection. The French verification screen reported the correct digest for 7BD2826B. Triangle changed starting gil from 1200 to 1300. The customized seed was saved to a new slot.
+
 ## Reproduce the game checks
+
+For 04e and later, build and run **Check a disc** on that output before exiting the app. Preserve the local compile.log privately before launching again. Compare against a trusted PC output with its CUE alongside it.
+
+```sh
+python -m ps3.verify_readback "$REFERENCE_BIN" "$SESSION_LOG"
+```
+
+This reads only the supplied files. The app checks the exact CUE before writing a readback entry. The utility checks for a matching build followed by a matching readback. The log is diagnostic evidence and is not signed. A separate inspection after relaunch can be compared manually.
 
 Set up the private test tree as in [field tests](../docs/field-tests.md). Use standard zlib 1.3.1 and Pillow 12.2.0 for the browser reference. Set BASE to the directory containing the reference build for the test seed, including the PE2 export, CUE and BIN. Use unique profile names.
 
@@ -75,4 +97,4 @@ python tests/traverse.py "$BASE" fresh-win --witness
 
 ## Open release checks
 
-Restore capture and confirm the second physical BIN hash. Install 04d on hardware, exercise the revised settings with a real controller, build and play a fresh disc, and verify battle return, progression, save recovery and completion. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
+Exercise the revised settings with a real controller, build and play a fresh disc, and verify battle return, progression, save recovery and completion. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
