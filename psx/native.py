@@ -10,7 +10,7 @@ if sys.platform in ("emscripten","ps3"):
 else:
     import subprocess
     from elftools.elf.elffile import ELFFile
-OUT=ROOT/".tmp"/"native"
+OUT=ROOT/"native" if sys.platform=="ps3" else ROOT/".tmp"/"native"
 FIELD_BASE=0x800a0000
 FIELD_TABLE=0x3a5b8
 FIELD_END=FIELD_TABLE+787*24

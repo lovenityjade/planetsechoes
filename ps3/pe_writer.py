@@ -77,7 +77,7 @@ def generate(config, receipt, sources, work, destination, progress):
     track = stage / filename
     try:
         progress("identify", .01)
-        ordered = identify_inputs(sources)
+        ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
         merge(ordered, track, lambda x: progress("merge", .09+.14*x))
         count, digest = customize(track, plan, progress)
         progress("publish", .99)

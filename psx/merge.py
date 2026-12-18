@@ -31,16 +31,20 @@ MOVIE_TABLE='MINT/MOVIE_ID.BIN'
 
 CRC32=(0x1459cbef,0xa997a8cc,0x1c27b277)
 
-def checksums(source):
+def checksums(source, progress=None):
     """Read each byte once for both checksums, including XA headers and parity."""
     digest=hashlib.sha256()
     crc=0
+    done=0
     while block:=source.read(1024*1024):
         crc=zlib.crc32(block,crc)
         digest.update(block)
+        if progress:
+            done+=len(block)
+            progress(done)
     return crc,digest.hexdigest()
 
-def identify_inputs(paths):
+def identify_inputs(paths, progress=None):
     result={}
     for p in paths:
         size=track_size(p)
@@ -48,7 +52,8 @@ def identify_inputs(paths):
         n=SIZES.index(size)
         if n in result:raise ValueError('Duplicate disc')
         with track_open(p,"rb") as source:
-            if checksums(source)!=(CRC32[n],DIGESTS[n]):
+            update=(lambda done: progress((len(result)+done/size)/3)) if progress else None
+            if checksums(source,update)!=(CRC32[n],DIGESTS[n]):
                 raise ValueError(f'Disc {n+1} integrity mismatch')
         result[n]=p
     if len(result)!=3:raise ValueError('Three distinct discs required')

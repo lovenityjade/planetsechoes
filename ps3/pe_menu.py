@@ -1,0 +1,274 @@
+"""Button-driven PE2 settings browser, independent of the display backend."""
+import json
+from pathlib import Path
+from time import time_ns
+
+from engine.catalog import FIELDS, SECTIONS
+from engine.data import AREAS
+from engine.goals import GOALS
+from engine.settings import DIFFICULTIES, LENGTHS, HOURS, RACE_PRIVATE, Invalid, envelope
+from pe_settings import Editor
+
+ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .@+'#-_"
+HOME = ("seed", "preset", "rules", "save", "load", "language", "build")
+TITLES = {
+    "home": ("Seed desk", "Configuration"),
+    "seed": ("Seed name", "Nom de la seed"),
+    "preset": ("Presets", "Préréglages"),
+    "rules": ("Game rules", "Règles du jeu"),
+    "save": ("Save a copy", "Enregistrer une copie"),
+    "load": ("Load a seed", "Charger une seed"),
+    "language": ("Language", "Langue"),
+    "build": ("Create disc", "Créer le disque"),
+    "level": ("Difficulty", "Difficulté"),
+    "length": ("Duration", "Durée"),
+    "apply": ("Apply preset", "Appliquer"),
+    "items": ("Items", "Objets"),
+    "characters": ("Characters", "Personnages"),
+    "bosses": ("Bosses", "Boss"),
+    "entrances": ("Entrances", "Entrées"),
+}
+
+
+class Menu:
+    def __init__(self, directory, labels=None):
+        self.directory = Path(directory)
+        self.en = labels or json.loads(Path(__file__).with_name("en.json").read_bytes())
+        self.fr = False
+        self.editor = Editor(self.roll())
+        self.stack = []
+        self.message = ""
+        self.open("home")
+
+    def roll(self):
+        return f"{(time_ns() // 1000) % 100000000:08d}"
+
+    def t(self, en, fr):
+        return fr if self.fr else en
+
+    def title(self, k):
+        if k in FIELDS:
+            return FIELDS[k]["label"] if self.fr else self.en["fields"][k][0]
+        if k in SECTIONS:
+            return k if self.fr else self.en["sections"][k]
+        return self.t(*TITLES[k]) if k in TITLES else str(k)
+
+    def open(self, key, group=None):
+        if key == "preset":
+            self.level, self.length = self.editor.level, self.editor.length
+            rows = ["level", "length", "apply"]
+        elif key == "home":
+            rows = HOME
+        elif key == "rules":
+            rows = list(SECTIONS)
+        elif key in SECTIONS:
+            rows = SECTIONS[key]
+        elif key in ("save","load"):
+            rows = list(range(1, 33))
+        elif key in ("seed","cosmetic_seed"):
+            self.draft = self.editor.seed if key == "seed" else self.editor.o[key]
+            rows = list(range(64))
+        elif key == "build":
+            rows = ["build"]
+        else:
+            rows = self.editor.entries(key, group)
+        if not rows:
+            self.message = self.t("No active entries.", "Aucune entrée active.")
+            return
+        self.stack.append([key, group, rows, 0])
+
+    def slot_label(self, index):
+        path = self.slot(index)
+        if not path.exists():
+            return self.t("Empty","Libre")
+        try:
+            saved = Editor("Preview")
+            saved.load(path)
+            if saved.o["race"]:
+                return "Race Mode"
+            return saved.seed
+        except (Invalid, OSError, ValueError):
+            return self.t("Unreadable", "Illisible")
+
+    def slot(self, index):
+        return self.directory / f"slot-{index:02d}.json"
+
+    def preset_text(self, i, j):
+        if self.fr:
+            return DIFFICULTIES[i], LENGTHS[j], HOURS[j]
+        return self.en["levels"][i], self.en["lengths"][j], self.en["hours"][j]
+
+    def display(self, value):
+        if type(value) is bool:
+            return self.t("On","Oui") if value else self.t("Off","Non")
+        if isinstance(value, (dict,list)):
+            return str(len(value))
+        if value in AREAS:
+            return AREAS[value].name
+        return str(value if self.fr else self.en["choices"].get(value,value)) or "-"
+
+    def row(self, item):
+        key, group, _, pos = self.stack[-1]
+        e = self.editor
+        if key == "home":
+            name = self.title(item)
+            level, length, hours = self.preset_text(e.level, e.length)
+            values = {"seed":e.seed, "language":"Français" if self.fr else "English",
+                      "preset":self.t("Custom","Personnalisé") if e.custom else level+" / "+length,
+                      "rules":str(len(SECTIONS)), "build":"BIN + CUE"}
+            tips = {
+                "seed":self.t("Choose a name to replay a seed with the same rules. Square rolls a number.",
+                              "Choisis un nom pour rejouer avec les mêmes règles. Carré tire un numéro."),
+                "preset":self.t("Pick difficulty and duration. Applying a preset replaces custom rules.",
+                                "Choisis la difficulté et la durée. Appliquer remplace les règles modifiées."),
+                "rules":self.t("Choose objectives, turn-ins and optional rules. The last report grants the reward.",
+                               "Choisis les objectifs, les rapports requis et les règles. Le dernier rapport donne la récompense."),
+                "save":self.t("Store the seed and settings locally. Keep race files private.",
+                              "Sauvegarde locale de la seed et des règles. Garde les fichiers de course privés."),
+                "load":self.t("Restore a saved configuration.", "Rétablis une configuration sauvegardée."),
+                "language":"English / Français",
+                "build":self.t("Use three US BINs in PSXISO. Only the seed and settings go online.",
+                               "Place les trois BIN US dans PSXISO. Seuls la seed et les réglages sont envoyés.")}
+            return name, values.get(item,""), tips[item]
+        if key == "preset":
+            level, length, hours = self.preset_text(self.level, self.length)
+            return self.title(item), {"level":level, "length":length, "apply":hours}[item], self.t(
+                "Estimated time for players familiar with FFVII. Apply to replace all current rules.",
+                "Durée estimée si tu connais FFVII. Appliquer remplace toutes les règles.")
+        if key == "rules":
+            return self.title(item), str(len(SECTIONS[item])), self.title(SECTIONS[item][0])
+        if key in SECTIONS:
+            f = FIELDS[item]
+            tip = f["help"] if self.fr else self.en["fields"][item][1]
+            value = self.display(e.o[item])
+            if item == "required":
+                value += " / " + str(e.max_reports())
+            if item in RACE_PRIVATE and e.o["race"]:
+                value = "Race Mode"
+            if f["kind"]=="number":
+                choices = e.limits(item)
+                tip = f"{choices[0]} – {choices[-1]} {f.get('unit','')}   "+tip
+            return self.title(item), value, tip
+        if key in ("seed","cosmetic_seed"):
+            return str(item+1), self.draft[item:item+1] or "-", self.draft
+        if key in ("save","load"):
+            return f"{item:02d}", self.slot_label(item), self.t(
+                "Choose an empty slot to save. Loading replaces the current settings.",
+                "Choisis une case vide pour sauvegarder. Charger remplace les règles actuelles.")
+        if key == "build":
+            return self.title(key), "PSXISO", self.t("Confirm to verify all three originals and build the disc locally.",
+                "Confirme pour vérifier les trois originaux et créer le disque sur la console.")
+        if key in ("weights","plando") and group is None:
+            return self.title(item), str(len(e.o[key].get(item,{}))), self.title(key)
+        value = e.read(key,item,group)
+        if key in ("goals","targets"):
+            g = GOALS[item]
+            name, tip = (g.fr,g.desc) if self.fr else self.en["goals"][item]
+            return name, self.display(value), g.npc+" / "+tip
+        name = self.display(item)
+        if "." in name:
+            area, _, rest = name.partition(".")
+            if area in AREAS:
+                name = AREAS[area].name+" / "+rest
+        tip = self.title(group or key)
+        if key == "weights" and value == -1:
+            return name, "-", tip
+        return name, self.display(value), tip
+
+    def view(self):
+        key, group, rows, pos = self.stack[-1]
+        start = max(0, min(pos-3, len(rows)-7))
+        shown = [self.row(k) for k in rows[start:start+7]]
+        return (self.title(group or key), pos+1, len(rows), pos-start,
+                [(a,b) for a,b,_ in shown], self.message or shown[pos-start][2], self.fr)
+
+    def press(self, b):
+        self.message = ""
+        try:
+            return self.action(b)
+        except (Invalid, ValueError, OSError) as exc:
+            if isinstance(exc, FileExistsError):
+                self.message = self.t("Slot occupied.", "Case occupée.")
+            elif isinstance(exc, FileNotFoundError):
+                self.message = self.t("Empty slot.", "Case libre.")
+            else:
+                self.message = str(exc) if self.fr else self.en["errors"].get(str(exc), "Invalid setting or file. Check the selected rules and limits.")
+
+    def action(self, b):
+        page = self.stack[-1]
+        key, group, rows, pos = page
+        item = rows[pos]
+        e = self.editor
+        if b & 2:
+            if len(self.stack)==1:
+                return "exit"
+            self.stack.pop()
+            return
+        if b & (32|64|512|1024):
+            delta = -1 if b&32 else 1 if b&64 else -7 if b&512 else 7
+            page[3] = (pos+delta)%len(rows)
+            return
+        if b & 128 and key == "home":
+            e.seed = self.roll()
+            return
+        if b & 256 and key == "home":
+            self.open("save")
+            return
+        d = -1 if b&4 else 1 if b&8 else 0
+        confirm = bool(b&1)
+        if key in ("seed","cosmetic_seed"):
+            if confirm:
+                if key == "seed":
+                    e.seed = envelope(self.draft.strip(),e.o)["seed"]
+                else:
+                    e.assign(key,self.draft.strip())
+                self.stack.pop()
+            elif b&128:
+                self.draft = self.draft[:pos]
+            elif d:
+                char = self.draft[pos:pos+1] or " "
+                index = ALPHABET.find(char)
+                new = ALPHABET[(index+d)%len(ALPHABET)]
+                self.draft = self.draft[:pos].ljust(pos)+new+self.draft[pos+1:]
+            return
+        if not (confirm or d or b&144):
+            return
+        if key == "home" and item == "language":
+            self.fr = not self.fr
+        elif key in ("home","rules"):
+            if confirm:
+                self.open(item)
+        elif key == "build" and confirm:
+            return "generate"
+        elif key == "preset":
+            if item == "apply" and confirm:
+                e.apply(self.level,self.length)
+                self.stack.pop()
+            elif item != "apply":
+                limit = len(DIFFICULTIES if item=="level" else LENGTHS)
+                setattr(self,item,(getattr(self,item)+(d or 1))%limit)
+        elif key in ("save","load") and confirm:
+            (e.save if key=="save" else e.load)(self.slot(item))
+            self.stack.pop()
+            self.message = self.t("Saved.","Sauvegardé.") if key=="save" else self.t("Loaded.","Chargé.")
+        elif key in SECTIONS:
+            if FIELDS[item]["kind"] not in ("number","bool","choice"):
+                if confirm and not (e.o["race"] and item in RACE_PRIVATE):
+                    self.open(item)
+                return
+            choices = e.limits(item)
+            e.assign(item, self.cycle(choices,e.o[item],b,d))
+        elif key in ("plando","weights") and group is None:
+            if confirm:
+                self.open(key,item)
+        elif key in FIELDS:
+            choices = e.steps(key,item,group)
+            e.set_entry(key,item,self.cycle(choices,e.read(key,item,group),b,d),group)
+
+    @staticmethod
+    def cycle(choices, value, b, d):
+        delta = -100 if b&128 else 100 if b&16 else d or 1
+        if len(choices)<100:
+            delta = d or 1
+        i = choices.index(value) if value in choices else 0
+        return choices[(i+delta)%len(choices)]

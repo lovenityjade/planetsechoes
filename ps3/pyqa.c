@@ -5,6 +5,17 @@
 #include <lv2/systime.h>
 
 #define BASE "/dev_hdd0/PECHOES/"
+#ifdef STUDIO
+#include <sys/stat.h>
+#include "display.h"
+#ifdef PACKAGE
+#define CERTS "/dev_hdd0/game/PECH00003/USRDIR/roots.pem"
+#define LIBRARY L"/dev_hdd0/game/PECH00003/USRDIR/py314"
+#endif
+#endif
+#ifndef LIBRARY
+#define LIBRARY L"/dev_hdd0/PECHOES/py314"
+#endif
 #include "network.h"
 
 /* The Python entry point validates and re-encodes a PE2 envelope before
@@ -67,6 +78,14 @@ int fdatasync(int fd){return fsync(fd);}
 int pause(void){for(;;)usleep(500000);}
 
 int main(void){
+#ifdef STUDIO
+    mkdir("/dev_hdd0/PECHOES",0755);
+    mkdir("/dev_hdd0/PSXISO",0755);
+    if(!init_screen())return 1;
+    ioPadInit(1);
+    sysUtilRegisterCallback(0,callback,NULL);
+    if(PyImport_AppendInittab("_pedisplay",PyInit__pedisplay)<0)return 3;
+#endif
     FILE *out=fopen(BASE "python.log","w");
     if(!out)return 2;
     setvbuf(out,NULL,_IONBF,0);
@@ -91,7 +110,7 @@ int main(void){
     CHECK(PyConfig_SetBytesString(&config,&config.home,BASE));
     CHECK(PyConfig_SetString(&config,&config.filesystem_encoding,L"utf-8"));
     CHECK(PyConfig_SetString(&config,&config.stdio_encoding,L"utf-8"));
-    CHECK(PyWideStringList_Append(&config.module_search_paths,L"/dev_hdd0/PECHOES/py314"));
+    CHECK(PyWideStringList_Append(&config.module_search_paths,LIBRARY));
     fprintf(out,"Initializing\n");
     CHECK(Py_InitializeFromConfig(&config));
     PyConfig_Clear(&config);
@@ -99,8 +118,15 @@ int main(void){
     int rc=PyRun_SimpleString(
         "import sys\n"
         "sys.stderr=sys.stdout=open('/dev_hdd0/PECHOES/compile.log','w',encoding='utf-8',buffering=1)\n"
+#ifdef STUDIO
+        "from pe_app import run\n"
+        "run()\n");
+    ioPadEnd();
+    sysUtilUnregisterCallback(0);
+#else
         "from probe import check\n"
         "check()\n");
+#endif
     fprintf(out,"Result %d\n",rc);
     Py_FinalizeEx();
     fclose(out);

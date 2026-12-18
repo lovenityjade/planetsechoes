@@ -2,6 +2,21 @@
 
 Controller artwork comes from [Input Prompts Pixel 16× by Kenney](https://kenney-assets.itch.io/input-prompts-pixel-16), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The packed sheet is stored as `ps3/prompts.png`. The build combines each pair of PlayStation symbol tiles and scales them with nearest-neighbor sampling.
 
+## Controller preview · PECH00003
+
+This is a private test build. Keep the three US MODE2/2352 tracks in `/dev_hdd0/PSXISO`. Leave space for a new track and temporary field storage. Use a working internet connection and an accurate clock for HTTPS. The build uses the local PS1 writer and no longer needs the private alpha's reusable game layout.
+
+1. Choose **Presets**, then difficulty, duration and **Apply preset**. Applying a preset replaces customized rules. English is the initial language. Choose **Language** for French.
+2. Open **Game rules**. Use Up and Down to move, Left and Right to change values, Cross to select and Circle to go back. L1 and R1 move seven rows. In long numeric lists, Square and Triangle move by 100 entries.
+3. Under Victory select objectives and targets. Required reports is the number of distinct NPC turn-ins needed. The final NPC gives the shared reward. Heart of the Crater is exclusive. The seed service and local writer enforce the same constraints.
+4. On the home page Square rolls a new number. In the seed editor select a position with Up or Down, change the character with Left or Right, truncate with Square and confirm with Cross. Circle abandons edits.
+5. Save a copy in a free slot, or use Start from the home page. Load restores the PE2 seed and rules. The 32 JSON slots under `/dev_hdd0/PECHOES` can contain private tournament settings. Never share a race file until authorized.
+6. Choose Create disc and confirm. The completed BIN and CUE are written to PSXISO. Existing outputs block regeneration. Circle requests cancellation between stages. A network failure does not trigger a disc upload.
+
+### Private packaging
+
+Complete the prerequisites under the PPU test section. Use Node 22 and a CA bundle with the ISRG Root X1 and X2 labels. Run `sh ps3/studio.sh` to produce a uniquely named package under `.tmp/ps3`. The build stages a fresh directory, excludes test entry points and checks the staged file list. Do not distribute before reviewing the contents and validating on physical hardware. The developer SELF uses `STUDIO=1 sh ps3/pyqa.sh` and the unpacked runtime in PECHOES. The installed variant reads its own runtime and CA roots from the game's USRDIR.
+
 ## Online private alpha 02 · PECH00002
 
 Once installed, this profile needs the three original US BINs on the console in `/dev_hdd0/PSXISO/`, free space for the new track (allow 1 GB), an accurate system clock and Internet access. No PC or manual per-seed patch transfer is needed while playing. Never share the package. Its reusable layout contains private game-derived data and must be built locally using your own discs.

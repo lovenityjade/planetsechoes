@@ -14,6 +14,7 @@ import numpy as np
 import zlib
 import struct
 import os
+app=os.environ.get("STUDIO")=="1"
 solo=os.environ.get("CONSOLE")=="1"
 logo=Image.open("web/assets/planets-echoes.png").convert("RGBA")
 icon=Image.new("RGB",(320,176),"#030930")
@@ -37,9 +38,12 @@ def text(x,y,txt,size=23,color='#f1f6ff',bold=False):
 aqua='#79f5e7'
 logo.thumbnail((385,190),Image.Resampling.LANCZOS)
 image.paste(logo,((W-logo.width)//2,12),logo)
-text(102,88,"PS3   /   ONLINE ALPHA" if solo else "PS3   /   ALPHA",19,aqua,True)
+text(102,88,"PS3   /   PREVIEW" if app else "PS3   /   ONLINE ALPHA" if solo else "PS3   /   ALPHA",19,aqua,True)
 text(1001,88,"planetsechoes.com",21)
-if solo:
+if app:
+    panel(100,204,686,413)
+    panel(800,204,380,413)
+elif solo:
     panel(100,204,650,320)
     panel(764,204,416,320)
     panel(100,536,1080,102)
@@ -77,7 +81,11 @@ def prompt(x,keys,label):
         image.paste(sprite,(x,641),sprite)
         x+=47
     text(x+4,665,label,22)
-if solo:
+if app:
+    for xx,key in zip((100,275,457,502,680,905),('cross','pad','l1','r1','square','circle')):
+        sprite=buttons[key].resize((48,48),Image.Resampling.NEAREST)
+        image.paste(sprite,(xx,641),sprite)
+elif solo:
     prompt(104,'cross','Build')
     prompt(228,'pad','Edit')
     prompt(341,'l1 r1','Digit')
@@ -92,10 +100,10 @@ else:
     prompt(980,'circle','Cancel / Exit')
 image.save(out/"layout.png")
 # Project typography fallback before a valid original menu archive is mounted.
-font=ImageFont.truetype('web/assets/fonts/BarlowSemiCondensed-Medium.ttf',28)
+font=ImageFont.truetype('web/assets/fonts/BarlowSemiCondensed-Medium.ttf',25 if app else 28)
 data=bytearray()
-for i in range(32,127):
-    c=chr(i)
+for i in range(32,256 if app else 127):
+    c=chr(i) if chr(i).isprintable() else " "
     cell=Image.new('L',(32,40))
     ImageDraw.Draw(cell).text((1,19),c,font=font,anchor='lm',fill=255)
     data.append(round(font.getlength(c)))

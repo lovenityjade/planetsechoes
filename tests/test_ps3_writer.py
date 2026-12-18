@@ -27,7 +27,7 @@ def job(monkeypatch, tmp_path):
     seal = writer.confirm(cfg, receipt).seal
     source = tmp_path/"original.bin"
     source.write_bytes(b"original")
-    monkeypatch.setattr(writer, "identify_inputs", lambda paths: paths)
+    monkeypatch.setattr(writer, "identify_inputs", lambda paths, progress: paths)
     def merge(paths, track, progress):
         track.write_bytes(paths[0].read_bytes())
         progress(1)
