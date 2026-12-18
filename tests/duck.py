@@ -18,7 +18,8 @@ def stop(proc):
             proc.wait()
 
 @contextlib.contextmanager
-def launch(game=None, *, slug='probe', speed=1, interpreter=False, state=None):
+def launch(game=None, *, slug='probe', speed=1, interpreter=False, state=None, renderer="Software"):
+    if renderer not in ("Software","Vulkan"):raise ValueError("Unknown test renderer")
     base=ROOT/'.tmp'/'duck'
     app=Path(os.environ.get('DUCKSTATION',base/'DuckStation.AppImage'))
     bios=Path(os.environ.get('PS1_BIOS',base/'scph5501.bin'))
@@ -38,7 +39,7 @@ PauseOnFocusLoss = false
 StartFullscreen = true
 EmulationSpeed = {speed}
 [GPU]
-Renderer = Software
+Renderer = {renderer}
 [Display]
 ShowOSDMessages = false
 ShowSpeed = {str(bool(os.environ.get("PE_SPEED"))).lower()}

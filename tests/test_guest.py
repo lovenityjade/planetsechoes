@@ -998,12 +998,12 @@ def test_select_chart_live_states_clusters_and_race():
     g.set(0x800d05e0,start+0x207f0)
     assert not draw()
 
-def echo_menu(**options):
-    from psx.ledger import index
+def echo_menu(*,charts=None,**options):
+    from psx.ledger import DATA,index
     from engine.plan import generate
     p=generate("Menu tests",options)
     g=Guest("tracker")
-    g.write(0x801d9000,index(p,{}))
+    g.write(MODULES["tracker"][0]+DATA,index(p,charts or {}))
     g.set(EV+184,72,2)
     g.set(EV+167,7,2)
     g.write(PARTY,[0,1,2])
@@ -1017,6 +1017,57 @@ def echo_menu(**options):
             g.set(0x62d7e,key,2)
             g.call("submenu_frame",0)
     return g,press
+
+@pytest.mark.parametrize("leave",[(2048,), (8,2048), (64,64,64)])
+def test_echoes_restores_both_vram_rectangles_after_switching_maps(leave):
+    """A second disc read must never replace the original field backup."""
+    from psx.ledger import DATA,CAPACITY
+    g,press=echo_menu(charts={"world":(101,{}),72:(102,{})},map_tracker=True,minimap=True)
+    def read(addr,n):
+        return bytes(g.uc.mem_read(addr&0x1fffff,n))
+    start=MODULES["tracker"][0]+DATA
+    ledger=read(start,CAPACITY-DATA)
+    pixels=(768,0,80,112)
+    clut=(768,255,256,1)
+    original={pixels:bytes(range(256))*70,clut:bytes(reversed(range(256)))*2}
+    vram=original.copy()
+    saved=[]
+    loaded=[]
+    def store(rect,dest,*_):
+        area=struct.unpack("<4H",read(rect,8))
+        saved.append(area)
+        g.write(dest,vram[area])
+    def upload(rect,src,*_):
+        area=struct.unpack("<4H",read(rect,8))
+        vram[area]=read(src,len(original[area]))
+    def fetch(lba,n,dest,_):
+        assert n==9*2048
+        loaded.append(lba)
+        g.write(dest,bytes([lba])*n)
+    g.set(0x62f24,0x80077f64)
+    g.stub(0x80046794)
+    g.stub(0x80043dd8)
+    g.stub(0x80044064,store)
+    g.stub(0x80044000,upload)
+    g.stub(0x80033e34,fetch)
+    g.stub(0x80034b44,lambda *_:0)
+    press(32,0)
+    assert loaded==[101] and saved==[pixels,clut]
+    assert vram[pixels]==bytes([101])*(160*112)
+    press(128,0)
+    assert vram[clut]==bytes([102])*512
+    press(*leave)
+    g.set(0x62df8,1)
+    press(0,0) # retail fade still calls submenu_frame
+    # Cross backs out through the world map. Start leaves immediately.
+    assert loaded==([101,102,101] if leave[0]==64 else [101,102])
+    assert saved==[pixels,clut]
+    assert vram==original and read(start,CAPACITY-DATA)==ledger
+
+def test_echoes_does_not_touch_textures_for_plain_exit():
+    g,press=echo_menu()
+    # StoreImage, LoadImage and ReadFile are deliberately not installed.
+    press(64)
 
 def test_echoes_menu_controls_and_party():
     g,press=echo_menu()

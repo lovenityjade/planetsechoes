@@ -14,6 +14,7 @@ export PE_CORE="$HOME/.config/retroarch/cores/pcsx_rearmed_libretro.so"
 python tests/trials.py run 10 heart all
 python tests/duck_walk.py .tmp/trial/run10 sprint-01 --witness
 python tests/reboot.py .tmp/trial/run10 card-01
+python tests/menu_roundtrip.py .tmp/trial/run10 menu-01 --visit kalm
 python tests/traverse.py .tmp/trial/runheart crater-01 --witness --train 88 --summon
 python tests/traverse.py .tmp/trial/runall completion-01
 ```
@@ -21,6 +22,8 @@ python tests/traverse.py .tmp/trial/runall completion-01
 `tests/trials.py` creates a new folder for each requested case. Two-digit cases use the difficulty index from 0 to 4 followed by the length index from 0 to 3, in website order. The `presets` argument builds all twenty fixed examples and takes about 17 GB of local storage. The `heart` and `all` cases are deliberately accelerated functional tests with high starting levels and reduced enemy HP. They test the exclusive Heart of the Crater and all 24 compatible objectives respectively.
 
 ## Interpreting a run
+
+- `tests/menu_roundtrip.py` compares DuckStation's resident VRAM before and after Triangle, the world atlas, the local map, zoom, Back and Start. It excludes only the two live framebuffers. It also verifies that the world and local artwork actually reached the GPU. Use a new profile each time. Add `--renderer Vulkan` for a hardware-renderer check.
 
 - `--witness` follows the generator's proposed path with physical movement. Optional minigames are skipped. Race mode intentionally has no private route.
 - `--train N` first collects available equipment and recruits, then plays ordinary battles in the crew quarters until the leader reaches level N. It never edits levels or inventory. This can take hundreds of battles. It is a stress test, so its in-game timer cannot predict a human finish time.

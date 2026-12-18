@@ -40,6 +40,10 @@ void submenu_init(void){
 }
 
 static void leave(int close){
+    /* The retail menu can still call submenu_frame during its fade.
+       Never draw the atlas again after returning the borrowed VRAM. */
+    if(S.screen==TRACKER&&S.tab==MAP)S.screen=DASHBOARD;
+    restore_texture();
     if(HAS(1024))EV[90]=S.choice;
     SOUND(4);
     if(close)DEST=2;

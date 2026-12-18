@@ -5,12 +5,14 @@ from engine.data import AREAS, HEROES, SUPPORTS, VEHICLES, KEYS, RELICS, SUMMONS
 from engine.goals import GOALS
 from . import state as st
 from .ff7.ff7text import encode
-from .native import payload,symbol
+from .native import MODULES,payload,symbol
 from .layout import SCUS,append_sectors
 from .title import jump,words
 
-DATA=0x9000
-CAPACITY=0x12000
+DATA=MODULES["tracker"][1]
+# The overlay must end before the two nine-sector buffers in menu.h.
+# One preserves the field's VRAM, the other stages a new atlas page.
+CAPACITY=0xe000
 KINDS=("ground","chest","boss","npc","shop","recruit","puzzle","game","arena")
 TITLES={"ground":"Pickup","chest":"Chest","npc":"Mission","recruit":"Traveler","shop":"Special stock"}
 

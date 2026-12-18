@@ -50,3 +50,7 @@ Le générateur décode la texture de la carte du monde dans le fichier WM0.TXZ 
 Les données de navigation excluent les personnages secrets et les emplacements désactivés. Le fichier maps.json privé contient les cartes pour le compagnon HTML. Le fichier tracker.json contient la logique et les adresses de lecture. Le disque fonctionne seul, sans ces fichiers.
 
 Le module invité est chargé par le menu de sélection forcée d’équipe, que les nouveaux scripts de terrain ont remplacé. Le menu de formation standard et l’écran de nommage conservent leurs propres entrées. Les outils de compilation contrôlent la taille du module, le jeu d’instructions du R3000A et le nombre de secteurs par carte.
+
+Les décors restent en mémoire vidéo quand le menu est ouvert. La première carte consultée copie les deux zones qu’elle utilise, soit les tuiles et leur palette. Les cartes suivantes réemploient une seconde zone en RAM pour les lectures du CD. La sortie par Croix ou Start restitue les deux zones avant de rendre la main au jeu. Consulter les autres menus sans ouvrir la carte ne déclenche aucune copie.
+
+Pour mettre à jour une image antérieure à ce correctif, importer le même fichier `seed.json`, générer à nouveau le disque et démarrer avec la carte mémoire habituelle. Charger la sauvegarde du jeu via Continue. Un instantané d’émulateur peut rétablir l’ancien code et son état vidéo.

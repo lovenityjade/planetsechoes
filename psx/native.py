@@ -18,7 +18,7 @@ DOORS_SLOT=0x3bd30
 MODULES={"doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
          "field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
          "companion":(FIELD_BASE+LINK_SLOT,FIELD_END-LINK_SLOT),
-         "tracker":(0x801d0000,0x9000),
+         "tracker":(0x801d0000,0x8000),
          "chart":(0x800beca0,0xbf1a0-0xbeca0),
          "approach":(0x800d6c00,0xd7000-0xd6c00),
          "card":(0x801e5800,0x1000),

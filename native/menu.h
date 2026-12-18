@@ -20,6 +20,7 @@ typedef unsigned int u32;
 #define GPU_WAIT VOID(0x80043dd8,int)
 #define VSYNC VOID(0x8003cedc,int)
 #define BLIT VOID(0x80044000,void*,const void*)
+#define STORE_IMAGE VOID(0x80044064,void*,void*)
 #define L2 1
 #define R2 2
 #define L1 4
@@ -122,13 +123,30 @@ static void map_texture(int x,int y,int width,int height,int u,int v,int w,int h
     buf[1]=0xe2000000;
     submit(buf,1);
 }
-static void read_texture(u32 lba) {
+/* Field and world textures remain resident while Triangle is open.
+ * The 160x112 indexed atlas and its palette temporarily borrow two
+ * separate VRAM rectangles. Preserve both before the first upload.
+ * 1de000..1e27ff holds their exact 16-bit contents for the whole visit,
+ * 1e2800..1e6fff stages disc reads. Session starts at 1e7000. */
+#define SAVED_VRAM ((u8*)0x801de000)
+#define MAP_BYTES (9*2048)
+_Static_assert(160*112+256*2==MAP_BYTES,"atlas size");
+static void transfer_texture(u8 *buffer,int save) {
     s16 pixels[]={768,0,80,112},clut[]={768,255,256,1};
-    u8 *scratch=(u8*)0x801e2000;
     GPU_WAIT(0);
-    VOID(0x80033e34,u32,u32,void*,int)(lba,9*2048,scratch,0);
+    if(save){
+        STORE_IMAGE(pixels,buffer);
+        GPU_WAIT(0);
+        STORE_IMAGE(clut,buffer+160*112);
+    }else{
+        BLIT(pixels,buffer);
+        BLIT(clut,buffer+160*112);
+    }
+    GPU_WAIT(0);
+}
+static void read_texture(u32 lba) {
+    u8 *scratch=SAVED_VRAM+MAP_BYTES;
+    VOID(0x80033e34,u32,u32,void*,int)(lba,MAP_BYTES,scratch,0);
     while(INT(0x80034b44,void)()!=0){}
-    BLIT(pixels,scratch);
-    BLIT(clut,scratch+160*112);
-    GPU_WAIT(0);
+    transfer_texture(scratch,0);
 }

@@ -25,7 +25,7 @@ typedef struct {
     int attached,screen,choice,world,group,proposed[3],slot,available[10],size;
 } Session;
 
-#define BASE ((const u8*)0x801d9000)
+#define BASE ((const u8*)0x801d8000)
 #define H (*(const Header*)BASE)
 #define A ((const Area*)(BASE+H.areas))
 #define RM ((const Room*)(BASE+H.rooms))
@@ -184,7 +184,11 @@ static void chart(void) {
     int u=clamp(x-(w>>1),160-w),v=clamp(y-(h>>1),112-h);
     u32 lba=S.depth?r->atlas:H.world;
     if(!lba)return;
-    if(lba!=S.current){read_texture(lba);S.current=lba;}
+    if(lba!=S.current){
+        if(!S.current)transfer_texture(SAVED_VRAM,1);
+        read_texture(lba);
+        S.current=lba;
+    }
     int valid=has||!S.depth;
     if(here && S.px>=u && S.py>=v && S.px<u+w && S.py<v+h) {
         int hx=localx(S.px,u,w),hy=localy(S.py,v,h);
@@ -425,6 +429,12 @@ static void init(void) {
     while(!enabled(S.tab))S.tab++;
 }
 
+static void restore_texture(void){
+    if(!S.current)return;
+    transfer_texture(SAVED_VRAM,0);
+    S.current=0;
+}
+
 #include "echoes.h"
 
 __attribute__((section(".entry"))) void entry(int arg) {
@@ -440,4 +450,5 @@ __attribute__((section(".entry"))) void entry(int arg) {
         present(n);
     }
     finish();
+    restore_texture();
 }

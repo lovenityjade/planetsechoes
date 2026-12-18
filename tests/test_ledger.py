@@ -41,6 +41,20 @@ def test_ledger(options):
             found.add(flag)
     assert len(found)==c
 
+def test_largest_ledger_leaves_both_vram_buffers_intact():
+    from engine.goals import GOALS
+    from psx.atlas import SECTORS
+    from psx.native import MODULES
+    p=generate("Full map",dict(goals=[k for k in GOALS if k!="heart"],required=20,
+        keycards="Separate",battle_square=True,fort_rewards=True,entrances="Decoupled",
+        safe=True,piano=True,dig=True,password=True,rocket_code=True,
+        avalanche=True,turks=True,sephiroth=True,character_gating=True))
+    cameras={("camera",room):bytes(48) for room in range(787)}
+    size=DATA+len(index(p,cameras))
+    # Even a full sector read of the final page must remain below the backup.
+    assert (size+2047)//2048*2048<=CAPACITY
+    assert MODULES["tracker"][0]+CAPACITY+2*SECTORS*2048==0x801e7000
+
 def test_race_discovery_hides_the_permutation_until_arrival():
     from psx.state import arrival,offset,done
     options={"race":True,"entrances":"Decoupled","plando":{"entrances":{"kalm":"rocket"}}}
