@@ -354,3 +354,27 @@ def test_locked_controls_are_inert(menu, fr):
                 assert menu.stack[-1][0] == section
                 assert menu.editor.config() == before
             menu.press(2)
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_objective_summary_counts_active_rows_only(menu, fr):
+    menu.fr = fr
+    saved = menu.editor.o["targets"].copy()
+    menu.open("Victoire")
+    for goal in ("heart", "hybrid", "checks"):
+        menu.editor.assign("goals", [goal])
+        assert menu.row("targets")[1] == "1"
+        menu.open("targets")
+        assert menu.view()[2] == 1
+        if goal != "checks":
+            menu.press(1)
+            assert menu.editor.o["targets"] == saved
+        else:
+            assert menu.view()[4][0][1] == str(saved["checks"])
+        menu.press(2)
+    menu.editor.assign("goals", ["checks", "roster", "shards"])
+    menu.editor.assign("random_goals", True)
+    menu.editor.assign("goal_count", 2)
+    assert menu.row("required")[1] == "1 / 2"
+    assert menu.row("targets")[1] == "3"
+    assert ("2 parmi 3" if fr else "2 from 3") in menu.row("required")[2]

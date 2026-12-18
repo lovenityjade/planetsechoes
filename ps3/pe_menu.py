@@ -216,8 +216,19 @@ class Menu:
             f = FIELDS[item]
             tip = f["help"] if self.fr else self.en["fields"][item][1]
             value = self.display(e.o[item])
+            if item == "targets":
+                # Saved presets keep quotas for deselected goals. Only the
+                # current list has rows on the next screen.
+                value = str(len(e.o["goals"]))
             if item == "required":
                 value += " / " + str(e.max_reports())
+                draws = e.max_reports()
+                needed = e.o["required"]
+                pool = len(e.o["goals"])
+                tip = self.t(f"Report {needed} of {draws} to their NPCs. The last report grants the reward.",
+                             f"Valide {needed} objectifs sur {draws} auprès de leurs PNJ. Le dernier rapport donne la récompense.")
+                if e.o["random_goals"]:
+                    tip = self.t(f"Draw {draws} from {pool}. ", f"Tirage de {draws} parmi {pool}. ") + tip
             if f["kind"]=="number":
                 choices = e.limits(item)
                 tip = f"{choices[0]} – {choices[-1]} {f.get('unit','')}   "+tip
@@ -242,6 +253,11 @@ class Menu:
             name, tip = (g.fr,g.desc) if self.fr else self.en["goals"][item]
             if key == "targets":
                 cap = e.caps()[item]
+                if item == "hybrid":
+                    return name, "-", self.t("Set the three Hybrid quotas in Victory. Report to Shera.",
+                                             "Règle les trois quotas Hybrid dans Victoire. Fais ton rapport à Shera.")
+                if item == "heart":
+                    return name, "-", g.npc + " / " + tip
                 if item == "checks" and e.o["all_checks"]:
                     return name, "100%", g.npc + " / " + tip
                 if not cap:
@@ -274,6 +290,10 @@ class Menu:
                 return name, "-", tip
         return name, self.display(value), tip
 
+    def fixed_target(self, item):
+        return (item in ("heart", "hybrid") or not self.editor.caps()[item]
+                or (item == "checks" and self.editor.o["all_checks"]))
+
     def controls(self):
         """Footer for the current selection, independent of translated labels."""
         key, group, rows, pos = self.stack[-1]
@@ -296,7 +316,7 @@ class Menu:
             return "check"
         if key in SECTIONS and FIELDS[item]["kind"] in ("number", "bool", "choice"):
             choices = self.editor.limits(item)
-        elif key == "targets" and (not self.editor.caps()[item] or item == "checks" and self.editor.o["all_checks"]):
+        elif key == "targets" and self.fixed_target(item):
             return "browse"
         elif key in FIELDS and (group is not None or key not in ("weights", "plando")):
             choices = self.editor.steps(key, item, group)
@@ -437,7 +457,7 @@ class Menu:
                 self.open(key,item)
         elif key in FIELDS:
             choices = e.steps(key,item,group)
-            if not choices or key == "targets" and item == "checks" and e.o["all_checks"]:
+            if not choices or (key == "targets" and self.fixed_target(item)):
                 return
             current = e.read(key,item,group)
             new = self.cycle(choices,current,b,d)
