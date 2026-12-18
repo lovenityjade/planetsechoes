@@ -1,0 +1,36 @@
+# PECH00003 private validation · 2026-12-18
+
+**Status: development preview.** No public PS3 release. This report covers the package built from the application code in `470d53b`. The package SHA-256 is `ebf27d3ad0f9cbd749073a2960a32d01fdc2ddc77ceccd685526b15e823028d7`. The project uses AI-assisted development. Tests below distinguish the app, the PPU test harness, a Linux build matching the browser libraries and the PS1 game itself.
+
+## Confirmed
+
+| Environment | Evidence | Scope |
+|---|---|---|
+| Host editor | Every field and 25 goals, 20 difficulty/duration pairs selected through menu actions | The saved PE2 configuration and recomputed receipt match the corresponding web preset. Tests use a simulated input sequence. |
+| PPU probe in RPCS3 4.93 | 22 matching receipt hashes | Includes ordered placement commitments, all 20 preset recipes, a reference and a race. |
+| PPU editing probe | FDF8DACF | Base merge and editing in separate jobs. Both final files compared byte for byte. |
+| PPU online probe | 8E6A9DD5 | HTTPS, three source checks, merge, edit, sector scan and final publication in one job. Both files compared byte for byte. Details in [README](README.md). |
+| Developer SELF in RPCS3 | EAC3C4EF | Used controller input to configure Easy / Sprint, switched to French and generated the track. Repeating the build reported an existing output. |
+| Installed PKG in RPCS3 | PECH00003 | Removed external QA libraries and test certificates from the emulated console. Launched the installed package, requested a seed, cancelled verification and checked for leftover work or output. |
+| Physical PS3 | PECH00003 | Uploaded the package over the private LAN and verified SHA-256 on readback. Captured installation, XMB launch, English first screen, Beginner / Sprint, save, roll, reload, French switch and start of local construction. Used webMAN virtual pad input and an XR1 Lite capture card. |
+| Linux browser-matched reference | A5412E88 | 357566 sectors, 264 checks, 593 fields, SHA-256 `02fcbef27a996076ab015f0fc48ca229b218058e2bef2e241605e453d5dc0b12`. |
+| DuckStation | A5412E88 reference | Confirmed title seal, New Game, Highwind flight, landing at Kalm and a pickup in field 335. |
+| PCSX-ReARMed | A5412E88 reference | Two pickups at Kalm, Rescue and a cold restart retained both check bits and player state. A separate run collected six shards, reported to Bugenhagen, completed the credits and returned to the bridge at 8/264 checks (3.03%). |
+
+The console generated the seed name for the hardware run. The Linux reference used the same public test number and preset independently. Source tracks, snapshots, saves, PKGs and generated game images stay out of the repository.
+
+## Reproduce the game checks
+
+Set up the private test tree as in [field tests](../docs/field-tests.md). Use standard zlib 1.3.1 and Pillow 12.2.0 for the browser reference. Set BASE to the directory containing the reference build for the test seed, including the PE2 export, CUE and BIN. Use unique profile names.
+
+```sh
+node ps3/locale.mjs
+python -m pytest -q tests/test_ps3_menu.py tests/test_ps3_settings.py tests/test_ps3_writer.py
+python tests/duck_walk.py "$BASE" fresh-duck --collect --limit 1
+python tests/reboot.py "$BASE" fresh-card --recover kalm.ground.328 kalm.chest.330
+python tests/traverse.py "$BASE" fresh-win --witness
+```
+
+## Open release checks
+
+Verify the completed physical disc, console boot, gameplay, progression and memory-card recovery. Test physical controller input, insufficient space, interruptions, retry, invalid media and offline behavior. Review bilingual text fitting, the elapsed time on hardware and the package contents. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.

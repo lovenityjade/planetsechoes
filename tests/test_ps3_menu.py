@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
-import sys
 
 import pytest
 from engine.catalog import SECTIONS, FIELDS
+from engine.patch import compile_patch
+from engine.settings import DIFFICULTIES, LENGTHS, preset, envelope
+
 
 @pytest.fixture
 def menu(tmp_path, monkeypatch):
@@ -52,3 +54,46 @@ def test_controller_path(menu):
     assert menu.press(1) == "generate"
     assert menu.press(2) is None
     assert menu.press(2) == "exit"
+
+
+@pytest.mark.parametrize("level", range(5))
+@pytest.mark.parametrize("duration", range(4))
+def test_preset_by_buttons(menu, level, duration):
+    menu.fr = (level + duration) % 2 == 0
+    keys = [64, 1] + [8]*((level-2)%5) + [64] + [8]*((duration-1)%4)
+    for key in [*keys, 64, 1, 256, 1]:
+        menu.press(key)
+        menu.view()
+    expected = envelope(menu.editor.seed, preset(DIFFICULTIES[level], LENGTHS[duration]))
+    assert menu.editor.config() == expected
+    menu.editor.seed = "Changed after saving"
+    for key in (64,64,64,1,1):
+        menu.press(key)
+        menu.view()
+    assert compile_patch(menu.editor.config()) == compile_patch(expected)
+
+
+def test_private_slot(menu):
+    menu.editor.seed = "Private tournament"
+    menu.editor.assign("race", True)
+    menu.press(256)
+    menu.press(1)
+    menu.open("load")
+    assert menu.editor.seed not in str(menu.view())
+    assert "Race Mode" in str(menu.view())
+
+
+def test_limits_and_incompatibilities(menu):
+    from engine.settings import Invalid, resolve
+    editor = menu.editor
+    editor.assign("permadeath", True)
+    editor.assign("character_gating", True)
+    with pytest.raises(Invalid, match="Character Gating"):
+        resolve(editor.seed,editor.o)
+    editor.assign("character_gating", False)
+    editor.assign("progressive_materia", True)
+    editor.assign("materia_level", "Never Level")
+    with pytest.raises(Invalid, match="Never Level"):
+        resolve(editor.seed,editor.o)
+    with pytest.raises(Invalid):
+        editor.set_entry("targets","shards",400)
