@@ -74,14 +74,30 @@ def tiles(data,layers=None):
     for i,(x,y,u,v,pal) in enumerate(struct.iter_unpack("<hhBBH",data[a:b])):
         if part+1<min(len(ends),len(tex)) and i>=ends[part]:part+=1
         if tex and abs(x)<4096 and abs(y)<4096:
-            yield x,y,u,v,pal,tex[part]
+            yield x,y,u,v,pal,tex[part],False
     # Preserve the static foreground, using the first state for animated tiles.
     extra=struct.iter_unpack("<hhBBHHHBB",data[c:e])
     for x,y,u,v,pal,page,depth,param,state in sorted(extra,key=lambda v:-v[6]):
         group=param&127
         show=state in (0,1) if layers is None else bool(state&layers.get(group,0))
         if abs(x)<4096 and abs(y)<4096 and (not group or show):
-            yield x,y,u,v,pal,page
+            yield x,y,u,v,pal,page,bool(param&0x80)
+
+def blend(back,front,mode):
+    """PS1 5-bit blending for a semi-transparent field sprite."""
+    # In a translucent primitive the CLUT entries still decide which
+    # individual texels are blended. Other nonzero entries stay opaque.
+    b=back.astype(np.int16)
+    f=front.view(np.int16)
+    out=np.zeros_like(front)
+    for shift in (0,5,10):
+        bg,fg=(b>>shift)&31,(f>>shift)&31
+        if mode==0:channel=(bg+fg)>>1
+        elif mode==1:channel=np.minimum(bg+fg,31)
+        elif mode==2:channel=np.maximum(bg-fg,0)
+        else:channel=np.minimum(bg+(fg>>2),31)
+        out|=channel.astype(np.uint16)<<shift
+    return np.where(front&0x8000,out,front)
 
 def background(field):
     grid=vram(unpack(field.disc.read("FIELD/"+field.name+".MIM")))
@@ -90,7 +106,7 @@ def background(field):
     layers=getattr(field,"layers",None)
     ops=list(tiles(field.map.sections[2],layers))
     if not ops:raise ValueError("No visible background in "+field.name)
-    x,y,u,v,pal,tpage=np.asarray(ops,dtype=np.int32).T
+    x,y,u,v,pal,tpage,semi=np.asarray(ops,dtype=np.int32).T
     xmin,ymin,w,h=bounds(field)
     if w*h>5000000:raise ValueError("Unexpected bounds in "+field.name)
     canvas=np.zeros((h,w),"<u2")
@@ -119,7 +135,11 @@ def background(field):
         sx,sy=dx-xmin,dy-ymin
         if not (0<=sx<=w-16 and 0<=sy<=h-16):continue
         layer=result[i]
-        np.copyto(canvas[sy:sy+16,sx:sx+16],layer,where=layer!=0)
+        target=canvas[sy:sy+16,sx:sx+16]
+        # Keep the source mask. A subtractive layer can produce solid
+        # black even where the destination originally had a color.
+        pixels=blend(target,layer,(tpage[i]>>5)&3) if semi[i] else layer
+        np.copyto(target,pixels,where=layer!=0)
     return decode(canvas),(xmin,ymin,w,h)
 
 def bounds(field):
