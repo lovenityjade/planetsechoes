@@ -205,6 +205,37 @@ def test_sort_settings_and_lava():
         g.call("entry")
         assert g.get(SAVES+44,2)==hp
 
+def window_stub(g,damaged=False):
+    calls=[]
+    def sample(rect,buf,*_):
+        assert [g.get(rect+2*i,2) for i in range(4)]==[896,300,64,1]
+        g.write(buf,words(0 if damaged else 0x7cb71700)+bytes(124))
+    g.stub(0x80044064,sample)
+    g.stub(0x80043dd8)
+    for name,addr,count in (("read",0x80014578,3),("wait",0x800145bc,1),
+                            ("begin",0x80015b44,1),("next",0x80015b50,0),
+                            ("portrait",0x80033f40,4),("face",0x80025d14,4),
+                            ("palettes",0x80025cd4,1),
+                            ("inflate",0x80015bc0,1),("upload",0x80014980,1)):
+        g.stub(addr,lambda *a,key=name,n=count:calls.append((key,*a[:n])))
+    return calls
+
+def test_restore_two_window_textures_after_a_bad_transfer():
+    g=on_field()
+    g.write(PARTY,[3,255,1])
+    g.write(0x48fe8+3*8,words(312,2552))
+    g.write(0x48fe8+8,words(265,2552))
+    calls=window_stub(g,damaged=True)
+    g.stub(0x80033e74,lambda *args:calls.append(("field",*args)))
+    args=(23456,1234,0x80114fe4,0)
+    g.call("background",*args)
+    tim=0x801c0000
+    assert calls==[("read",1,0x801b0000,0),("wait",0),("begin",0x801b0000),
+        *([("next",),("inflate",tim),("upload",tim)]*2),
+        ("portrait",312,2552,tim,0),("face",tim,960,312,256),
+        ("portrait",265,2552,tim,0),("face",tim,960,408,256),
+        ("palettes",0x800756f8),("field",*args)]
+
 @pytest.mark.parametrize("active",[True,False])
 def test_palette_matches_both_trackers_and_forwards_load(active):
     from psx.native import colors
@@ -212,6 +243,7 @@ def test_palette_matches_both_trackers_and_forwards_load(active):
     p=settings(**options)
     g=on_field(**options)
     observed=[]
+    calls=window_stub(g)
     g.stub(0x80033e74,lambda *args:observed.append(args))
     rgb=(1,7,29)
     def pixel(order):return 0x8000|sum(rgb[c]<<(5*i) for i,c in enumerate(order))
@@ -229,6 +261,7 @@ def test_palette_matches_both_trackers_and_forwards_load(active):
         assert g.get(0x12800c,2)==0 and g.get(0x128010,2)==0x8000
         assert g.get(0x128000+524)==0xdecafbad
     assert len(orders)==(5 if active else 1)
+    assert calls==[]
 
 @pytest.mark.parametrize("name,mode,mask,value",[("sapphire",1,32767,0),("red_army",2,8191,1)])
 def test_rare_movement_roll(name,mode,mask,value):

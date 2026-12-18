@@ -29,10 +29,52 @@ __asm__(".text\n.set push\n.set noreorder\n.globl confirm_choice\nconfirm_choice
         "sh $19,0($17)\nori $2,$0,32\n"
         "1: jr $31\nnop\n.set pop\n");
 
+/* The US field loader reuses the two menu TIMs in VRAM after battle.
+ * Sample a row of the alphabet before drawing any prompts. A bad upload
+ * can otherwise survive even opening and closing the equipment menu.
+ * Re-read the original compressed WINDOW.BIN only on a mismatch. At this
+ * point the MIM is expanded and the loader's 1b0000 staging area is free.
+ * Stop before the third archive member (the boot-only character widths).
+ */
+static void check_windows(void){
+    u16 rect[]={896,300,64,1};
+    u32 row[32];
+    void (*sync)(int)=(void(*)(int))0x80043dd8;
+    sync(0);
+    ((void(*)(void*,void*))0x80044064)(rect,row);
+    sync(0);
+    u32 check=0;
+    for(int i=0;i<32;i++)check+=row[i];
+    if(check==0x7cb71700)return;
+    void *archive=(void*)0x801b0000,*tim=(void*)0x801c0000;
+    ((void(*)(int,void*,int))0x80014578)(1,archive,0);
+    ((void(*)(int))0x800145bc)(0);
+    ((void(*)(void*))0x80015b44)(archive);
+    for(int i=0;i<2;i++){
+        if((u16)((int(*)(void))0x80015b50)()!=0)break;
+        ((void(*)(void*))0x80015bc0)(tim);
+        ((void(*)(void*))0x80014980)(tim);
+        sync(0);
+    }
+    /* The first sheet contains empty slots for three party portraits.
+     * Use the US TIM loader and put each CLUT straight into its live slot. */
+    const volatile u32 *faces=(const volatile u32*)0x80048fe8;
+    for(int i=0;i<3;i++){
+        unsigned id=MEMBER(i);
+        if(!playable(id))continue;
+        ((void(*)(u32,u32,void*,int))0x80033f40)(faces[2*id],faces[2*id+1],tim,0);
+        ((void(*)(void*,int,int,int,int))0x80025d14)(tim,960,312+48*i,256,493+i);
+        sync(0);
+    }
+    ((void(*)(void*))0x80025cd4)((void*)0x800756f8);
+    sync(0);
+}
+
 /* The MIM is expanded before the DAT read begins. Its initial rectangle
  * contains only the background CLUTs. Keep transparent black, the STP bit,
  * menu textures, playable models and the user's source image intact. */
 void background(u32 lba,u32 len,void *dest,int mode){
+    check_windows();
     volatile u16 *m=(volatile u16*)0x80128000;
     u32 count=(u32)m[4]*m[5];
     if(CFG.palette&&m[2]==0&&m[3]==480&&m[4]==256&&m[5]<=32&&

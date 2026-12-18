@@ -14,6 +14,12 @@ def test_retail(tmp_path):
     assert merge(paths,track)==357495
     with Disc(track,scratch=True) as d:
         assert d.read('SYSTEM.CNF').startswith(b'BOOT = cdrom:\\SCUS_941.63;1')
+        # The field loader probes one row of the US font before deciding
+        # whether the menu sheet and party portraits need to be restored.
+        icons,letters,widths=Kernel(d.read("INIT/WINDOW.BIN")).parts
+        assert len(icons)<0x10000 and len(widths)>0
+        assert struct.unpack_from("<4H",letters,536)==(896,256,64,252)
+        assert sum(struct.unpack_from("<32I",letters,544+44*128))&0xffffffff==0x7cb71700
         table=d.read(MOVIE_TABLE)
         for key,(source,_,index) in CLIPS.items():
             target=next(e for n,e in d.files.items() if n.startswith('/MOVIE/'+key+'.'))
@@ -60,6 +66,8 @@ def test_terrain():
         terrain=Terrain(layout,p.routes)
         assert len(terrain.meshes)==sum(len(a.rooms) for a in AREAS.values())==175
         for i,mesh in terrain.meshes.items():
+            mim=unpack(d.read("FIELD/"+layout[i].name+".MIM"))
+            assert len(mim)<=0x1b0000-0x128000
             r,x,y,t,face=terrain.points[i]
             assert i==r and 0<=face<=255 and t in mesh.components
             assert mesh.area[t]>0

@@ -147,8 +147,7 @@ def movement(dst,o):
         for pos,old in ((0x6c5c,0x000210c0),(0x6c84,0x00021080),(0x6cb8,0x00021040)):
             patch(pos,old,old+64)
         patch(0x6cd4,0x00041040,0x00041080)
-    if o["palettes"]:
-        patch(0x1420,jump(0x80033e74,True),jump(symbol("field","background"),True))
+    patch(0x1420,jump(0x80033e74,True),jump(symbol("field","background"),True))
     # Retain the input load and the game's original confirm sound/window
     # transition. The JAL occupies the preceding load delay.
     if dst[0x355b0:0x355c0]!=words(0x8c620080,0,0x30420020,0x1040005c):
