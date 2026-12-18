@@ -678,6 +678,7 @@ def test_public_alpha_and_language(tab):
     p.goto(url)
     p.locator("#alpha[open]").wait_for()
     assert "Alpha publique" in p.locator("#alpha").inner_text()
+    assert "l’aide de l’IA" in p.locator("#alpha .development-note").inner_text()
     for page in ("","tracker.html"):
         html=p.request.get(url+page).text()
         for code in ("fr","en"):
@@ -690,7 +691,9 @@ def test_public_alpha_and_language(tab):
     p.locator("#alpha .language-switch [lang=en]").click()
     p.locator("html[lang=en] #alpha[open]").wait_for()
     assert "Public alpha" in p.locator("#alpha").inner_text()
+    assert "AI assistance" in p.locator("#alpha .development-note").inner_text()
     p.locator("#alpha-continue").click()
+    assert p.locator(".shell > .development-note").is_visible()
     p.locator("#validation.good").wait_for()
     assert p.locator("#hash").inner_text()==before
     assert p.locator("#create").inner_text()=="Export tournament"

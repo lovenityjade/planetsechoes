@@ -412,6 +412,8 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
 .diff-row small{color:var(--muted)}
 
 /* The alpha notice is independent of music consent and private downloads. */
+.development-note{color:#a1f4ea;line-height:1.4}
+.shell>.development-note{margin:0 auto 14px;text-align:center;font-size:.95rem}
 .alpha {width:min(560px,94%);line-height:1.4}
 .alpha p{margin:0}
 .alpha .caution{padding:10px 14px;border-left:3px solid #ffdb82;background:#0209327a;color:#ffedbc}

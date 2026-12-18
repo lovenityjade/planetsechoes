@@ -10,6 +10,10 @@
   <a href="tracker/README.md">Companion tracker</a>
 </p>
 
+> **AI-assisted development** — TheLovenityJade used AI to help write and test the code for the Planet’s Echoes randomizer.
+>
+> **Développement assisté par IA** — TheLovenityJade a utilisé l’IA pour aider à écrire et à tester le code du randomizer Planet’s Echoes.
+
 Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the PS1 classic into an open-world randomizer. Explore freely, recruit unexpected allies, uncover legendary secrets, conquer randomized bosses, and forge your own destiny. Every seed is a new adventure. The Planet is calling. Will you answer?
 
 ## Development status

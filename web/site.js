@@ -278,7 +278,10 @@ function initAlpha(){
   },"primary");
   proceed.id="alpha-continue";
   proceed.autofocus=true;
+  const disclosure=$(".development-note");
+  if(!english)disclosure.textContent="TheLovenityJade a développé le randomizer Planet’s Echoes avec l’aide de l’IA pour la programmation et les tests.";
   panel.append(heading,el("div","stack",el("div","small teal","PLANET’S ECHOES  ·  v"+C.version),
+    disclosure.cloneNode(true),
     el("p","",scope),el("p","caution",warning),button(english?"Known Issues · Partial and unavailable features":"Problèmes connus · Fonctions partielles et absentes",showIssues,"link teal"),el("div","bug-help",el("h3","",report),help(prompt)),
     actions(github,discord,proceed)));
   document.body.append(panel);
