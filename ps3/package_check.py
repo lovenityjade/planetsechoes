@@ -88,6 +88,12 @@ def inventory(root):
     return files
 
 
+def packaged_eboot(data):
+    # PSL1GHT tools/sfo_pkg/pkg.c rounds EBOOT size minus 0x30 up to
+    # a 64-byte boundary and appends only zeros to the reported size.
+    return data + bytes((0x30 - len(data)) % 64)
+
+
 def check(root, installed=None):
     files = inventory(root)
     required = {"PARAM.SFO", "ICON0.PNG", "USRDIR/EBOOT.BIN", "USRDIR/roots.pem"}
@@ -113,8 +119,8 @@ def check(root, installed=None):
             raise ValueError("Installed file list differs")
         for name, path in files.items():
             actual, expected = other[name].read_bytes(), path.read_bytes()
-            if name == "USRDIR/EBOOT.BIN" and len(actual) == len(expected) + 48:
-                actual = actual[:-48]  # npdrm package trailer
+            if name == "USRDIR/EBOOT.BIN":
+                expected = packaged_eboot(expected)
             if actual != expected:
                 raise ValueError(f"Installed file differs from candidate: {name}")
     return len(files)

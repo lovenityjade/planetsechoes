@@ -42,3 +42,21 @@ def test_modified_candidate_rejected(candidate, tmp_path, entry):
     (copied / entry).write_bytes(b"test")
     with pytest.raises(ValueError):
         check(copied)
+
+
+@pytest.mark.parametrize("size, padding", [(64, 48), (80, 32), (96, 16), (112, 0)])
+def test_eboot_padding(size, padding):
+    from ps3.package_check import packaged_eboot
+    original = bytes(range(size))
+    assert packaged_eboot(original) == original + bytes(padding)
+
+
+def test_changed_eboot_trailer_rejected(candidate, monkeypatch):
+    from ps3.package_check import packaged_eboot
+    path = candidate / "USRDIR/EBOOT.BIN"
+    original = Path.read_bytes
+    expected = packaged_eboot(original(path))
+    reads = iter([original(path), expected[:-1] + bytes([expected[-1] ^ 1])])
+    monkeypatch.setattr(Path, "read_bytes", lambda p: next(reads) if p == path else original(p))
+    with pytest.raises(ValueError, match="EBOOT"):
+        check(candidate, candidate)
