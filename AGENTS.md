@@ -9,3 +9,17 @@ Ces consignes s’appliquent à l’ensemble du projet.
 - **Accessibilité.** Permettre aux débutants de lancer une partie avec des préréglages clairs et aux vétérans de personnaliser leurs règles. Expliquer les effets des options et préserver la variété des stratégies de victoire.
 - **Identité de FFVII.** S’inspirer de Free Enterprise et de Worlds Collide pour la liberté de parcours et les objectifs. Privilégier les événements facultatifs, les interactions entre personnages, les mythes et les rumeurs de cour d’école propres à FFVII. Les rumeurs doivent laisser au joueur le plaisir de trouver la destination exacte.
 - **SekaiLink en extension.** Réserver la future intégration multiworld à SekaiLink. Préserver l’autonomie, le rythme et l’équilibre du solo. Archipelago ne fait pas partie de la feuille de route.
+
+## Qualité du rendu final
+
+Appliquer le même soin à tout ce que le public voit, lit, entend ou utilise. Conserver la transparence sur l’assistance par IA. Retravailler les textes génériques, les visuels incohérents et les détails qui donnent une impression de travail inachevé.
+
+Avant de publier, vérifier les éléments modifiés dans leur contexte réel.
+
+- **Jeu et interface PS1.** Respecter les polices, fenêtres, icônes et commandes natives de FFVII. Tester à la manette en 4:3, lire les textes les plus longs et vérifier le décor après fermeture des menus.
+- **Site et tracker.** Parcourir les écrans sur mobile et ordinateur, au clavier et au pointeur. Vérifier la lisibilité, les contrastes, les états de chargement et d’erreur, ainsi que les parcours touchés par la modification.
+- **Discord.** Relire les messages du point de vue d’un nouveau membre. Vérifier les accès, les liens, les rôles, l’ordre des salons et le cadrage des icônes à leur taille réelle. Garder les espaces anglais et français distincts, anglais en premier.
+- **Textes et communication.** Employer une voix naturelle et précise, propre à Planet’s Echoes. Relire chaque langue séparément. Vérifier les affirmations sur les fonctionnalités et distinguer ce qui est disponible, partiel ou prévu.
+- **Vidéos et visuels.** Regarder chaque export final en entier dans son format de diffusion, avec le son et les sous-titres lorsqu’ils existent. Reprendre les plans où le joueur semble bloqué, les cadrages coupés et les séquences qui donnent une fausse impression du jeu.
+
+Corriger les défauts repérés puis vérifier à nouveau le résultat. Si une vérification reste impossible, la signaler explicitement et garder le livrable concerné en révision.
