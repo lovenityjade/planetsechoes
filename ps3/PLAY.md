@@ -4,6 +4,8 @@
 
 ## English
 
+**Private test only.** A physical PS3 stopped responding while entering Grunt practice. Avoid this encounter until the issue is resolved. Keep a separate backup of your saves.
+
 ### Before your first seed
 
 This private preview requires a PS3 that already supports homebrew packages and local PS1 disc images. It was tested with webMAN MOD. Compatibility with an unmodified PS3 has not been established. Install only the project’s verified package. Keep the three original US PS1 **MODE2/2352 BIN** tracks directly in `/dev_hdd0/PSXISO/`, one per disc. Keep the originals and at least 1 GB of free space. Set the console clock correctly and connect to the internet.
@@ -31,6 +33,8 @@ The console sends the seed name and settings over HTTPS to generate a small reci
 [Report a problem](https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml) with the package version, screen, error message and steps. Never attach discs, saves or private tournament settings.
 
 ## Français
+
+**Test privé uniquement.** Une PS3 a cessé de répondre au lancement du combat d’entraînement contre Grunt. Évite cette rencontre en attendant la correction. Garde une copie de tes sauvegardes à part.
 
 ### Avant ta première partie
 

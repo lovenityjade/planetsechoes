@@ -66,3 +66,48 @@ def test_dependent_rules():
     assert editor.caps()["checks"] < 10
     editor.assign("mystery", True)
     assert editor.caps()["checks"] == GOALS["checks"].maximum
+
+
+def test_web_preview_matches_editor_exports():
+    from engine.patch import compile_patch, replay
+
+    editor = Editor("PS3 Échos")
+    configs = []
+    for i in range(len(DIFFICULTIES)):
+        for j in range(len(LENGTHS)):
+            editor.apply(i, j)
+            configs.append(editor.config())
+    for goal in GOALS:
+        editor.apply(2, 1)
+        editor.assign("goals", [goal])
+        configs.append(editor.config())
+    editor.assign("goals", ["checks", "roster", "shards"])
+    editor.assign("random_goals", True)
+    editor.assign("goal_count", 2)
+    configs.append(editor.config())
+    editor.assign("race", True)
+    configs.append(editor.config())
+
+    js = """
+        import { readFileSync } from "node:fs";
+        import { simulate } from "./web/seed.js";
+        const results = [];
+        for (const {seed,settings} of JSON.parse(readFileSync(0,"utf8"))) {
+            results.push(await simulate(seed,settings));
+        }
+        console.log(JSON.stringify(results));
+    """
+    previews = json.loads(subprocess.check_output(
+        ["node", "--input-type=module", "-e", js], input=json.dumps(configs), text=True))
+    for config, preview in zip(configs, previews, strict=True):
+        assert preview["configuration"] == config
+        data = compile_patch(config)
+        race = preview["race"]
+        plan, _ = replay(data, race_config=config if race else None)
+        assert plan.seal == preview["hash"]
+        manifest = plan.manifest()
+        assert preview["icons"] == manifest["icons"]
+        if race:
+            assert "tracker" not in preview and "configuration" not in json.loads(data)
+        else:
+            assert preview["tracker"] == json.loads(json.dumps(manifest))
