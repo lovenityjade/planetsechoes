@@ -209,3 +209,75 @@ def test_context_prompts(menu, tmp_path, fr):
     menu.press(64)
     menu.press(1)
     assert menu.controls() == "check"
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_race_preset_needs_explicit_unmask(menu, fr):
+    secret = "Tournament42"
+    menu.fr = fr
+    menu.editor.seed = secret
+    menu.editor.assign("race", True)
+    # A double tap on Apply must never expose the name.
+    for button in (64, 1, 4, 32, 1, 1):
+        menu.press(button)
+        assert secret not in str(menu.view())
+    assert menu.stack[-1][0] == "home"
+    settings = preset(DIFFICULTIES[1], LENGTHS[1])
+    settings.update(race=True, spoilers="Off", playthrough=False, spheres=False)
+    assert menu.editor.config() == envelope(secret, settings)
+    for button in (1, 8, 32, 1, 64):
+        menu.press(button)
+        assert secret not in str(menu.view())
+    assert menu.stack[-1][0] == "race_preset"
+    menu.press(2)
+    assert menu.editor.config() == envelope(secret, settings)
+    for button in (1, 64, 1):
+        menu.press(button)
+    assert menu.editor.config() == envelope(secret, preset(DIFFICULTIES[2], LENGTHS[1]))
+    assert secret in str(menu.view())
+
+
+@pytest.mark.parametrize("trigger", [1, 4, 8, 16, 128])
+def test_leaving_race_requires_confirmation(menu, trigger):
+    menu.editor.assign("race", True)
+    section = next(k for k, rows in SECTIONS.items() if "race" in rows)
+    menu.open(section)
+    menu.stack[-1][3] = SECTIONS[section].index("race")
+    for answer in (2, 1):
+        menu.press(trigger)
+        assert menu.stack[-1][0] == "race_exit"
+        menu.press(answer)
+        assert menu.editor.o["race"]
+    for button in (trigger, 64, 1):
+        menu.press(button)
+    assert not menu.editor.o["race"]
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_direct_gil_entry_and_weight_lookup(menu, fr):
+    menu.fr = fr
+    section = next(k for k, rows in SECTIONS.items() if "starting_gil" in rows)
+    menu.open(section)
+    menu.stack[-1][3] = SECTIONS[section].index("starting_gil")
+    assert menu.controls() == "gil"
+    menu.editor.assign("starting_gil", 0)
+    for button in (256, 4, 2):
+        menu.press(button)
+    assert menu.editor.o["starting_gil"] == 0
+    menu.press(256)
+    assert menu.controls() == "digits"
+    for _ in range(7):
+        menu.press(4)
+        menu.press(64)
+    assert "9999999" in menu.view()[5]
+    menu.press(1)
+    assert menu.editor.o["starting_gil"] == 9999999
+    menu.open("weights", "starting_gil")
+    assert menu.controls() == "seek"
+    for button in (256, 8, 32, 4, 1):
+        menu.press(button)
+    assert menu.view()[1:3] == (1000010, 10000000)
+    assert menu.editor.o["weights"] == {}
+    menu.press(1)
+    assert menu.editor.o["weights"]["starting_gil"] == {"1000009": 1}
+    assert menu.editor.o["starting_gil"] == 9999999

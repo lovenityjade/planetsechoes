@@ -14,6 +14,12 @@ ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .@+'#
 HOME = ("seed", "preset", "rules", "save", "load", "language", "build")
 TITLES = {
     "home": ("Seed desk", "Configuration"),
+    "gil_amount": ("Starting gil", "Gils de départ"),
+    "gil_find": ("Find a gil amount", "Trouver un montant"),
+    "race_preset": ("Apply preset", "Appliquer le préréglage"),
+    "race_exit": ("Leave Race Mode?", "Quitter le mode course ?"),
+    "keep_race": ("Keep Race Mode", "Garder le mode course"),
+    "leave_race": ("Turn off and reveal seed", "Désactiver et afficher la seed"),
     "privacy": ("Race Mode", "Mode course"),
     "hide": ("Keep hidden", "Garder masqué"),
     "show": ("Show and edit", "Afficher et modifier"),
@@ -63,8 +69,19 @@ class Menu:
         if key == "preset":
             self.level, self.length = self.editor.level, self.editor.length
             rows = ["level", "length", "apply"]
+        elif key in ("gil_amount", "gil_find"):
+            if key == "gil_find":
+                parent = self.stack[-1]
+                amount = parent[2][parent[3]]
+            else:
+                amount = self.editor.o["starting_gil"]
+            width = len(str(FIELDS["starting_gil"]["max"]))
+            self.digits = list(str(amount).zfill(width))
+            rows = range(width)
         elif key == "home":
             rows = HOME
+        elif key in ("race_preset", "race_exit"):
+            rows = ["keep_race", "leave_race"]
         elif key == "privacy":
             rows = ["hide", "show"]
         elif key == "rules":
@@ -124,6 +141,11 @@ class Menu:
     def row(self, item):
         key, group, _, pos = self.stack[-1]
         e = self.editor
+        if key in ("gil_amount", "gil_find"):
+            amount = str(int("".join(self.digits)))
+            tip = self.t(" gil. Change one digit at a time. Confirm the amount or go back to cancel.",
+                         " gils. Modifie un chiffre à la fois. Confirme le montant ou reviens pour annuler.")
+            return self.t("Digit ", "Chiffre ") + str(item + 1), self.digits[item], amount + tip
         if key == "home":
             name = self.title(item)
             level, length, hours = self.preset_text(e.level, e.length)
@@ -147,6 +169,16 @@ class Menu:
                 tips[item] = self.t("The race seed is hidden. Select to review privacy options.",
                                     "Le nom est masqué. Sélectionne pour gérer son affichage.")
             return name, values.get(item,""), tips[item]
+        if key in ("race_preset", "race_exit"):
+            if item == "leave_race":
+                tip = self.t("The seed name will be visible. Hide your stream before confirming.",
+                             "Le nom de la seed sera visible. Masque ta diffusion avant de confirmer.")
+            elif key == "race_preset":
+                tip = self.t("Apply the new preset with the seed name hidden and spoilers disabled.",
+                             "Applique le préréglage en gardant le nom masqué et les révélations désactivées.")
+            else:
+                tip = self.t("Return without changing Race Mode.", "Reviens sans modifier le mode course.")
+            return self.title(item), "", tip
         if key == "privacy":
             return self.title(item), "", self.t(
                 "Editing reveals the seed on screen. Hide your stream before continuing.",
@@ -220,6 +252,12 @@ class Menu:
             return "home"
         if key in ("seed", "cosmetic_seed"):
             return "text"
+        if key in ("gil_amount", "gil_find"):
+            return "digits"
+        if key in SECTIONS and item == "starting_gil":
+            return "gil"
+        if key == "weights" and group == "starting_gil":
+            return "seek"
         if key == "preset" and item != "apply":
             return "edit"
         if key == "verify":
@@ -273,6 +311,24 @@ class Menu:
             return
         d = -1 if b&4 else 1 if b&8 else 0
         confirm = bool(b&1)
+        if b & 256:
+            if key in SECTIONS and item == "starting_gil":
+                self.open("gil_amount")
+            elif key == "weights" and group == "starting_gil":
+                self.open("gil_find")
+            return
+        if key in ("gil_amount", "gil_find"):
+            if confirm:
+                amount = int("".join(self.digits))
+                if key == "gil_find":
+                    parent = self.stack[-2]
+                    parent[3] = parent[2].index(amount)
+                else:
+                    e.assign("starting_gil", amount)
+                self.stack.pop()
+            elif d:
+                self.digits[pos] = str((int(self.digits[pos]) + d) % 10)
+            return
         if key in ("seed","cosmetic_seed"):
             if confirm:
                 if key == "seed":
@@ -290,7 +346,16 @@ class Menu:
             return
         if not (confirm or d or b&144):
             return
-        if key == "privacy" and confirm:
+        if key in ("race_preset", "race_exit") and confirm:
+            if key == "race_preset":
+                e.apply(self.level, self.length)
+                if item == "keep_race":
+                    e.assign("race", True)
+                self.stack.pop()
+            elif item == "leave_race":
+                e.assign("race", False)
+            self.stack.pop()
+        elif key == "privacy" and confirm:
             self.stack.pop()
             if item == "show":
                 self.open("seed")
@@ -309,6 +374,9 @@ class Menu:
             return "inspect"
         elif key == "preset":
             if item == "apply" and confirm:
+                if e.o["race"]:
+                    self.open("race_preset")
+                    return
                 e.apply(self.level,self.length)
                 self.stack.pop()
             elif item != "apply":
@@ -319,6 +387,9 @@ class Menu:
             self.stack.pop()
             self.message = self.t("Saved.","Sauvegardé.") if key=="save" else self.t("Loaded.","Chargé.")
         elif key in SECTIONS:
+            if item == "race" and e.o["race"]:
+                self.open("race_exit")
+                return
             if FIELDS[item]["kind"] not in ("number","bool","choice"):
                 if confirm and not (e.o["race"] and item in RACE_PRIVATE):
                     self.open(item)

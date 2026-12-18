@@ -133,16 +133,20 @@ static void prompt(const unsigned char *sprite,int x){
     }
 }
 static void controls(const char *mode,int total,int fr,int busy){
-    int home=!strcmp(mode,"home"),text=!strcmp(mode,"text"),jump=!strcmp(mode,"jump");
+    int gil=!strcmp(mode,"gil"),seek=!strcmp(mode,"seek"),digits=!strcmp(mode,"digits");
+    int home=!strcmp(mode,"home"),text=!strcmp(mode,"text"),jump=gil||seek||!strcmp(mode,"jump");
     prompt(icon_circle,970);
     literal(busy?(fr?"Annuler":"Cancel"):home?(fr?"Quitter":"Exit"):(fr?"Retour":"Back"),1020,665,1190,WHITE);
     if(busy)return;
     prompt(icon_cross,100);
-    literal(text?"OK":(fr?"Choisir":"Select"),151,665,273,WHITE);
+    literal((digits||text)?"OK":(fr?"Choisir":"Select"),151,665,273,WHITE);
     prompt(icon_pad,275);
-    int edit=text||jump||!strcmp(mode,"edit");
+    int edit=digits||text||jump||!strcmp(mode,"edit");
     literal(edit?(fr?"Modifier":"Edit"):(fr?"Naviguer":"Move"),327,665,454,WHITE);
-    if(total>7){
+    if(gil||seek){
+        prompt(icon_start,457);
+        literal(seek?(fr?"Trouver":"Find"):(fr?"Montant":"Amount"),507,665,677,WHITE);
+    }else if(total>7){
         prompt(icon_l1,457);prompt(icon_r1,502);
         literal("Page",554,665,677,WHITE);
     }
@@ -170,7 +174,9 @@ static PyObject *render(PyObject *self,PyObject *args){
         frame[i]=(p[0]<<16)|(p[1]<<8)|p[2];
     }
     label(heading,134,245,627,1,AQUA);
-    char count[48];snprintf(count,sizeof count,"%d / %d",pos,total);
+    char count[48];
+    if(total>9999)snprintf(count,sizeof count,"%d",pos);
+    else snprintf(count,sizeof count,"%d / %d",pos,total);
     literal(count,644,245,771,AQUA);
     for(int j=0;j<PyList_GET_SIZE(rows);j++){
         PyObject *pair=PyList_GET_ITEM(rows,j);
