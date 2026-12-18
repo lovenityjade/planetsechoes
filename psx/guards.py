@@ -86,19 +86,23 @@ def adjust(scenes,o):
         scene[index+5]=value
     if not (scaled or restricted):return
     # Diamond's pre-action hook normally only exposes its core on certain
-    # commands. Include a basic attack in the same test, leaving the threshold,
-    # countdown, counter and all the original sources of vulnerability intact.
+    # commands. Multi-hit and all-target materia replace Attack in the
+    # command bar. Count their distinct IDs as well. Leave the threshold,
+    # countdown, counters and original ways to expose the core intact.
     base=table+diamond_pos
     hook=base+struct.unpack_from("<H",scene,base+14)[0]
-    extra=bytes.fromhex("01002060014051")  # last command == Attack, OR
+    # Attack, Slash-All, 2x-Cut, Flash and 4x-Cut from the US kernel.
+    extra=b"".join(bytes((1,0,32,96,cmd,64,81)) for cmd in (1,24,25,26,27))
+    shift=(len(extra)+1)&~1
     if scene[hook+0x38:hook+0x3f]!=bytes.fromhex("01002060144051") or scene[hook+0x74]!=0x73:
         raise ValueError("Diamond command condition mismatch")
-    # One alignment byte before Ruby. Only branches to the final return move.
-    if scene[-8:]!=b"\xff"*8:raise ValueError("Enemy AI block full")
+    # Ruby's branches are relative to its own program. Keep that program
+    # word-aligned and move only the two affected Diamond branch targets.
+    if scene[-shift:]!=b"\xff"*shift:raise ValueError("Enemy AI block full")
     for offset in (0x46,0x6b):
         index=hook+offset
         if scene[index:index+3]!=bytes.fromhex("707400"):raise ValueError("Unexpected Diamond branch")
-        scene[index+1]+=len(extra)
-    scene[pos+8:]=scene[pos:-8]
-    scene[hook+0x3f:pos+8]=extra+scene[hook+0x3f:pos]+b"\xff"
-    struct.pack_into("<H",scene,table+2,ruby_pos+8)
+        struct.pack_into("<H",scene,index+1,0x74+len(extra))
+    scene[pos+shift:]=scene[pos:-shift]
+    scene[hook+0x3f:pos+shift]=extra+scene[hook+0x3f:pos]+b"\xff"*(shift-len(extra))
+    struct.pack_into("<H",scene,table+2,ruby_pos+shift)

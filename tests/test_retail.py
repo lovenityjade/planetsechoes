@@ -247,13 +247,21 @@ def test_early_guardian_scripts(mode,restricted,diamond,ruby):
     b=scenes.entries[245]
     assert len(b)==0x1e80
     d,r,empty=struct.unpack_from("<HHH",b,0xe80)
-    assert r==542+8*diamond and empty==0xffff
+    assert r==542+36*diamond and empty==0xffff
     pre=0xe80+d+419
     if diamond:
-        assert b[pre+0x3f:pre+0x46]==bytes.fromhex("01002060014051")
-        assert b[pre+0x7b]==0x73
-        for branch in (0x4d,0x72):
-            assert b[pre+branch:pre+branch+3]==bytes.fromhex("707b00")
+        cmd=b[pre+0x3f:pre+0x3f+35]
+        from psx.ff7.ff7text import decodeKernel
+        from psx.archive import Kernel
+        with Disc(Path(".tmp/pristine/ff7-1.bin")) as disc:
+            labels=Kernel(disc.read("INIT/KERNEL.BIN")).parts[17]
+        assert [decodeKernel(labels[struct.unpack_from("<H",labels,2*i)[0]:])
+                for i in cmd[4::7]]==["Attack","Slash-All","2x-Cut","Flash","4x-Cut"]
+        for i in range(0,len(cmd),7):
+            assert cmd[i:i+4]==bytes.fromhex("01002060") and cmd[i+5:i+7]==b"\x40\x51"
+        assert b[pre+0x97]==0x73
+        for branch in (0x69,0x8e):
+            assert b[pre+branch:pre+branch+3]==bytes.fromhex("709700")
     else:assert b[pre+0x74]==0x73
     data=b[0xe80+r:]
     assert [data[i+5] for i in (0x6b3,0x709,0x813)]==([3,4,3] if ruby else [1,2,1])

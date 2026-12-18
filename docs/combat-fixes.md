@@ -13,3 +13,9 @@ Les options Recommended activent les cinq correctifs sur le disque US. Vanilla c
 Les deux premières lignes ont été comparées en combat dans DuckStation. Les valeurs extrêmes et les cas de Darkness sont des tests de routines MIPS sur des entrées contrôlées. Les corrections ont une portée précise. Elles ne couvrent pas chaque anomalie du moteur d'origine.
 
 La comparaison s'appuie sur les routines de la version US et leur [décompilation](https://github.com/2ez4gcx/ff7-ps1-decomp), les [formules de combat documentées par Qhimm](https://qhimm-modding.fandom.com/wiki/FF7/Battle/Damage_Calculation) et la [description de Darkness dans les anomalies de FFVII](https://finalfantasy.fandom.com/wiki/List_of_bugs_and_glitches#Final_Fantasy_VII).
+
+## Diamond WEAPON et les commandes d’attaque
+
+Quand la puissance dépend du lieu, du groupe ou des deux, les commandes qui remplacent Attack peuvent également ouvrir le cœur de Diamond WEAPON. Le script reconnaît Slash-All, 2x-Cut, Flash et 4x-Cut. Les effets et immunités propres à ces commandes restent en vigueur. Le réglage de puissance Vanilla conserve la logique d’origine sauf si les restrictions de combat requièrent cette protection.
+
+Sur PCSX-ReARMed, la sauvegarde de la seed `A676A864` a servi aux deux essais. Avec 4x-Cut sur toute l’équipe, les premières baisses de PV observées avant correction correspondaient à deux Limit Breaks. Après correction, 4x-Cut a vaincu le gardien de 15 000 PV et le compteur est passé de 146 à 147.
