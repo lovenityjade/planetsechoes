@@ -21,15 +21,18 @@ ANCHORS={
     "snow":25,"glacier":26,"cliff":35,"maze":32,"weapons":42,"crater":32,
 }
 
-def world_positions(disc):
+def world_coordinates(disc):
     z=disc.read("WORLD/WM0.EV")
     pattern=bytes.fromhex("1001")+b".."+bytes.fromhex("1001")+b".."+bytes.fromhex("080300011001")+b".."+bytes.fromhex("1001")+b".."+bytes.fromhex("0903")
     positions=[]
     for match in re.finditer(pattern,z,re.S):
         a,b,_,x,y=struct.unpack("<11H",match[0])[1::2]
-        positions.append((round((a+x/8192)*6),round((b+y/8192)*6)))
+        positions.append((a*8192+x,b*8192+y))
     if len(positions)!=74:raise ValueError("Unexpected world position scripts")
     return positions
+
+def world_positions(disc):
+    return [(round(x*6/8192),round(z*6/8192)) for x,z in world_coordinates(disc)]
 
 def vram(z,offset=0):
     y=np.zeros((512,1024),"<u2")

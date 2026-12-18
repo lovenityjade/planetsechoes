@@ -340,3 +340,26 @@ def test_large_map_patch_is_optional_and_preserves_small_map():
             assert chart.MESSAGES+126<=loc<chart.MODULES["chart"][0]-0x800a0000
             if i<49:assert decodeField(raw[loc:])==decodeField(original[loc:])
         assert struct.unpack_from("<H",raw,chart.INDEX)[0]>20
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="private FFVII disc needed")
+def test_physical_highwind_approaches():
+    from engine.data import AREAS
+    from engine.plan import generate
+    from psx import approach
+    from psx.terrain import Terrain
+    from psx.layout import Layout
+    from psx.ff7.ff7text import encode
+    p=generate("Landmarks")
+    with Disc(".tmp/pristine/ff7-3.bin") as d:
+        t=Terrain(Layout(d),p.routes)
+        assert d.read("WORLD/FIELD.TBL")[-12:]==bytes(12)
+        raw=approach.data(d,p,t)[approach.MODULES["approach"][1]:]
+        assert raw[0]==len(AREAS)==41
+        locations=set()
+        for i,r in enumerate(p.routes.values()):
+            x,z,text,face,u,v,tri,room=struct.unpack_from("<4H2h2H",raw,4+i*16)
+            assert 0<x<36*1024 and 0<z<28*1024
+            assert all((x-dx)**2+(z-dz)**2>250**2 for dx,dz in locations)
+            locations.add((x,z))
+            assert raw[text:].startswith(encode("☐  "+AREAS[r.origin].name,True,False))
+            assert (room,u,v,tri,face)==t.points[AREAS[r.target].entry]

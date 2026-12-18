@@ -53,7 +53,7 @@ def apply(d,raw,p):
     if (count,first,start)!=(62,126,1612):raise ValueError("Unexpected US world message bank")
     code_addr,space=MODULES["chart"]
     loc=code_addr-0x800a0000
-    if loc+space!=INDEX:raise ValueError("Invalid world marker layout")
+    if loc+space>INDEX:raise ValueError("Invalid world marker layout")
     entries={}
     end=MESSAGES+start
     lines={49:"Wait a minute.",50:"Wait a minute.",51:"Wait a minute.",
@@ -67,7 +67,7 @@ def apply(d,raw,p):
             end+=len(msg)
         struct.pack_into("<H",raw,MESSAGES+2*i+2,entries[line])
     if end>loc:raise ValueError("World messages overlap map code")
-    raw[loc:INDEX]=payload("chart").ljust(space,b"\0")
+    raw[loc:loc+space]=payload("chart").ljust(space,b"\0")
     raw[INDEX:TABLE]=index(p,world_positions(d)).ljust(TABLE-INDEX,b"\0")
     # Replace the OT head update only. The map FT4 is already linked, and
     # the original function restores its stack and saved registers on return.

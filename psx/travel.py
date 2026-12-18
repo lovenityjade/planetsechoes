@@ -62,7 +62,7 @@ def random_battles(raw,p,scenes):
 def board():
     # The game checks both the vehicle and the airborne flag. The first take-off
     # branch supplies actual world mesh coordinates rather than stale save data.
-    return b"".join([setw(2,0,1570),bit(13,133,3),bit(13,133,6),setb(1,127,48),
+    return b"".join([setw(2,0,1570),bit(13,133,3),bit(*OPTION["airborne"]),setb(1,127,48),
                      setb(13,253,3),bit(13,91,7,False),jump(45,0,0,0,0)])
 
 def words(*v):return struct.pack("<%dH"%len(v),*v)
@@ -116,10 +116,13 @@ def apply(layout,terrain,plan,progress=lambda fraction:None):
     from .archive import Scenes
     d=layout.d
     src=d.read("WORLD/FIELD.TBL")
+    if len(src)!=128*12 or any(src[-12:]):raise ValueError("Occupied US alternative world exit")
     dst=terrain.world_table(plan.routes)
     overlay=Overlay(d,WORLD)
-    from . import chart
+    from . import chart,approach
     chart.apply(d,overlay.data,plan)
+    ports=approach.data(d,plan,terrain)
+    approach.install(overlay.data)
     speed(overlay.data,plan.o)
     random_battles(overlay.data,plan,Scenes(d.read("BATTLE/SCENE.BIN")))
     at=overlay.data.index(src)
@@ -128,12 +131,14 @@ def apply(layout,terrain,plan,progress=lambda fraction:None):
     overlay.write()
     data=bytearray(d.read("WORLD/WM0.EV"))
     edit_script(data,0,len(data),plan.o)
+    approach.inject(data,0,len(data),ports)
     d.replace("WORLD/WM0.EV",data)
     files=[f"WORLD/WM{i}{suffix}.TXZ" for i in "0123456789A" for suffix in ("","S")]
     for i,name in enumerate(files):
         raw=unpack(d.read(name))
         a,b=struct.unpack_from("<II",raw,20)
         edit_script(raw,a+4,b-a-4,plan.o)
+        approach.inject(raw,a+4,b-a-4,ports)
         d.replace(name,compress(raw))
         progress((i+1)/len(files))
 

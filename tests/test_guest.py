@@ -1069,3 +1069,44 @@ def test_party_reentry_preserves_position_only_for_tagged_jumps():
     g.set(base+34,0x7fff,2)
     assert g.call("map_jump")==1
     assert g.get(base+34,2)==56 and g.get(base+4,4)==g.get(EV+198,4)
+
+def test_highwind_approach_requires_flight_proximity_and_a_new_press():
+    g=Guest("approach")
+    visits=[]
+    windows=[]
+    updates=[]
+    g.stub(0x800b85d4,lambda *_:updates.append(1))
+    g.stub(0x800a3ec8,lambda x,*_:visits.append(x))
+    g.stub(0x8001f1bc,lambda x,*_:windows.append(g.get(x)))
+    pc=0x80112340
+    table=0x800d7000
+    out=0x800bf5f0+127*12
+    g.set(0x8010ad40,pc)
+    g.set(0x800e566c,1)
+    g.set(0x800e55fc,1)
+    g.set(pc+80,3,1)
+    g.write(table,struct.pack("<I4H2h2H4H2h2H",2,20400,14900,36,44,58,111,7,335,
+                              20800,14900,38,100,-305,224,22,432)+b"X\xffY\xff")
+    def tick(button=0):
+        g.set(0x800c84c8,button)
+        g.call("entry")
+    tick(128)                         # outside both radii
+    g.set(pc+12,20794*8)
+    g.set(pc+20,14933*8)
+    tick(128)                         # button already held
+    assert not visits and windows==[table+38]
+    for addr,size,off,on in [(pc+80,1,0,3),(0x801164f8,4,1,0),(0x800e566c,4,0,1),
+                              (0x800e55fc,4,0,1),(0x800832a0,2,1,0)]:
+        g.set(addr,off,size)
+        tick()
+        tick(128)
+        g.set(addr,on,size)
+    assert not visits and windows==[table+38]
+    tick()
+    tick(128)
+    tick(128)
+    assert visits==[0x4001] and len(updates)==15
+    assert g.get(out,12)==int.from_bytes(struct.pack("<2h2HI",-305,224,22,432,100),"little")
+    g.set(pc+12,20401*8)
+    tick()
+    assert windows[-1]==table+36
