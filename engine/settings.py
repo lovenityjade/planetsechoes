@@ -42,6 +42,7 @@ def preset(difficulty,length):
         starting_level=(16,12,9,7,5)[d], start_count=(3,2,1,1,1)[d],
         shared_exp=d<=2, boss_sense=d<=1, free_sense=d<=1, healing_shop=d<=2,
         free_escape=d<=1, materia_level=("Instant","Fast","Vanilla","Vanilla","Slow")[d],
+        random_shops=True,
         shopsanity=("Cheap","Affordable","Vanilla","Expensive","Extorsion")[d],
         equipment=("Unrestricted","Unrestricted","Balanced","Balanced","Progressive")[d],
         monster_box=(0,0,5,12,18)[d], boss_box=(0,0,0,2,5)[d], bossmizer=d>0, enemizer=d>=3,

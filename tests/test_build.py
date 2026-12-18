@@ -10,6 +10,21 @@ from psx.disc import Disc,sha,LIMIT
 pytestmark=pytest.mark.skipif(os.getenv('PE_RETAIL')!='1',reason='requires US game supplied privately')
 ROOT=Path('.tmp/pristine')
 
+def test_preset_shop_inventory():
+    from engine.data import AREAS
+    from engine.settings import DIFFICULTIES,LENGTHS,preset
+    with Disc(ROOT/'ff7-1.bin') as d:src=d.read(shops.PATH)
+    for level in DIFFICULTIES:
+        for length in LENGTHS:
+            o=preset(level,length)
+            raw,items=shops.transform(src,generate('Stock A',o))
+            assert len(items)==18
+            for area,stock in items.items():
+                assert shops.stock(raw,AREAS[area].shop)[1]==stock
+            assert items!=shops.transform(src,generate('Stock B',o))[1]
+            if o["shopsanity"]=="Vanilla":
+                assert raw[shops.PRICE:shops.MAT+96*4]==src[shops.PRICE:shops.MAT+96*4]
+
 @pytest.mark.parametrize("profile",PRICES)
 def test_shop(profile):
     settings=dict(shopsanity=profile,random_shops=True,limited_stock=True,unique_shops=True,

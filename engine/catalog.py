@@ -142,12 +142,12 @@ toggles([
 ])
 
 group("Boutiques")
-choice("shopsanity","Shopsanity","Free|Cheap|Affordable|Vanilla|Expensive|Extorsion","Free coûte zéro. Vanilla préserve chaque prix. Les autres profils tirent un nouveau prix dans leur fourchette.","Vanilla")
+choice("shopsanity","Shopsanity","Free|Cheap|Affordable|Vanilla|Expensive|Extorsion","Prix des boutiques. Free rend les achats gratuits, Vanilla conserve les prix d’origine et les autres profils tirent les prix au hasard. Random Shop Inventory contrôle les articles vendus.","Vanilla")
 choice("sell_price","Sell Price",["0","12.5","25","50","100"],"Pourcentage du prix d’achat à la revente.","50")
 toggles([
     ("no_selling","No Selling","Désactive la revente."),
     ("no_shops","No Shops","Retire les achats et les checks de boutique."),
-    ("random_shops","Random Shop Inventory","Mélange les marchandises."),
+    ("random_shops","Random Shop Inventory","Tire les marchandises de chaque boutique à la génération de la seed, même avec les prix Vanilla. Activé dans les préréglages."),
     ("preserve_shop","Preserve Shop Type","Conserve les spécialités des vendeurs."),
     ("limited_stock","Limited Stock","Limite les quantités disponibles."),
     ("unique_shops","Unique Shops","Chaque boutique possède son propre assortiment."),

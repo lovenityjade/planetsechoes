@@ -77,7 +77,7 @@ def test_beginner_summary_and_old_settings(tab):
     readout=p.locator("#readout")
     assert "Hybrid +5 · 100 % PV" in readout.inner_text()
     assert "Instant" in readout.inner_text()
-    legacy=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact")
+    legacy=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact",random_shops=False)
     assert "Original" in readout.inner_text()
     old=envelope("Highwind 1",legacy)
     del old["settings"]["dungeon_layout"]

@@ -30,6 +30,8 @@ def prove(plan):
 @pytest.mark.parametrize("length",LENGTHS)
 def test_presets(level,length):
     o=preset(level,length)
+    assert o["random_shops"] is True
+    assert parse_flags(flags(dict(o,random_shops=False)))["random_shops"] is False
     assert parse_flags(flags(o))==o
     seed,options=parse_envelope(json.loads(json.dumps(envelope("Tournoi 17",o))))
     p=generate(seed,options)
@@ -45,7 +47,7 @@ def test_beginner_keeps_instant_materia_with_hybrid_bosses(length):
     assert preset("Facile",length)["scaling"]=="Location"
 
 def test_pre_balance_beginner_export_keeps_original_placements_and_card_id():
-    old=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact")
+    old=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact",random_shops=False)
     saved=envelope("Highwind 1",old)
     del saved["settings"]["dungeon_layout"]
     assert "scaling" not in saved["settings"] and "scale_bias" not in saved["settings"]
