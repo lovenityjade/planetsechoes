@@ -114,3 +114,16 @@ def test_qualification_covers_every_control():
     report=coverage(o for _,o in all_cases)
     assert not report["missing"] and not report["missing_choices"]
     for _,options in all_cases:prove(generate("Planet 7",options))
+
+
+def test_boss_traps_use_local_reference():
+    from psx.actions import encounter_reference
+    from engine.data import WEAPONS
+    p=generate("Kalm",dict(monster_box=0,boss_box=100))
+    for c in p.checks:
+        if c.guardian:assert c.guardian==encounter_reference(c)
+        if c.id not in p.traps:continue
+        assert encounter_reference(c) not in WEAPONS
+        if c.area=="kalm":assert encounter_reference(c)==324
+        if c.area=="reactor":assert encounter_reference(c)==324
+        if c.area=="junon":assert encounter_reference(c)==480

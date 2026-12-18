@@ -4,6 +4,60 @@ from .vm import bit,setb,setw,jump
 from .state import OPTION
 from .layout import Overlay,WORLD
 from .compress import compress,unpack
+from engine.data import BATTLE_LOBBY
+from engine.settings import stream
+
+OVERWORLD_TABLE=0x1d9e8
+OVERWORLD_HOOK=0x17e5c
+
+def random_battles(raw,p,scenes):
+    """Edit all 16 regions × four surface types in the US world overlay.
+
+    The low ten bits select the formation. Preserve the six-bit weights
+    including the back, pincer and side rolls. A chocobo lure still needs
+    the original rating and capture script, so its four slots remain intact.
+    """
+    from .title import words as mips,jump as branch
+    from .combat import enemy_ids
+    o=p.o
+    if raw[OVERWORLD_TABLE:OVERWORLD_TABLE+4]!=bytes.fromhex('01202640'):
+        raise ValueError("Unexpected US world encounter table")
+    # Yuffie joins via recruitment. Do not send the team to the retired
+    # Mystery Ninja event. At this point s1 addresses the selected table.
+    # Use a padding byte for the local level, clearing any stale dungeon
+    # value when encounters keep their original levels.
+    old=mips(0x3c01800c,0x242172f4,0x00330821,0x90230000,0)
+    if raw[OVERWORLD_HOOK:OVERWORLD_HOOK+len(old)]!=old:
+        raise ValueError("Unexpected world recruitment check")
+    raw[OVERWORLD_HOOK:OVERWORLD_HOOK+len(old)]=mips(
+        0x9223001e,0x3c02800a,0xa043d463,branch(0x800b7f3c),0xa043d469)
+    levels={(s,i):enemy[32] for s,i,enemy in scenes.enemies()}
+    frequency=o["frequency"]
+    for row in range(64):
+        at=OVERWORLD_TABLE+32*row
+        if raw[at] not in (0,1) or any(raw[at+30:at+32]):
+            raise ValueError("Unexpected world terrain entry")
+        if not raw[at]:continue
+        if not frequency:
+            raw[at]=0
+            continue
+        raw[at+1]=min(255,max(1,round(raw[at+1]*100/frequency)))
+        if not (o["enemizer"] or o["tonberries"]):continue
+        rng=stream(p.digest,"world-encounters/"+str(row))
+        total=weight=0
+        for slot in range(10):
+            loc=at+2+2*slot
+            n=struct.unpack_from("<H",raw,loc)[0]
+            if not n>>10:continue
+            if slot<6:
+                original=n&1023
+                lv=max(levels[original//4,i] for i in enemy_ids(scenes,[original]))
+                weight+=n>>10
+                total+=(n>>10)*lv
+            chosen=738 if o["tonberries"] else rng.choice(BATTLE_LOBBY)
+            struct.pack_into("<H",raw,loc,n&0xfc00|chosen)
+        if not weight:raise ValueError("World terrain without ordinary encounters")
+        raw[at+30]=round(total/weight)
 
 def board():
     # The game checks both the vehicle and the airborne flag. The first take-off
@@ -59,11 +113,13 @@ def speed(dst,options):
         patch(0x2340,[0x00028880],[0x000288c0])
 
 def apply(layout,terrain,plan,progress=lambda fraction:None):
+    from .archive import Scenes
     d=layout.d
     src=d.read("WORLD/FIELD.TBL")
     dst=terrain.world_table(plan.routes)
     overlay=Overlay(d,WORLD)
     speed(overlay.data,plan.o)
+    random_battles(overlay.data,plan,Scenes(d.read("BATTLE/SCENE.BIN")))
     at=overlay.data.index(src)
     overlay.data[at:at+len(src)]=dst
     d.replace("WORLD/FIELD.TBL",dst)

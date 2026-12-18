@@ -174,6 +174,15 @@ def charge(s,plan,c,leave):
             s.emit(money(amount))
     s.emit(money(-amount))
 
+def encounter_reference(c):
+    """Use a local benchmark for a boss that came from a trapped chest."""
+    if c.guardian:return c.guardian
+    if c.kind!="chest":return 0
+    a=AREAS[c.area]
+    # Don't give a pickup the million HP of Emerald's optional arena.
+    ordinary=[n for n in a.bosses if n not in WEAPONS]
+    return ordinary[0] if ordinary else (324,480,619,743)[a.level-1]
+
 def check(s,plan,index,landing,leave):
     c=plan.checks[index]
     label=c.id
@@ -191,7 +200,7 @@ def check(s,plan,index,landing,leave):
             s.ask(["Fight","Later"],title=heading(BOSSES.get(formation,c.label)))
             with s.when(5,240,1,1):s.goto(leave)
         else:s.message("An ambush!")
-        fight(s,plan,formation,leave,reference=c.guardian)
+        fight(s,plan,formation,leave,reference=encounter_reference(c))
     if c.kind=="game":
         mode=GAMES[c.label]
         if plan.o["minigames"]=="Optional":

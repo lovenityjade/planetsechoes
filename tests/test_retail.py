@@ -270,3 +270,43 @@ def test_progressive_armory_and_inventory():
         solo=progression({"excluded_characters":[x for x in HEROES if x!=name]})
         assert [solo[i][1] for i in (5,8,11)]==[(t[index],) for t in WEAPON_KITS]
         assert all(ids and all(n in ALL_ITEMS.values() for n in ids) for _,ids in solo)
+
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="requires private US discs")
+def test_overworld_weights_scaling_and_special_slots():
+    from engine.data import BATTLE_LOBBY
+    from engine.plan import generate
+    from psx.layout import Overlay,WORLD
+    from psx.travel import random_battles,OVERWORLD_TABLE
+    with Disc(".tmp/pristine/ff7-1.bin") as d:
+        src=Overlay(d,WORLD).data
+        scenes=Scenes(d.read("BATTLE/SCENE.BIN"))
+    def make(**settings):
+        buf=src.copy()
+        random_battles(buf,generate("Planet",settings),scenes)
+        return buf
+    easy=make(frequency=50)
+    blind=make(frequency=0)
+    chaos=make(enemizer=True,frequency=400)
+    assert chaos==make(enemizer=True,frequency=400)
+    tons=make(tonberries=True)
+    levels=set()
+    for at in range(OVERWORLD_TABLE,OVERWORLD_TABLE+2048,32):
+        assert blind[at]==0
+        if not src[at]:
+            assert chaos[at:at+32]==src[at:at+32]
+            continue
+        assert easy[at+1]==min(255,src[at+1]*2)
+        assert easy[at+2:at+32]==src[at+2:at+32]
+        assert chaos[at+1]==max(1,round(src[at+1]/4))
+        assert chaos[at+22:at+30]==tons[at+22:at+30]==src[at+22:at+30]
+        for i in range(at+2,at+22,2):
+            a,b,c=(struct.unpack_from("<H",data,i)[0] for data in (src,chaos,tons))
+            assert a>>10==b>>10==c>>10
+            if a>>10:
+                assert b&1023 in BATTLE_LOBBY
+                assert c&1023==738
+            else:assert a==b==c
+        assert 1<=chaos[at+30]==tons[at+30]<=99
+        levels.add(chaos[at+30])
+    assert len(levels)>=10
