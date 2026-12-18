@@ -13,10 +13,16 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 ## Development status
 
-**Experimental alpha.** The private generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable. PS1, PS2, PS3 and Vita hardware remain unverified.
+**Public alpha.** The generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable. PS1, PS2, PS3 and Vita hardware remain unverified.
 
-- [Prepare a seed](https://planetsechoes.com/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
-- [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
+1. [Generate a disc](https://planetsechoes.com/?lang=en) or [open the French version](https://planetsechoes.com/?lang=fr). Pick a difficulty and duration, customise your objectives or import tournament rules.
+2. Choose **Generate disc**, read the terms and select your three original US PS1 BIN files in any order. Your browser loads the PS1 menu graphics and music locally. **Upload and generate** starts the transfer to the server.
+3. Save the private link. If interrupted, open it within one hour of the last successful upload and reselect any missing tracks. The running bird and progress bar follow the upload, build, verification and packaging stages.
+4. Download the ZIP, extract it and open the CUE in DuckStation. The server deletes its three input copies before delivery. Your ZIP expires after 24 hours. **Delete now** revokes the link and removes the files immediately. Anyone with the link can download or delete the result. Never share a link, game file, memory card or BIOS in a bug report.
+
+For self-hosting or local-only generation, see [the service guide](docs/private-service.md).
+
+## Playing a seed
 - Press **Triangle → Echoes** for the [in-game tracker](docs/native-tracker.md), objectives and settings. Use **Select** to see tracker squares on the large world map. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Echoes → Web tracker** in-game for DuckStation.
 - Press **Cross** to back out of a field prompt. On the bridge, walk to the **Crew quarters** arrow and press **Square**. Talk to the instructor with **Circle** for repeatable **Battle practice**, even with encounters off. The crew member offering rest restores HP and MP when inns are enabled. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
 - To change the leader or travel with fewer members, open **Triangle → Echoes → Party** and select your party in order, then choose **Confirm**. Hidden recruits stay off the map. Ask around town for rumors.
