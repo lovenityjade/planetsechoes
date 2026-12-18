@@ -49,7 +49,43 @@ def merge_test():
     print("Merged", sectors, sha(target))
 
 
+def writer_test(full):
+    import json
+    from engine.patch import compile_patch
+    from pe_writer import confirm, customize, generate, request_recipe
+
+    config = json.loads((HOME / ("full-test.json" if full else "edit-test.json")).read_bytes())
+    last = None
+    def progress(stage, n):
+        nonlocal last
+        tick = (stage, int(n*100))
+        if tick != last:
+            print(*tick)
+            last = tick
+    if full:
+        from psx.merge import SIZES
+        sources = [TRACKS / n for n in os.listdir(TRACKS) if n.lower().endswith(".bin")
+                   and os.path.getsize(TRACKS / n) in SIZES]
+        receipt = request_recipe(config)
+        print("Received", len(receipt))
+        expected = HOME / "full-test.pepatch"
+        if expected.exists() and receipt != expected.read_bytes():
+            raise ValueError("Server response differs from reference")
+        print("Complete", *generate(config, receipt, sources, HOME, TRACKS, progress))
+    else:
+        plan = confirm(config, compile_patch(config))
+        print("Recipe", plan.seal)
+        target = HOME / f"Planets-Echoes-{plan.seal}.bin"
+        if target.with_suffix(".cue").exists():
+            raise FileExistsError("Previous CUE present")
+        print("Complete", *customize(target, plan, progress))
+
+
 def check():
+    if (HOME / "full-test.json").exists():
+        return writer_test(True)
+    if (HOME / "edit-test.json").exists():
+        return writer_test(False)
     if (HOME / "merge-test.enabled").exists():
         merge_test()
     else:

@@ -6,14 +6,15 @@ export D=$root/.tmp/ps3
 python -m ps3.parity > "$D/expected.txt"
 src="$root/.tmp/wasm/zopfli-0.4.3/zopfli/src/zopfli"
 test -f "$src/zopfli.h" || { echo "Prepare the pinned sources with python wasm/prepare.py first"; exit 1; }
+sh ps3/imaging.sh
 cd "$D/pyppu"
-objects="Modules/mathmodule.o Modules/_struct.o Modules/_randommodule.o Modules/sha2module.o Modules/_hacl/Hacl_Hash_SHA2.o Modules/_json.o Modules/binascii.o Modules/zlibmodule.o Modules/_bisectmodule.o"
+objects="Modules/mathmodule.o Modules/_struct.o Modules/_randommodule.o Modules/sha2module.o Modules/_hacl/Hacl_Hash_SHA2.o Modules/_json.o Modules/binascii.o Modules/zlibmodule.o Modules/_bisectmodule.o Modules/cjkcodecs/multibytecodec.o Modules/cjkcodecs/_codecs_jp.o"
 make -k -j3 $objects
 ppu-gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections -mcpu=cell \
     -I. -I../Python-3.14.6/Include -I"$PS3DEV/ppu/include" -I"$PS3DEV/portlibs/ppu/include" \
-    -DNDEBUG -I"$src" "$root/ps3/pyqa.c" "$root/ps3/codecs.c" "$root/psx/sector.c" \
+    -DNDEBUG -I"$src" "$root/ps3/pyqa.c" "$D/imaging.o" "$root/ps3/codecs.c" "$root/psx/sector.c" \
     "$root/psx/lz.c" "$root/wasm/codecs.c" "$src"/*.c $objects -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
-    -Wl,--gc-sections libpython3.14.a -lz -lnet -lrt -llv2 -lm -o ../pyqa.elf
+    -Wl,--gc-sections libpython3.14.a -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnet -lsysmodule -lrt -llv2 -lm -o ../pyqa.elf
 cd "$D"
 ppu-strip pyqa.elf
 sprxlinker pyqa.elf
@@ -39,10 +40,23 @@ with zipfile.ZipFile(d/'stdlib.zip','w') as z:
     for path in sorted(Path('engine').glob('*.py')):
         z.write(path)
     z.write("ps3/parity.py","parity.py")
-    for module in ("probe","pe_console"):
+    for module in ("probe","pe_console","pe_image","pe_portraits","pe_writer"):
         z.write(f"ps3/{module}.py",f"{module}.py")
     for path in sorted(Path("psx").rglob("*.py")):
         z.write(path)
     z.write(d.parent/"wasm/zopfli-0.4.3/zopfli/COPYING","ZOPFLI-LICENSE.txt")
+    z.write(d/"pillow-13.0.0/LICENSE","PILLOW-LICENSE.txt")
+    z.write(d/"logo.rgb","logo.rgb")
+    import json
+    from psx.native import MODULES, payload, OUT
+    from elftools.elf.elffile import ELFFile
+    symbols={}
+    for name in MODULES:
+        z.writestr(".tmp/native/"+name+".code",payload(name))
+        with (OUT/(name+".elf")).open("rb") as f:
+            tab=ELFFile(f).get_section_by_name(".symtab")
+            symbols[name]={s.name:s["st_value"] for s in tab.iter_symbols() if s.name}
+    z.writestr("symbols.json",json.dumps(symbols))
+    z.write("psx/ff7/LICENSE","psx/ff7/LICENSE")
     z.write(lib.parent/'LICENSE','LICENSE.txt')
 PY

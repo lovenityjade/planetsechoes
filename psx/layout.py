@@ -1,5 +1,5 @@
 """Installation of enlarged field files and compressed overlays on one XA track."""
-import struct
+import struct,sys
 from .disc import Disc, Extent, RAW, BLOCK, LIMIT, new_sector
 from .merge import both
 from .archive import pack,unpack
@@ -166,7 +166,16 @@ class Layout:
             raise ValueError("Unsafe field archive boundaries")
         # Snapshot all active files before writing anything. Multiple
         # independent rooms may share a source background or lift.
-        blobs={}
+        if sys.platform=="ps3":
+            from pe_console import FieldSnapshot
+            with FieldSnapshot(d.path) as blobs:
+                self._write_rooms(blobs,room_ids,files,parts,start,end)
+        else:
+            self._write_rooms({},room_ids,files,parts,start,end)
+
+    def _write_rooms(self,blobs,room_ids,files,parts,start,end):
+        d=self.d
+        used=0
         for i in room_ids:
             source=self.copies.get(i,i)
             for part in parts:
@@ -175,8 +184,8 @@ class Layout:
                 if raw is None:raw=d.read(files[source,part].name)
                 if not raw:raise ValueError(f"Empty field component {key}")
                 blobs[key]=raw
+                used+=(len(raw)+BLOCK-1)//BLOCK
         if self.pending.keys()-blobs.keys():raise ValueError("Field omitted from disc")
-        used=sum((len(v)+BLOCK-1)//BLOCK for v in blobs.values())
         if used>end-start:raise ValueError("Original rooms exceed private field space")
         def point(i,j,lba,size):
             old=files[i,parts[j]]

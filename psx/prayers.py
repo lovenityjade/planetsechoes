@@ -2,7 +2,11 @@
 The ISO and decoded textures never enter the static site or the source tree.
 """
 import struct
-import numpy as np
+import sys
+if sys.platform=="ps3":
+    import pe_portraits
+else:
+    import numpy as np
 from .archive import Kernel
 from .compress import compress
 from .layout import append_sectors
@@ -28,6 +32,7 @@ DATA=0x1800
 SIZE=0xf000
 
 def texture(src,palette=0):
+    if sys.platform=="ps3":return pe_portraits.texture(src,palette)
     tag,mode,size=struct.unpack_from("<III",src)
     if tag!=16 or mode not in (8,9):raise ValueError("Unexpected menu texture")
     count=16 if mode==8 else 256
@@ -46,6 +51,7 @@ class BattleWindow:
         self.d=d
 
     def paint(self,image,x,y,stamp):
+        if sys.platform=="ps3":return pe_portraits.paint(image,x,y,stamp)
         h,w=stamp.shape
         dst=image[y:y+h,x:x+w]
         if dst.shape!=stamp.shape:raise ValueError("Cut-in exceeds the native display")
@@ -60,7 +66,7 @@ class BattleWindow:
             x+=self.adv[n]&31
 
     def window(self,width,height):
-        box=np.zeros((height,width),dtype="<u2")
+        box=pe_portraits.Pixels(width,height) if sys.platform=="ps3" else np.zeros((height,width),dtype="<u2")
         for y in range(height):box[y,:]=(6+10*(height-y)//height)<<10
         for x in range(0,width,8):
             for y in range(0,height,8):
@@ -77,7 +83,8 @@ class BattleWindow:
         portrait,hero,name,effect=BLESSINGS[index]
         image=self.window(WIDTH,HEIGHT)
         if index in (9,10):
-            from .face import zack
+            if sys.platform=="ps3":from pe_portraits import zack
+            else:from .face import zack
             face=zack(self.d)
             if index==10:
                 ally=texture(self.d.read("MENU/EARITH.TIM"))

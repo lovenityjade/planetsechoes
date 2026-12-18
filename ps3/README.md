@@ -27,10 +27,12 @@ The package is `.tmp/ps3/Planets-Echoes-Online.pkg`. The separate QA executable 
 
 ## PPU recipe parity test
 
-This developer target embeds a single-threaded CPython 3.14.6 interpreter using the PS3 SDK. It has no disc input, web requests or UI. Run on the private build host using Python 3.14, PS3DEV, PSL1GHT and a clean project-local temporary directory. The build verifies the Python source archive and uses the SDK's zlib. Its source adaptations live under the private build tree.
+This developer target embeds a single-threaded CPython 3.14.6 interpreter using the PS3 SDK. Its default recipe test has no disc input, web requests or UI. The separate disc probes below require explicit local fixtures. Run on the private build host using Python 3.14, PS3DEV, PSL1GHT and a clean project-local temporary directory. The build verifies the Python source archive and uses the SDK's zlib. Its source adaptations live under the private build tree.
 
 ```sh
 sh ps3/python.sh
+python wasm/prepare.py
+make native
 sh ps3/pyqa.sh
 ```
 
@@ -49,6 +51,16 @@ A match tests the rules and the recipe. Full BIN and CUE parity requires a separ
 Prepare the pinned Zopfli input with `python wasm/prepare.py` before building the probe. In an isolated emulator profile, place the three verified US tracks in PSXISO. Create an empty `PECHOES/merge-test.enabled` file next to the py314 directory. Launch the same probe. It refuses to overwrite merge-test.bin or merge-test.cue. Remove the marker to return to recipe testing.
 
 On 2026-12-18 RPCS3 generated 357495 sectors. The scanner found no invalid sectors. Both merge-test.bin and its CUE compared equal byte for byte to the Linux merge with the same basename. The BIN SHA-256 was `c5c695b1b115facabb72a53937e35fe2b45ccfcd8cc9405b2c37d1b4ac617819`. This is the base track before seed edits. The probe also checks an intentionally damaged sector, LZSS and tight gzip round trips.
+
+## Reference writer on Cell · developer probe
+
+The PPU builds map images, battle portraits and the title from verified player tracks. A pinned subset of Pillow 13 uses horizontal filtering first to match the browser's Pillow 12.2.0. Changing filter order changes 16 tall maps in the reference. The isolated emulator must have space for the new track and a temporary field snapshot. The latter avoids retaining every original field in RAM. The reference comparison uses standard zlib 1.3.1 and Pillow 12.2.0 as described in [the browser test](../docs/offline-patch.md).
+
+- For the editing test only, copy the verified base merge to a fresh `PECHOES/Planets-Echoes-FDF8DACF.bin`. Use a PE2 export for P0 reference with Auto Save on and Original dungeons as `PECHOES/edit-test.json`. Never point this fixture at an original, a hard link or a shared track. This test edits its scratch file in place.
+- For the full online test put a public test configuration in `PECHOES/full-test.json` and the two trusted service roots in `PECHOES/roots.pem`. This takes precedence over editing and merge tests. An optional `full-test.pepatch` is compared against the HTTPS response. Only use an isolated test profile. Remove the test inputs after the run.
+- Compare both files using `cmp` with matching basenames. The receipt comparison covers the ordered placement commitment. The writer also checks the merge hash, XA sectors, extents, boot entry and length before publishing the CUE last.
+
+On 2026-12-18 the editing probe in RPCS3 matched the browser reference BIN and CUE byte for byte. FDF8DACF contained 357566 sectors with BIN SHA-256 `0eb5da5df229900e125c039b690588ba71af48b2269fd647200fc36fca5debb5`. The base merge and editing were separate runs. This does not establish controller, installation or gameplay compatibility.
 
 ## Legacy private alpha 01 · PECH00001
 

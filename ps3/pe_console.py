@@ -9,7 +9,7 @@ track_size = os.path.getsize
 class mapped:
     """Cache a page for the many small ISO and sector-header reads.
 
-    Scratch writes go straight to the file and invalidate overlapping pages.
+    Scratch writes go straight to the file and update the cached page.
     Large sequential reads bypass the cache entirely.
     """
     page_size = 2352 * 32
@@ -49,8 +49,10 @@ class mapped:
         if start < self.offset or end > self.offset + len(self.page):
             self.offset = start
             self.page = self._read(start, min(self.page_size, self.size - start))
+            if self.scratch:
+                self.page = bytearray(self.page)
         i = start - self.offset
-        return self.page[i] if single else self.page[i:i + end - start]
+        return self.page[i] if single else bytes(self.page[i:i + end - start])
 
     def __setitem__(self, key, data):
         if not self.scratch:
@@ -58,11 +60,13 @@ class mapped:
         start, end, step = key.indices(self.size)
         if step != 1 or end - start != len(data):
             raise ValueError("Write would resize track")
-        if end > self.offset and start < self.offset + len(self.page):
-            self.page = b''
         self.file.seek(start)
         if self.file.write(data) != len(data):
             raise OSError("Short track write")
+        lo = max(start, self.offset)
+        hi = min(end, self.offset + len(self.page))
+        if lo < hi:
+            self.page[lo-self.offset:hi-self.offset] = data[lo-start:hi-start]
 
     def resize(self, size):
         if not self.scratch:
@@ -80,3 +84,38 @@ class mapped:
 
     def close(self):
         self.file.close()
+
+
+class FieldSnapshot:
+    """Keep repacked room sources off the PPU heap until their turn to write."""
+    def __init__(self, path):
+        self.path = path.with_suffix(".fields.part")
+        self.offsets = {}
+
+    def __enter__(self):
+        self.file = open(self.path, "x+b")
+        return self
+
+    def __exit__(self, *args):
+        try:
+            self.file.close()
+        finally:
+            os.unlink(self.path)
+
+    def __setitem__(self, key, blob):
+        if key in self.offsets:
+            raise ValueError("Repeated field in snapshot")
+        self.offsets[key] = self.file.tell(), len(blob)
+        if self.file.write(blob) != len(blob):
+            raise OSError("Short field snapshot write")
+
+    def __getitem__(self, key):
+        at, n = self.offsets[key]
+        self.file.seek(at)
+        data = self.file.read(n)
+        if len(data) != n:
+            raise OSError("Short field snapshot read")
+        return data
+
+    def keys(self):
+        return self.offsets.keys()

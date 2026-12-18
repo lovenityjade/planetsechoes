@@ -5,8 +5,9 @@ Only the user's private build gets graphics. Nothing here is a map facsimile.
 from collections import defaultdict
 from io import BytesIO
 import base64, re, struct, sys
-import numpy as np
-from PIL import Image
+if sys.platform!="ps3":
+    import numpy as np
+    from PIL import Image
 from .compress import unpack
 
 WIDTH,HEIGHT=160,112
@@ -52,6 +53,9 @@ def decode(pixels):
     return Image.fromarray(rgb)
 
 def overworld(disc):
+    if sys.platform=="ps3":
+        from pe_image import overworld as render
+        return render(disc)
     z=unpack(disc.read("WORLD/WM0.TXZ"))
     offset=struct.unpack_from("<I",z,12)[0]+4+2048
     y=vram(z,offset)
@@ -196,6 +200,9 @@ def backdrop(field,grid,canvas,view,ops):
     canvas[np.ix_(rows,cols)]=far[np.ix_(y[rows],x[cols])]
 
 def background(field):
+    if sys.platform=="ps3":
+        from pe_image import background as render
+        return render(field)
     grid=vram(unpack(field.disc.read("FIELD/"+field.name+".MIM")))
     # Keep the camera frame even when an animated curtain is hidden.
     # Drawing the first tile of every pose would cover both Junon lifts.
@@ -235,6 +242,16 @@ def thumb(image,colors=256):
     ratio=min(WIDTH/image.width,HEIGHT/image.height)
     size=tuple(max(1,min(k,round(i*ratio))) for i,k in zip(image.size,(WIDTH,HEIGHT)))
     left,top=(WIDTH-size[0])//2,(HEIGHT-size[1])//2
+    if sys.platform=="ps3":
+        raw=image.thumbnail(WIDTH,HEIGHT,left,top,size,colors)
+    else:
+        raw=reduce_page(image,colors,left,top,size)
+    if len(raw)!=SECTORS*2048:raise ValueError("Invalid map format")
+    def locate(x,y):
+        return (left+round(min(1,max(0,x))*(size[0]-1)),top+round(min(1,max(0,y))*(size[1]-1)))
+    return raw,locate,(left,top,*size)
+
+def reduce_page(image,colors,left,top,size):
     canvas=Image.new("RGB",(WIDTH,HEIGHT))
     canvas.paste(image.resize(size,Image.Resampling.LANCZOS),(left,top))
     if sys.platform=="emscripten":
@@ -246,11 +263,7 @@ def thumb(image,colors=256):
         pal=np.array(reduced.getpalette(),dtype="<u2").reshape(-1,3)
     pal=pal>>3
     clut=np.array((pal[:,0]|(pal[:,1]<<5)|(pal[:,2]<<10)|0x8000),dtype="<u2")
-    raw=pixels+clut.tobytes().ljust(512,b"\0")
-    if len(raw)!=SECTORS*2048:raise ValueError("Invalid map format")
-    def locate(x,y):
-        return (left+round(min(1,max(0,x))*(size[0]-1)),top+round(min(1,max(0,y))*(size[1]-1)))
-    return raw,locate,(left,top,*size)
+    return pixels+clut.tobytes().ljust(512,b"\0")
 
 def png(image):
     resized=image.copy()
@@ -307,10 +320,12 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
         for j,n in enumerate(rooms):
             field=layout[n]
             im,b=background(field)
-            if plan.o["palettes"]:
+            if sys.platform=="ps3":
+                if plan.o["palettes"]:im.channels=colors(plan,n)
+            elif plan.o["palettes"]:
                 channels=im.convert("RGB").split()
                 im=Image.merge("RGB",tuple(channels[i] for i in colors(plan,n)))
-            if not im.getbbox():raise ValueError(f"Empty map for {n}")
+            if sys.platform!="ps3" and not im.getbbox():raise ValueError(f"Empty map for {n}")
             markers={key:project(field,terrain.markers[key],b) for key in byroom[n]}
             markers["@entry"]=project(field,terrain.points[n][1:],b)
             if any(not (0<=x<=1 and 0<=y<=1) for x,y in markers.values()):

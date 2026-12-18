@@ -1,6 +1,6 @@
 """Compile a self-contained adventure from the authenticated North American fields."""
 from collections import defaultdict
-import struct
+import struct,sys
 from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
 from engine.rooms import title as room_title,ship_rooms
@@ -461,6 +461,15 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     if layout.walking:
         from .safety import audit
         quality=audit(t,plan)
+    if sys.platform=="ps3":
+        # Navigation is audited. The world table only needs the exits, and
+        # atlas projection reads triangles directly from the field sections.
+        import gc
+        t.meshes.clear()
+        for floor in t.floors.values():
+            del floor.mesh, floor.points
+        del cast
+        gc.collect()
     layout.pack(rooms)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)

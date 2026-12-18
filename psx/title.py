@@ -8,8 +8,10 @@ import struct
 from hashlib import sha256
 from pathlib import Path
 
-import numpy as np
-from PIL import Image
+import sys
+if sys.platform!="ps3":
+    import numpy as np
+    from PIL import Image
 from .ff7 import ff7text
 
 MENU='/MENU/SAVEMENU.MNU'
@@ -60,6 +62,9 @@ def title_texture(data):
     src=data[TIM:TIM+0xa000]
     if sha256(src).hexdigest()!='2bf8326b34cf2c4467f93d9c97d2087ca0fba1e35c672e3e077c5de0545e20cd':
         raise ValueError('Unrecognized title texture or card buffers')
+    if sys.platform=="ps3":
+        from pe_image import title
+        return title(src)
     palette=np.frombuffer(src,'<u2',256,20)
     pixels=palette[np.frombuffer(src,'u1',150*150,544).reshape(150,150)]
     sword=Image.fromarray(np.stack([((pixels>>n)&31)*255//31 for n in (0,5,10)],2).astype('uint8'))
