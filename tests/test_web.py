@@ -13,6 +13,7 @@ import pytest
 from playwright.sync_api import sync_playwright
 import uvicorn
 
+from engine.data import VERSION
 from engine.export import TARGET, source
 from engine.plan import generate
 from engine.settings import parse_flags, flags, envelope, preset
@@ -599,6 +600,24 @@ def test_race_map_reveals_only_seen_routes_and_hides_guest(tab):
     assert p.locator("#locations [data-area^='?']").count()==0
     p.locator("#disconnect").click()
     assert p.locator("#locations [data-area^='?']").count()==41
+
+@browser
+def test_alpha_remembers_continue_before_the_next_frame(tab):
+    p,url=tab
+    p.locator("#report-bug").click()
+    # A new document may replace this one before a dialog's close event runs.
+    seen=p.evaluate("""key=>{
+        sessionStorage.removeItem(key);
+        document.getElementById("alpha-continue").click();
+        return sessionStorage.getItem(key);
+    }""","pe.alpha."+VERSION)
+    assert seen=="seen"
+    p.goto(url+"tracker.html")
+    p.locator("#tokens .token").first.wait_for()
+    assert p.locator("#alpha").is_hidden()
+    p.locator("#report-bug").click()
+    p.keyboard.press("Escape")
+    assert p.locator("#alpha").is_hidden()
 
 @browser
 def test_public_alpha_and_language(tab):

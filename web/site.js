@@ -203,7 +203,14 @@ function initAlpha(){
   const github=link("https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml","GitHub ↗");
   const discord=link("https://discord.gg/wew3qaqPbB","Discord ↗");
   for(const a of [github,discord]){a.target="_blank";a.rel="noopener noreferrer";}
-  const proceed=button(english?"Continue":"Continuer",()=>panel.close(),"primary");
+  // A quick trip to the tracker can unload this page before "close" fires.
+  const key="pe.alpha."+C.version;
+  const remember=()=>{try{sessionStorage.setItem(key,"seen");}catch{}};
+  panel.addEventListener("cancel",remember);
+  const proceed=button(english?"Continue":"Continuer",()=>{
+    remember();
+    panel.close();
+  },"primary");
   proceed.id="alpha-continue";
   proceed.autofocus=true;
   panel.append(heading,el("div","stack",el("div","small teal","PLANET’S ECHOES  ·  v"+C.version),
@@ -215,8 +222,6 @@ function initAlpha(){
   const reportButton=button(report,open,"link");
   reportButton.id="report-bug";
   header.append(reportButton);
-  const key="pe.alpha."+C.version;
-  panel.addEventListener("close",()=>{try{sessionStorage.setItem(key,"seen");}catch{}});
   let seen=false;
   try{seen=sessionStorage.getItem(key)==="seen";}catch{}
   if(!seen&&!location.hash.startsWith("#job="))open();
