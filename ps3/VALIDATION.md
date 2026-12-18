@@ -89,6 +89,29 @@ The console owner confirmed a crash on 2026-12-18. After selecting Grunt the cap
 
 Using the identical reference image on Gaming-PC, both PCSX-ReARMed and DuckStation completed Grunt, returned to room 74, and walked back to room 72. Cloud gained 66 EXP and 38 gil with checks unchanged. Neither emulator reproduces the physical failure in these runs. The controller path and timing differ from webMAN. Use a local controller for the hardware repeat, with the same verified output and no remote input. Record the console model and loader settings. If it repeats, compare a separate vanilla battle under the same loader before assigning a cause.
 
+### Isolating the transition on Gaming-PC · 2026-12-18
+
+The retail dispatcher calls SysBattleSwirlInit before loading BATTLE.X into RAM at 0x801B0000, unpacking it to 0x800A0000 and entering the battle module. The swirl can still be visible while other work runs. A frozen image alone cannot identify the failing instruction. See the FFVII US decompilation, src/main/144D8.c and src/main/swirl.c.
+
+Two private diagnostic copies keep the same title code. Never identify them by that code, distribute them or use them in a race. Both passed the raw sector scan. The source SHA-256 stayed unchanged.
+
+- **No swirl** changes the transition instructions and sector integrity bytes in sector 33 only. SHA-256 `b3e8b69eb6654d27fb8716ae1aea3b1ac87f50459d76459bc0566ff40b3ec33d`.
+- **Short seek** keeps the original animation and identical compressed battle code. It copies 65 sectors of payload from LBA 357498 into an empty gap starting at 54500 and updates both the ISO directory and YAMADA entry. The old copy remains in place. The gap is specific to this image. SHA-256 `027e3b285894acaf2b4d1941ae71e27ce45a1e395fbb84111845b06cfdf7e19e`.
+
+Both variants won Grunt in PCSX-ReARMed and DuckStation and returned to the bridge with the expected rewards. PCSX-ReARMed observations below count frames from the controller selection. The first and last samples match 24 bytes each. The entry sample matches 16 bytes. These are emulator observations only.
+
+| Image | VBlank mode 3 | First sample | Last sample | Entry sample | Mode 2 | First battle tick observed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Reference | +10 | 47 | 72 | 73 | 292 | 537 |
+| No swirl | absent | 47 | 72 | 73 | 292 | 537 |
+| Short seek | +10 | 29 | 54 | 55 | 240 | 485 |
+
+A second reference run matched all 132481 compressed bytes in RAM at frame 72 and all 16384 bytes of the relocated initializer and loot table at frame 102. The battle started and returned to the bridge.
+
+A separate synthetic MIPS test executes the entry shim twice. It verifies the return address reached, stack adjustment, saved register, zeroed source, exact 16 KiB copy and untouched boundaries. This test does not emulate PS3 cache behavior.
+
+The independent boot matrix checks all eight training opponents, all four trapped chests and Fort Condor on this seed. Each run requires the expected formation, live enemy HP and an advancing battle counter over 90 frames. Highway and Mount use the same Grunt formation (310). Cliff and Underwater use 512. Fort Condor uses 412. All 13 entries passed independently on both the reference and short-seek tracks in PCSX-ReARMed. These are entry checks only. Keep the physical warning in place until a local controller run verifies the transition, rewards, return and save reload. If vanilla also fails, investigate the console and loader before changing game code.
+
 ## Reproduce the game checks
 
 For 04e and later, build and run **Check a disc** on that output before exiting the app. Preserve the local compile.log privately before launching again. Compare against a trusted PC output with its CUE alongside it.
@@ -110,6 +133,12 @@ python tests/traverse.py "$BASE" fresh-win --witness
 # Only for the private 7BD2826B reference
 python tests/ps3_grunt.py "$BASE" fresh-grunt
 python tests/ps3_grunt.py "$BASE" fresh-grunt-duck --duck
+python tests/ps3_grunt.py "$BASE" trace-original --trace
+python tests/ps3_grunt.py "$BASE" trace-bypass --trace --no-swirl
+python tests/ps3_grunt.py "$BASE" trace-relocated --trace --short-seek
+python tests/ps3_entries.py "$BASE" original-entries
+python tests/ps3_entries.py "$BASE" relocated-entries --variant .tmp/grunt-trace-relocated
+python -m pytest -q tests/test_guest.py -k battle_entry
 ```
 
 ## Isolated volume test on Gaming-PC
