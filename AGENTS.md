@@ -2,6 +2,18 @@
 
 Ces consignes s’appliquent à l’ensemble du projet.
 
+## Priorité 0 — génération sans envoi des disques
+
+Le serveur calcule et vérifie la seed sans recevoir les disques. Le moteur local vérifie les trois BIN US en flux (CRC32 et SHA-256), applique un patch versionné et reconstruit un BIN/CUE unique hors ligne. Vérifier la parité avec le générateur de référence, les erreurs, la confidentialité des courses et les volumes transférés. Les applications web, Android, PS3 et PS Vita ainsi que la migration publique viendront après la validation du socle.
+
+## Changelogs Discord
+
+- Toujours publier un changelog Discord lors de chaque changement majeur de Planet’s Echoes. Utiliser les salons appropriés, en anglais d’abord puis en français. Indiquer clairement si le changement est en développement, en test ou disponible, son effet pour les joueurs et les éventuelles actions requises.
+- Regrouper les corrections mineures par version ou par lot cohérent. Envoyer un seul récapitulatif par langue pour le lot, sans message par bug ou par commit. Inclure les correctifs du même lot dans l’annonce majeure quand c’est possible.
+- Vérifier les publications existantes avant l’envoi pour éviter les doublons. Si Discord est inaccessible, conserver le texte à publier et signaler que l’envoi reste en attente. Ne jamais diffuser de seeds privées, de liens de téléchargement personnels ni de données de jeu.
+
+## Principes de jeu
+
 - **Priorité au solo.** Concevoir et tester une aventure complète, intéressante et terminable sans connexion à un multiworld.
 - **Priorité au jeu sur console.** Préserver un parcours complet à la manette avec le tracker en jeu, sans dépendre d’un émulateur externe, de ses journaux ou de ses sauvegardes instantanées. Vérifier l’impact des changements sur le disque, la mémoire, l’affichage et les sauvegardes. Distinguer les essais sur chaque console des tests en émulation et préciser ce qui a réellement été joué.
 - **Exploration avant collection.** Pour chaque nouveau check, préciser quelle découverte, décision de parcours ou interaction il apporte. Évaluer aussi les détours, les répétitions et le rythme de la partie. Compter pour un objectif ne suffit pas à justifier un check.
