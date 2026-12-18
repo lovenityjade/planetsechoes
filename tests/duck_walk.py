@@ -9,6 +9,7 @@ from pathlib import Path
 from duck import ROOT,launch,wait
 from gauntlet import snapshot
 from overland import EV,Walk,shards,survey,ship
+from traverse import Journey
 from psx.state import SEAL
 from engine.plan import generate
 from engine.settings import parse_envelope
@@ -35,6 +36,21 @@ class DuckPad:
     def press(self,key="Circle",delay=27):
         self.run(7,key)
         self.run(delay)
+    def highlight(self,index,rows=12):
+        """Wait for a titled ASK and check the actual cursor after each tap."""
+        if not 0<=index<rows:raise ValueError(index)
+        target=index+1
+        for _ in range(45):
+            # An F1 sample can catch the window expanding, especially
+            # when the previous pickup has just triggered an Auto Save.
+            if self.memory(0x832a0,2)!=b"\x06\0":
+                self.run(36)
+                continue
+            line=self.memory(0x75e24+240,1)[0]
+            if line==target:return
+            if not 1<=line<=rows:raise RuntimeError(f"Unexpected field cursor {line}")
+            self.press("Down" if line<target else "Up",25)
+        raise RuntimeError(f"Field prompt did not reach row {target}")
     def shot(self,name):self.pad("@"+name)
     def start_game(self):
         # Shader compilation and CD reads can substantially delay boot.
@@ -76,21 +92,15 @@ class DuckPad:
             if s.isdigit():self.run(int(s))
             elif s.startswith("@"):self.shot(s[1:])
             elif s.startswith("d"):
-                # The opening prompt can still be fading in on a busy host.
-                # Confirm Skip only once the field VM has seen the D-pad.
-                target=int(s[1:])+1
-                for _ in range(45):
-                    if self.memory(0x832a0,2)!=b"\x06\0":
-                        self.run(60)
-                        continue
-                    selected=self.memory(0x75e24+240,1)[0]
-                    if selected==target:break
-                    if selected not in (1,2):raise RuntimeError("Unexpected opening cursor")
-                    self.press("Down" if selected<target else "Up",25)
-                else:raise RuntimeError("Opening prompt did not respond")
+                self.highlight(int(s[1:]),2)
                 self.shot("opening")
                 self.press()
             else:self.press(s)
+
+class DuckJourney(Journey):
+    def pick(self,n=0,delay=78):
+        self.g.highlight(n)
+        self.press(delay=delay)
 
 def main():
     ap=argparse.ArgumentParser()
@@ -120,8 +130,7 @@ def main():
             w=Walk(core,plan,disc,True)
             try:
                 if args.collect or args.witness:
-                    from traverse import Journey
-                    route=Journey(core,plan,disc,True)
+                    route=DuckJourney(core,plan,disc,True)
                     if args.witness:route.witness(args.train,summon=args.summon)
                     else:route.run(args.limit)
                 elif args.ship:ship(w)
