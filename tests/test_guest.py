@@ -198,6 +198,28 @@ def on_field(**options):
         g.write(SAVES+132*i+64,b"\xff"*64)
     return g
 
+@pytest.mark.parametrize("order",[[4,0],[5,0,3],[2,3,0],[0,4],[3]])
+def test_opening_keeps_the_chosen_leader_when_cloud_is_also_recruited(order):
+    from engine.data import HEROES
+    from psx import actions,state as st
+    from psx.vm import Script,party
+    script=Script([])
+    plan=SimpleNamespace(o=typed({}),digest="12"*32,race_routes=False,party=[HEROES[i] for i in order])
+    actions.start_party(script,plan)
+    code=script.build()
+    # Retail PRTYE puts the requested order in field memory but keeps
+    # Cloud at the front of the battle party if he was already there.
+    wanted=order+[255]*(3-len(order))
+    current=sorted(wanted,key=lambda n:n!=0)
+    g=on_field()
+    g.write(PARTY,current)
+    g.write(EV+9,wanted)
+    offset=code.index(party(order))+4
+    if code[offset:].startswith(st.invoke(7)):
+        g.set(EV+st.COMMAND,7,1)
+        g.call("entry")
+    assert [g.get(PARTY+i,1) for i in range(3)]==wanted
+
 def test_copy_progression_and_non_downgrade():
     g=on_field(progressive_materia=True)
     for i,n in enumerate([25,170,250,400]):

@@ -23,8 +23,11 @@ def start_party(s,plan):
     # The native PHS slot now opens Echoes. Standard saves keep their own
     # entry. One-use suspends must pass through the field checkpoint.
     if o["no_saving"] or o["ironman"]:mask&=~512
-    s.emit(st.clear(plan.digest,o["encounters"]=="On" and o["frequency"]>0),st.race_start(plan),party(ids),
-           setw(2,28,mask),setw(2,30,0),bit(1,69,0),setb(3,st.PARTY_COUNT,len(ids)),
+    s.emit(st.clear(plan.digest,o["encounters"]=="On" and o["frequency"]>0),st.race_start(plan),party(ids))
+    # New Game already has Cloud in the first slot. PRTYE keeps returning
+    # members ahead of new ones. Apply the field order as in Echoes → Party.
+    if 0 in ids[1:]:s.emit(st.invoke(7))
+    s.emit(setw(2,28,mask),setw(2,30,0),bit(1,69,0),setb(3,st.PARTY_COUNT,len(ids)),
            setw(2,0,1570),bit(13,133,3),bit(13,133,6),bit(13,91,7,False))
     s.emit(setb(13,30,1))  # default Select arrows on
     if o["auto_save"]:s.emit(bit(*st.AUTOSAVE))
