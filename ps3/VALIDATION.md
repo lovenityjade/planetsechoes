@@ -142,6 +142,19 @@ The installed test run passed 94 tests, including an independent reconstruction 
 
 PCSX-ReARMed played the matching PC reference to credits with 45 of 270 checks (16.67%) and one report at frame 232124. This route did not require a boss. The physical console was still unresponsive during the 04j run.
 
+## Localized controller and private errors · 04k and 04l
+
+On 2026-12-18 RPCS3 installed 04k on Gaming-PC. The default language was English. The French controller reloaded the earlier three-objective draw from slot 7 and saved it in slot 8. The two PE2 files were byte-identical. The 96 checks included the actual Barlow widths for field labels and enumerated choices. The US item names stay in the original language, including the All materia, even where the entrance setting All reads Toutes. The studio font now contains œ and Œ.
+
+04l kept the 04k executable and updated the installed menus and language table. The installer SHA-256 is `97edcf0ec50add4e2f4f4f4df6e5c67b7e4525838bbb0a6033f4337dc2afb14d`. The private ZIP SHA-256 is `c088da7f2a93580c32b84e407a2e0e4fa8116f7d27100055d02246ed30bb966e`. The installed package passed all 440 entry checks and 99 tests. Tests exercise hidden race draws, unexpected file errors and static validation messages in engine/settings.py. With a direct Victory reward and Final Showdown, both languages explained how to fix the conflict before starting a request. RPCS3 showed the correct ligature in Au cœur du Cratère and the French NPC title Chef d’expédition.
+
+The controller selected Heart of the Crater with Final Showdown on Normal / Standard and saved to slot 9. The local configuration, Node web preview and PC reference agreed on 901C09BB, icons [11, 6, 4, 4, 0] and the tracker manifest without the PS1 memory interface. The working directory marker matched the SHA-256 of the independently compiled receipt committing the full plan. The canonical request body was 521 bytes and the matching receipt was 725 bytes, excluding transport overhead.
+
+The 04l RPCS3 build compared byte for byte with the PC output. The 357593-sector track left 2257 sectors of margin. The controller selected Check a disc, the local SHA-256 readback matched the build and reference, and the application exited with Result 0. The temperature guard recorded a peak of 80.25 °C for RPCS3. The PS3 capture at 15:53 EST still showed the same transition and Ethernet address resolution failed.
+
+- BIN SHA-256 `bb68ee6d0dab0c8e9b2d009002be9b7de88ced54249ddf2d9b19f55adc9cf43b`
+- CUE SHA-256 `7d39cdd464853473e2a971c497669961f0c525beceb9768b49a4bfdb3aa573b4`
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
