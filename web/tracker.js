@@ -1,3 +1,4 @@
+import { msg } from "./locale.js";
 import { C } from "./catalog.js";
 import { $, $$, actions, ascii, button, close, dialogInit, displaySeal, el, failure, fileJSON,
   heading, help, kinds, modal, notify, optionName, run, saved, save } from "./site.js";
@@ -6,13 +7,13 @@ import { label, loadSkin } from "./disc.js";
 import { cardSlots, observe, project, readFrame, tail } from "./trace.js";
 
 const keys=Object.keys,entries=Object.entries;
-const colors={available:"Accessible",partial:"Partiel",locked:"Bloqué",glitch:"Glitch",combat:"Combat",
-  cost:"Achat",seen:"Vu",done:"Terminé",unexplored:"Entrée ouverte à explorer"};
-const tabs={items:"Objets",crew:"Équipe",bosses:"Boss",goals:"Objectifs"};
+const colors={available:msg("Accessible"),partial:msg("Partiel"),locked:msg("Bloqué"),glitch:"Glitch",combat:"Combat",
+  cost:msg("Achat"),seen:msg("Vu"),done:msg("Terminé"),unexplored:msg("Entrée ouverte à explorer")};
+const tabs={items:msg("Objets"),crew:msg("Équipe"),bosses:"Boss",goals:msg("Objectifs")};
 const kindsShown={...kinds};
 const statuses=new Set(["available","combat","cost","seen","glitch","unexplored"]);
 const listNames=[...C.keys,...C.vehicles,...C.relics,...C.summons];
-const extraRooms={72:"Highwind",74:"Quartiers de l’équipage"};
+const extraRooms={72:"Highwind",74:msg("Quartiers de l’équipage")};
 const defaults=()=>({owned:new Set(),done:new Set(),bosses:new Set(),approved:new Set(),seen:new Set()});
 let changes=defaults(),current=defaults();
 let doc,maps={},routes={},byArea=new Map(),roomNames={},roomAreas={};
@@ -33,24 +34,24 @@ function verifyManifest(data) {
     data.trackers&&data.goals&&keys(data.goals).every(k=>Object.hasOwn(C.goals,k))&&
     Array.isArray(data.party)&&data.party.every(h=>C.heroes.includes(h))&&
     Array.isArray(data.excluded)&&data.inventory;
-  assert(valid,"Ce fichier tracker.json est incompatible.");
+  assert(valid,msg("Ce fichier tracker.json est incompatible."));
   return data;
 }
 function verifyMaps(data,m) {
-  assert(m&&data?.format==="planets-echoes/maps/1"&&data.hash===m.hash&&data.maps,"Les cartes et la seed doivent porter le même hash.");
+  assert(m&&data?.format==="planets-echoes/maps/1"&&data.hash===m.hash&&data.maps,msg("Les cartes et la seed doivent porter le même hash."));
   const allowed=new Set(["world",...keys(extraRooms),...m.routes.flatMap(r=>C.areas[r.target].rooms.map(([id])=>String(id)))]);
   const ids=new Set(m.checks.map(c=>c.id));
   const regions=new Set(m.routes.map(r=>r.target));
   for(const [id,chart] of entries(data.maps)) {
     assert(allowed.has(id)&&typeof chart?.image==="string"&&chart.image.startsWith("data:image/png;base64,iVBORw0KGgo")&&
-      chart.image.length<=2200000&&chart.markers,"Image de carte incompatible.");
+      chart.image.length<=2200000&&chart.markers,msg("Image de carte incompatible."));
     const header=atob(chart.image.slice(22,54)),u32=i=>[0,1,2,3].reduce((n,k)=>n*256+header.charCodeAt(i+k),0);
-    assert(u32(16)<=2048&&u32(20)<=2048,"Dimensions de carte incorrectes.");
+    assert(u32(16)<=2048&&u32(20)<=2048,msg("Dimensions de carte incorrectes."));
     for(const [key,pt] of entries(chart.markers)) {
       assert((id==="world"?regions.has(key):key==="@entry"||ids.has(key))&&Array.isArray(pt)&&pt.length===2&&
-        pt.every(x=>Number.isFinite(x)&&x>=0&&x<=1),"Marqueur incompatible.");
+        pt.every(x=>Number.isFinite(x)&&x>=0&&x<=1),msg("Marqueur incompatible."));
     }
-    if(chart.camera)assert(Array.isArray(chart.camera)&&chart.camera.length===17&&chart.camera.every(Number.isFinite),"Caméra invalide.");
+    if(chart.camera)assert(Array.isArray(chart.camera)&&chart.camera.length===17&&chart.camera.every(Number.isFinite),msg("Caméra invalide."));
   }
   return data.maps;
 }
@@ -73,7 +74,7 @@ function init(m,origin="Simulation") {
   updateRoutes();
   $("#legend .unexplored").parentElement.hidden=!doc.discover;
   $('#filter option[value="unexplored"]').hidden=!doc.discover;
-  $("#type").replaceChildren(new Option("Tous les types",""));
+  $("#type").replaceChildren(new Option(msg("Tous les types"),""));
   for(const [k,title] of entries(kindsShown))if(doc.checks.some(c=>c.kind===k))$("#type").add(new Option(title,k));
   $("#search").value="";$("#filter").value="";
   const fixed=!doc.trackers.map_tracker;
@@ -92,7 +93,7 @@ const areaName=k=>departure(k)?optionName(k.slice(1))+" → ???":optionName(k);
 const arrived=k=>current.arrivals?.[k]??("?"+k);
 function updateRoutes(){
   routes={};byArea=new Map();
-  $("#areas").replaceChildren(new Option("Toutes les régions",""));
+  $("#areas").replaceChildren(new Option(msg("Toutes les régions"),""));
   for(const route of doc.routes){
     const k=doc.discover?arrived(route.origin):route.target;
     routes[k]=route;
@@ -137,15 +138,15 @@ function summary(list) {
 }
 function needs(c) {
   const r=routes[c.area];
-  if(status(c)==="done")return "Terminé";
+  if(status(c)==="done")return msg("Terminé");
   const missing=[...r.needs,...c.needs].filter(k=>!flag("owned",k));
   if(status(c)==="glitch")return "Glitch · "+r.trick;
-  return missing.length?"Requis · "+missing.join(" + "):colors[status(c)];
+  return missing.length?msg("Requis · ")+missing.join(" + "):colors[status(c)];
 }
 function setTab(name) {tab=name;$("#tokens").scrollTop=0;paintTokens();}
 function line(text,s,callback,cls="") {
   const b=button(el("span","cell",symbol(s),text),callback,cls);
-  b.title=colors[s]||"Simulé";
+  b.title=colors[s]||msg("Simulé");
   return b;
 }
 function paintTokens(){
@@ -166,8 +167,8 @@ function paintTokens(){
       if(!text)continue;
       const crew=tab==="crew";
       const body=el("span","token-text",text);
-      if(crew&&current.party.includes(text))body.append(el("small","teal","En équipe"));
-      if(crew&&current.fallen.has(text))body.append(el("small","warning","Tombé au combat"));
+      if(crew&&current.party.includes(text))body.append(el("small","teal",msg("En équipe")));
+      if(crew&&current.fallen.has(text))body.append(el("small","warning",msg("Tombé au combat")));
       const idx=C.heroes.indexOf(k);
       if(crew&&idx>=0) {
         const portrait=el("i","portrait");
@@ -178,7 +179,7 @@ function paintTokens(){
       const b=line(body,manual?"manual":active?"available":"done",()=>change(key,k),
         "token"+(active?" held":"")+(manual?" edited":""));
       b.dataset.key=k;b.setAttribute("aria-pressed",active);
-      b.title=manual?"Annuler ce changement":active?"Simuler le retrait":"Simuler l’acquisition";
+      b.title=manual?msg("Annuler ce changement"):active?msg("Simuler le retrait"):msg("Simuler l’acquisition");
       list.append(b);
     }
   }
@@ -186,16 +187,16 @@ function paintTokens(){
     ...keys(doc.inventory),...C.relics,...C.summons,...C.vehicles,"Black Materia",...C.heroes])];
   if(tab==="items"){
     const visible=arr=>arr.filter(k=>all.includes(k));
-    group("Objets clés",visible(C.keys));group("Véhicules",visible(C.vehicles));
-    group("Reliques",visible(C.relics));group("Invocations",visible(C.summons));
-    if(!list.childElementCount)list.append(help("Aucun objet suivi pour cette partie."));
+    group(msg("Objets clés"),visible(C.keys));group(msg("Véhicules"),visible(C.vehicles));
+    group(msg("Reliques"),visible(C.relics));group(msg("Invocations"),visible(C.summons));
+    if(!list.childElementCount)list.append(help(msg("Aucun objet suivi pour cette partie.")));
   }else if(tab==="crew"){
-    group("Héros",C.heroes.filter(h=>!doc.excluded.includes(h)&&all.includes(h)));
-    group("Soutiens",C.supports.filter(h=>all.includes(h)));
+    group(msg("Héros"),C.heroes.filter(h=>!doc.excluded.includes(h)&&all.includes(h)));
+    group(msg("Soutiens"),C.supports.filter(h=>all.includes(h)));
   }else if(tab==="bosses"){
     const set=doc.abi?keys(doc.abi.bosses):doc.checks.filter(c=>c.guardian).map(c=>String(c.guardian));
-    group("Gardiens",set,"bosses");
-    if(!set.length)list.append(help("Aucun gardien actif."));
+    group(msg("Gardiens"),set,"bosses");
+    if(!set.length)list.append(help(msg("Aucun gardien actif.")));
   }else{
     for(const [k,targets] of entries(doc.goals)) {
       const info=C.goals[k];
@@ -207,10 +208,10 @@ function paintTokens(){
         if(id==="bosses"&&!live)v=(doc.abi?keys(doc.abi.bosses):keys(C.bosses)).filter(k=>flag("bosses",k)).length;
         title.append(el("div","target "+(v>=n?"teal":""),C.goals[id].fr,el("b","",v+" / "+n)));
       }
-      title.append(line(flag("approved",k)?"Validé":"À rapporter",flag("approved",k)?"available":"done",()=>change("approved",k),"token held"));
+      title.append(line(flag("approved",k)?msg("Validé"):msg("À rapporter"),flag("approved",k)?"available":"done",()=>change("approved",k),"token held"));
       list.append(title);
     }
-    list.append(help(doc.reward==="Black Materia"?"Récompense finale · Matéria noire":doc.goals.heart?"Matéria noire dans le pool.":"Victoire au dernier rapport."));
+    list.append(help(doc.reward==="Black Materia"?msg("Récompense finale · Matéria noire"):doc.goals.heart?msg("Matéria noire dans le pool."):msg("Victoire au dernier rapport.")));
   }
   list.scrollTop=scroll;
 }
@@ -234,8 +235,8 @@ function checkRow(c) {
   const title=el("span","check-title",kinds[c.kind]+" · "+c.label,el("small","",needs(c)));
   const check=line(title,state,()=>change("done",c.id),"check-row");
   check.dataset.id=c.id;check.setAttribute("aria-pressed",state==="done");
-  check.title="Simuler ce check · "+c.label;
-  const eye=button("Vu",()=>change("seen",c.id),"seen-btn");
+  check.title=msg("Simuler ce check · ")+c.label;
+  const eye=button(msg("Vu"),()=>change("seen",c.id),"seen-btn");
   eye.setAttribute("aria-pressed",changes.seen.has(c.id));eye.disabled=state==="done";
   return el("div","check-wrap",check,eye);
 }
@@ -255,7 +256,7 @@ function paintLocations(){
       continue;
     }
     if(key===area||$("#search").value.trim()){
-      if(routes[key].origin!==key)list.append(help("Entrée · "+optionName(routes[key].origin)));
+      if(routes[key].origin!==key)list.append(help(msg("Entrée · ")+optionName(routes[key].origin)));
       for(const c of visible) {
         const b=line(el("span","",roomNames[c.room]+" · "+kinds[c.kind],el("small","",needs(c))),status(c),
           ()=>selectRoom(String(c.room),[c.id]),"local-btn"+(String(c.room)===room?" chosen":""));
@@ -263,7 +264,7 @@ function paintLocations(){
       }
     }
   }
-  if(!list.childElementCount)list.append(help("Aucun check ne correspond aux filtres."));
+  if(!list.childElementCount)list.append(help(msg("Aucun check ne correspond aux filtres.")));
   $("#remaining").textContent=String(n);
   list.scrollTop=scroll;
   if(scrolled) {
@@ -291,7 +292,7 @@ function here(repaint=true) {
   const id=String(current.room);
   if(doc.discover&&roomAreas[id]&&!routes[roomAreas[id]])return;
   if(roomNames[id]===undefined) {
-    if(repaint)notify("La salle actuelle n’est pas dans l’atlas.");
+    if(repaint)notify(msg("La salle actuelle n’est pas dans l’atlas."));
     return;
   }
   following=true;room=id;area=roomAreas[id]||"ship";selected=[];zoom=1;scrolled=true;
@@ -321,16 +322,16 @@ function paintMap(){
     $("#rooms").replaceChildren(...choices.map(([k,s])=>new Option(s,k)));
     $("#rooms").value=room;
   }
-  const title=room?((area==="ship"?"":optionName(area)+" · ")+roomNames[room]):"Carte du monde";
+  const title=room?((area==="ship"?"":optionName(area)+" · ")+roomNames[room]):msg("Carte du monde");
   $("#location").textContent=title;
   const position=viewport.scrollTop,offset=viewport.scrollLeft;
   panel.replaceChildren();
   const local=doc.checks.filter(c=>String(c.room)===room&&visibleHere()(c));
   const grouped=[];
   if(!chart){
-    const message=el("div","no-image",heading("Atlas de la partie"),
-      help("Importe maps.json depuis ton ZIP privé pour afficher les vraies cartes PS1 et leurs marqueurs."),
-      button("Charger les cartes",()=>$("#source").click()));
+    const message=el("div","no-image",heading(msg("Atlas de la partie")),
+      help(msg("Importe maps.json depuis ton ZIP privé pour afficher les vraies cartes PS1 et leurs marqueurs.")),
+      button(msg("Charger les cartes"),()=>$("#source").click()));
     target.replaceChildren(message);viewport.classList.add("compact");
   }else{
     viewport.classList.remove("compact");
@@ -366,7 +367,7 @@ function paintMap(){
       const pos=room?project(chart.camera,current.point)||chart.markers["@entry"]:
         chart.markers[doc.discover?routes[hereArea]?.origin:hereArea];
       if(pos) {
-        const player=el("i","player");player.title="Position actuelle";
+        const player=el("i","player");player.title=msg("Position actuelle");
         placeMarker(player,...pos);box.append(player);
       }
     }
@@ -376,11 +377,11 @@ function paintMap(){
   $("#zoom").textContent=zoom+"×";
   const count=room?local.length:doc.checks.filter(isVisible).length;
   if(room) {
-    const title=el("div","title-row",heading("Checks de la salle"));
-    if(selected.length)title.append(button("Voir tous ("+count+")",()=>{selected=[];paintMap();},"link"));
+    const title=el("div","title-row",heading(msg("Checks de la salle")));
+    if(selected.length)title.append(button(msg("Voir tous (")+count+")",()=>{selected=[];paintMap();},"link"));
     panel.append(title);
     const visible=selected.length?local.filter(c=>selected.includes(c.id)):local;
-    if(!visible.length) panel.append(help("Aucun check visible dans cette salle."));
+    if(!visible.length) panel.append(help(msg("Aucun check visible dans cette salle.")));
     visible.forEach(c=>panel.append(checkRow(c)));
     if(area!=="ship"&&doc.trackers.map_tracker) {
       const places=el("div","area-rooms");
@@ -389,18 +390,18 @@ function paintMap(){
         const b=groupButton(name,checks,()=>selectRoom(String(id)),String(id)===room?"chosen":"");
         places.append(b);
       }
-      panel.append(heading("Salles"),places);
+      panel.append(heading(msg("Salles")),places);
     }
   }else{
     if(selected.length) {
-      panel.append(el("div","title-row",heading("Destinations à ce point"),button("Tout afficher",()=>{selected=[];paintMap();},"link")));
-    }else panel.append(heading(chart?"Points partagés":"Régions disponibles"));
+      panel.append(el("div","title-row",heading(msg("Destinations à ce point")),button(msg("Tout afficher"),()=>{selected=[];paintMap();},"link")));
+    }else panel.append(heading(chart?msg("Points partagés"):msg("Régions disponibles")));
     const groups=el("div","area-rooms");
     if(selected.length||!chart) {
       for(const k of (selected.length?selected:byArea.keys())){
         const checks=byArea.get(k)?.filter(isVisible);
         if(checks?.length)groups.append(groupButton(areaName(k),checks,()=>selectArea(k)));
-        if(departure(k)&&checks?.length&&selected.includes(k))groups.append(help(needs(checks[0])+" · Destination révélée à l’arrivée."));
+        if(departure(k)&&checks?.length&&selected.includes(k))groups.append(help(needs(checks[0])+msg(" · Destination révélée à l’arrivée.")));
       }
     } else {
       for(const {ids} of grouped.filter(x=>x.ids.length>1)) {
@@ -409,7 +410,7 @@ function paintMap(){
         group.title=places.join(" · ");groups.append(group);
       }
     }
-    if(!groups.childElementCount)groups.append(help(chart?"Choisis un carré sur la carte ou une destination dans la liste.":"Aucune région ne correspond aux filtres."));
+    if(!groups.childElementCount)groups.append(help(chart?msg("Choisis un carré sur la carte ou une destination dans la liste."):msg("Aucune région ne correspond aux filtres.")));
     panel.append(groups);
   }
 }
@@ -419,7 +420,7 @@ function refresh(){
   $("#collected").textContent=done+" / "+total;
   $("#reports").textContent=keys(doc.goals).filter(k=>flag("approved",k)).length+" / "+doc.required;
   const modified=Object.values(changes).some(s=>s.size);
-  $("#status").textContent=source+(modified?" · Simulation active":"")+(current.cleared?" · Victoire":"");
+  $("#status").textContent=source+(modified?msg(" · Simulation active"):"")+(current.cleared?" · Victoire":"");
   $("#team").textContent=doc.trackers.character_tracker?current.party.join(" • "):"";
   $("#reset-sim").disabled=!modified;
   $("#disconnect").hidden=!connected;
@@ -445,36 +446,36 @@ $("#rooms").onchange=e=>selectRoom(e.target.value);
 for(const node of $$("#filter,#type,#search"))node.oninput=()=>{selected=[];refresh();};
 $("#reset-sim").onclick=()=>{changes=defaults();persist();};
 for(const [k,s] of entries(colors))$("#legend").append(el("span","",symbol(k),s));
-$("#legend").append(el("span","",symbol("here"),"Ici"));
+$("#legend").append(el("span","",symbol("here"),msg("Ici")));
 
 function resetConnection() {
   stop?.();stop=null;live=false;connected=false;
 }
 function applySnapshot(next,name,stale=false) {
   const switchRoom=current.room!==next.room;
-  current=next;live=true;connected=true;source=name+(stale?" · Dernier relevé":"");
+  current=next;live=true;connected=true;source=name+(stale?msg(" · Dernier relevé"):"");
   if(doc.discover)updateRoutes();
   if(following&&switchRoom)here(false);
   refresh();
 }
 function attach(read,name) {
   resetConnection();close();
-  connected=true;source="Connexion…";refresh();
+  connected=true;source=msg("Connexion…");refresh();
   stop=observe(read,doc,(snapshot,stale)=>applySnapshot(snapshot,name,stale),message=>{
     source=message;$("#status").textContent=message;
   });
 }
 $("#disconnect").onclick=()=>{resetConnection();source="Simulation";current=initial(doc);updateRoutes();refresh();};
-$("#load").onclick=()=>modal("Importer",help("Choisis tracker.json et maps.json ensemble ou séparément dans l’archive de ta seed. Les fichiers restent sur cet appareil."),
-  actions(button("Piste pour l’interface PS1",()=>$("#skin").click()),button("Choisir les fichiers JSON",()=>$("#source").click(),"primary")));
+$("#load").onclick=()=>modal(msg("Importer"),help(msg("Choisis tracker.json et maps.json ensemble ou séparément dans l’archive de ta seed. Les fichiers restent sur cet appareil.")),
+  actions(button(msg("Piste pour l’interface PS1"),()=>$("#skin").click()),button(msg("Choisir les fichiers JSON"),()=>$("#source").click(),"primary")));
 $("#skin").onchange=run(async event=>{
   const f=event.target.files[0];event.target.value="";if(!f)return;
-  await loadSkin(f);close();refresh();notify("Habillage PlayStation chargé.");
+  await loadSkin(f);close();refresh();notify(msg("Habillage PlayStation chargé."));
 });
 $("#source").onchange=run(async event=>{
   const files=Array.from(event.target.files);event.target.value="";
   if(!files.length)return;
-  assert(files.length<=2,"Choisis tracker.json et maps.json.");
+  assert(files.length<=2,msg("Choisis tracker.json et maps.json."));
   let tracker=null,atlas=null;
   for(const f of files) {
     const data=await fileJSON(f,100*1024*1024);
@@ -484,69 +485,68 @@ $("#source").onchange=run(async event=>{
   const imported=atlas?verifyMaps(atlas,tracker||doc):null;
   if(tracker){
     const previous=doc?.hash===tracker.hash?maps:{};
-    init(tracker,"Tracker importé");maps=previous;
+    init(tracker,msg("Tracker importé"));maps=previous;
     save("sim",tracker,sessionStorage);
   }
   if(imported)maps=imported;
-  close();refresh();notify(imported?keys(imported).length+" cartes chargées.":"Tracker chargé.");
+  close();refresh();notify(imported?keys(imported).length+msg(" cartes chargées."):msg("Tracker chargé."));
 });
 
 
-$("#instructions").onclick=()=>modal("Aide du tracker",
-  help("Clique sur un objet, un personnage ou un boss pour tester son effet. « Annuler la simulation » rétablit immédiatement le dernier relevé réel."),
-  help("Un carré indique un groupe de checks. Choisis un carré avec un chiffre pour voir les destinations qui se partagent le même point. Depuis une salle, clique sur le nom du check pour simuler sa collecte."),
-  help("Les photos des salles et la carte du monde sont importées uniquement depuis maps.json. Avec un relevé connecté, « Ici » suit la position du groupe. Le zoom fonctionne aussi avec Ctrl et la molette."),
-  help("Le tracker du jeu reste disponible avec R1 même sans navigateur. Les recrutements secrets se découvrent grâce aux rumeurs."),
-  actions(button("Importer",()=>$("#load").click(),"primary")));
+$("#instructions").onclick=()=>modal(msg("Aide du tracker"),
+  help(msg("Clique sur un objet, un personnage ou un boss pour tester son effet. « Annuler la simulation » rétablit immédiatement le dernier relevé réel.")),
+  help(msg("Un carré indique un groupe de checks. Choisis un carré avec un chiffre pour voir les destinations qui se partagent le même point. Depuis une salle, clique sur le nom du check pour simuler sa collecte.")),
+  help(msg("Les photos des salles et la carte du monde sont importées uniquement depuis maps.json. Avec un relevé connecté, « Ici » suit la position du groupe. Le zoom fonctionne aussi avec Ctrl et la molette.")),
+  help(msg("À pied, ouvre Triangle → Echoes pour accéder au tracker du jeu, même hors connexion. Les recrutements secrets se découvrent grâce aux rumeurs.")),
+  actions(button(msg("Importer"),()=>$("#load").click(),"primary")));
 $("#connect").onclick=()=>{
   if(!doc?.abi) {
-    modal("Associer une partie",help("Pour lire les données réelles, importe le fichier tracker.json extrait de l’archive de ta seed."),
-      actions(button("Importer",()=>$("#source").click(),"primary")));return;
+    modal(msg("Associer une partie"),help(msg("Pour lire les données réelles, importe le fichier tracker.json extrait de l’archive de ta seed.")),
+      actions(button(msg("Importer"),()=>$("#source").click(),"primary")));return;
   }
   const controls=el("div","stack");
   const local=["localhost","127.0.0.1"].includes(location.hostname);
-  if(local&&location.port!=="17879")controls.append(button("Compagnon local",run(async()=>{
+  if(local&&location.port!=="17879")controls.append(button(msg("Compagnon local"),run(async()=>{
     const read=async()=>{
       const response=await fetch("./state",{cache:"no-store"});
-      assert(response.ok,"Ouvre le tracker depuis la passerelle locale.");
+      assert(response.ok,msg("Ouvre le tracker depuis la passerelle locale."));
       return await response.json();
     };
-    await read();attach(read,"Compagnon local");
+    await read();attach(read,msg("Compagnon local"));
   }),"primary"));
-  if(typeof window.showOpenFilePicker==="function")controls.append(button("Suivre un journal local",run(async()=>{
+  if(typeof window.showOpenFilePicker==="function")controls.append(button(msg("Suivre un journal local"),run(async()=>{
     let file;
-    try{[file]=await showOpenFilePicker({multiple:false,types:[{description:"DuckStation ou BizHawk",accept:{"text/plain":[".log",".txt"]}}]});}
+    try{[file]=await showOpenFilePicker({multiple:false,types:[{description:msg("DuckStation ou BizHawk"),accept:{"text/plain":[".log",".txt"]}}]});}
     catch(e){if(e.name==="AbortError")return;throw e;}
-    attach(async()=>tail(await file.getFile()),"Journal en direct");
+    attach(async()=>tail(await file.getFile()),msg("Journal en direct"));
   }),"primary"));
-  controls.append(button("Lire un relevé enregistré",()=>$("#static-log").click()),
-    button("Lire une carte mémoire",()=>$("#card").click()));
-  modal("Relier l’émulateur",
-    help("DuckStation · Active le journal TTY du BIOS et la journalisation sur fichier au niveau Info. Dans le jeu, ouvre Carré → Options → Web tracker → Enable local output. Sélectionne le journal de DuckStation."),
-    help("BizHawk · Lance le lecteur echoes.lua et choisis live.log. Avec un autre navigateur, ouvre le tracker servi par le compagnon local."),
-    help("Seuls les relevés de cette seed sont utilisés. Un journal peut rester inchangé pendant un combat ou dans un menu."),controls);
+  controls.append(button(msg("Lire un relevé enregistré"),()=>$("#static-log").click()),
+    button(msg("Lire une carte mémoire"),()=>$("#card").click()));
+  modal(msg("Relier l’émulateur"),
+    help(msg("DuckStation · Active le journal TTY du BIOS et la journalisation sur fichier au niveau Info. À pied, ouvre Triangle → Echoes et active Web tracker. Sélectionne le journal de DuckStation.")),
+    help(msg("BizHawk · Lance le lecteur echoes.lua et choisis live.log. Avec un autre navigateur, ouvre le tracker servi par le compagnon local.")),
+    help(msg("Seuls les relevés de cette seed sont utilisés. Un journal peut rester inchangé pendant un combat ou dans un menu.")),controls);
 };
 $("#static-log").onchange=run(async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
   const data=readFrame((await tail(f)).frame,doc);
-  resetConnection();close();applySnapshot(data,"Relevé importé");
+  resetConnection();close();applySnapshot(data,msg("Relevé importé"));
 });
 $("#card").onchange=run(async e=>{
   const f=e.target.files[0];e.target.value="";if(!f)return;
-  assert(f.size===131072,"Utilise une carte mémoire brute de 128 Kio.");
+  assert(f.size===131072,msg("Utilise une carte mémoire brute de 128 Kio."));
   const slots=cardSlots(new Uint8Array(await f.arrayBuffer()),doc);
-  modal("Sauvegardes de cette seed",...slots.map(({block,data})=>button(
-    "Bloc "+block+" · "+(data.counters.checks||0)+" checks · "+data.party.join(", "),
-    ()=>{resetConnection();close();applySnapshot(data,"Carte mémoire · bloc "+block);}
+  modal(msg("Sauvegardes de cette seed"),...slots.map(({block,data})=>button(
+    msg("Bloc ")+block+" · "+(data.counters.checks||0)+" checks · "+data.party.join(", "),
+    ()=>{resetConnection();close();applySnapshot(data,msg("Carte mémoire · bloc ")+block);}
   )));
 });
 async function boot(){
   const cached=saved("sim",null,sessionStorage);
   if(cached){
-    try{init(cached,cached.abi?"Prêt à relier":"Simulation locale");return;}catch{}
+    try{init(cached,cached.abi?msg("Prêt à relier"):msg("Simulation locale"));return;}catch{}
   }
   const demo=await simulate("Planet 7",C.presets[2][1]);
-  init(demo.tracker,"Démonstration · Importe tracker.json pour ta partie");
+  init(demo.tracker,msg("Démonstration · Importe tracker.json pour ta partie"));
 }
 boot().catch(failure);
-

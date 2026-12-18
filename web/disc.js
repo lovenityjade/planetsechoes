@@ -1,3 +1,4 @@
+import { msg } from "./locale.js";
 // Decode the player's own North American PS1 menu resources in browser memory.
 // No extracted game images are shipped in this repository or saved in web storage.
 const sizes = [747435024, 732657408, 659561952];
@@ -9,7 +10,7 @@ export async function readXA(file, lba, length) {
   const first = lba * RAW;
   const n = Math.ceil(length / BLOCK);
   const bytes = new Uint8Array(await file.slice(first, first + n * RAW).arrayBuffer());
-  if (bytes.length !== n * RAW) throw Error("Piste PS1 tronquée.");
+  if (bytes.length !== n * RAW) throw Error(msg("Piste PS1 tronquée."));
   const data = new Uint8Array(length);
   for (let i = 0; i < n; ++i) {
     const p = i * RAW + 24;
@@ -24,7 +25,7 @@ export async function discNumber(file) {
     const cnf = new TextDecoder().decode(await readXA(file, 23, 68));
     if (cnf.startsWith("BOOT = cdrom:\\SCUS_941.6" + (3+index) + ";1")) return index + 1;
   }
-  throw Error("Sélectionne une piste BIN nord-américaine de Final Fantasy VII au format MODE2/2352.");
+  throw Error(msg("Sélectionne une piste BIN nord-américaine de Final Fantasy VII au format MODE2/2352."));
 }
 
 async function archive(data) {
@@ -45,7 +46,7 @@ async function archive(data) {
         offset += value.length;
       }
     } finally { await reader.cancel(); }
-    if (offset !== length) throw Error("Archive du menu incomplète.");
+    if (offset !== length) throw Error(msg("Archive du menu incomplète."));
     result.push(part);
     p += size+6;
   }
@@ -59,10 +60,10 @@ export function canvas(w,h) {
 }
 
 export function texture(src, palette = 0) {
-  if (u32(src,0) !== 16 || ![8,9].includes(u32(src,4))) throw Error("Texture PS1 inconnue.");
+  if (u32(src,0) !== 16 || ![8,9].includes(u32(src,4))) throw Error(msg("Texture PS1 inconnue."));
   const pix = 8+u32(src,8), bits = src[4] === 8 ? 4 : 8;
   const w = u16(src,pix+8)*16/bits, h = u16(src,pix+10);
-  if (!w || !h || w>1024 || h>512 || pix+12+w*h*bits/8 > src.length) throw Error("Texture PS1 invalide.");
+  if (!w || !h || w>1024 || h>512 || pix+12+w*h*bits/8 > src.length) throw Error(msg("Texture PS1 invalide."));
   const out = canvas(w,h), ctx = out.getContext("2d"), frame = ctx.createImageData(w,h);
   for (let i=0; i < w*h; ++i) {
     const byte = src[pix+12+Math.floor(i*bits/8)];
@@ -85,7 +86,7 @@ export async function resources(file) {
   await discNumber(file);
   const [icons, letters, widths] = await archive(await readXA(file,615,13266));
   if (icons?.length !== 33312 || letters?.length !== 32800 || widths?.length !== 1302)
-    throw Error("Ressources du menu incompatibles.");
+    throw Error(msg("Ressources du menu incompatibles."));
   const choco = texture(await readXA(file,53973,2848));
   return {icons,letters,widths,choco};
 }
@@ -163,4 +164,3 @@ export function clearSkin() {
   for(const prop of Array.from(document.documentElement.style))
     if(/^--(point|hero\d+|choco|frame|seal\d+)$/.test(prop)) document.documentElement.style.removeProperty(prop);
 }
-

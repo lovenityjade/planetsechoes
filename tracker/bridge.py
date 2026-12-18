@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 WEB = ROOT.parent / "web"
 PORT = 17877
 FRAME = re.compile(rb"PE([23])\|([A-F0-9]{390}(?:[A-F0-9]{42})?)\|([A-F0-9]{4})")
-ASSETS = {"tracker.html","tracker.js","tracker.css","site.css","site.js","catalog.js","disc.js",
+ASSETS = {"tracker.html","tracker.js","tracker.css","site.css","site.js","catalog.js","locale.js","disc.js",
           "seed.js","progression.js","trace.js","score.js","mixer.js","assets/planets-echoes.png","assets/fonts/ChakraPetch-SemiBold.ttf",
           "assets/fonts/BarlowSemiCondensed-Medium.ttf","index.html","app.js","music.js","settings.js"}
 

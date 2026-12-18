@@ -1,3 +1,4 @@
+import { msg } from "./locale.js";
 // Rehearse only the mandatory placements in engine/plan.py. Filler never
 // unlocks a route or supplies a required quota. Do not export placements,
 // secrets, progress spheres or locations in the public preview.
@@ -19,7 +20,7 @@ function guardians(o,checks,rng) {
   const available=new Set(byId.values());
   for(const [id,name] of fixed){
     const n=names.get(name);
-    require(byId.has(id)&&available.delete(n),"Boss du plando absent, exclu ou choisi deux fois.");
+    require(byId.has(id)&&available.delete(n),msg("Boss du plando absent, exclu ou choisi deux fois."));
     selected.set(id,n);
   }
   if(!o.bossmizer) for(const [id,n] of byId) {
@@ -66,12 +67,12 @@ async function requiredLoot(o,goals,routes,checks,party,random) {
   if(goals.shards) items.push(...Array(Math.ceil(goals.shards*1.35)).fill("Planet Shard"));
   if(goals.summons) {
     const choices=C.summons.filter(k=>allows(o,k));
-    require(choices.length>=goals.summons,"Quota d’invocations trop élevé avec les exclusions actuelles.");
+    require(choices.length>=goals.summons,msg("Quota d’invocations trop élevé avec les exclusions actuelles."));
     items.push(...(await random("summons")).sample(choices,goals.summons));
   }
   if(goals.materia){
     const choices=C.materia.filter(k=>allows(o,k)),rng=await random("collection");
-    require(choices.length,"Collection impossible sans matéria disponible.");
+    require(choices.length,msg("Collection impossible sans matéria disponible."));
     for(let i=count(items,k=>C.materia.includes(k));i<goals.materia;i++) items.push(choices[Math.floor(rng.random()*choices.length)]);
   }
   if(o.duplicates!=="Off"){
@@ -100,16 +101,16 @@ function plando(o,checks,items){
   for(const group of ["items","characters"]){
     for(const [id,item] of Object.entries(o.plando[group]??{})){
       const c=byId.get(id);
-      require(c&&!fixed.has(id),"Emplacement du plando indisponible ou en double.");
-      require(group!=="characters"||hero(item),"Le plando de personnages doit désigner un héros.");
-      require(eligible(o,c,item),"Emplacement du plando incompatible avec sa récompense.");
+      require(c&&!fixed.has(id),msg("Emplacement du plando indisponible ou en double."));
+      require(group!=="characters"||hero(item),msg("Le plando de personnages doit désigner un héros."));
+      require(eligible(o,c,item),msg("Emplacement du plando incompatible avec sa récompense."));
       const i=items.indexOf(item);
       if(i>=0) items.splice(i,1);
-      else require(C.items.includes(item)||C.materia.includes(item)&&allows(o,item),"Récompense du plando absente du pool.");
+      else require(C.items.includes(item)||C.materia.includes(item)&&allows(o,item),msg("Récompense du plando absente du pool."));
       fixed.set(id,item);
     }
   }
-  require(checks.length>=items.length+fixed.size,"Trop de récompenses obligatoires pour les checks actifs.");
+  require(checks.length>=items.length+fixed.size,msg("Trop de récompenses obligatoires pour les checks actifs."));
   return fixed;
 }
 
@@ -181,7 +182,7 @@ function arrange(o,routes,checks,initial,items,fixed,rng){
 
 export async function validateWorld(o,routes,checks,initial,party,targets,random){
   require(!o.healing_shop||routes.some(r=>(r.shortcut||r.needs.every(k=>initial.has(k)))&&C.areas[r.target].shop!==null),
-    "Aucune boutique de soins accessible.");
+    msg("Aucune boutique de soins accessible."));
   const bosses=guardians(o,checks,await random("bosses"));
   const goals={};
   for(const req of Object.values(targets)) for(const [k,n] of Object.entries(req)) goals[k]=Math.max(goals[k]??0,n);
@@ -189,7 +190,7 @@ export async function validateWorld(o,routes,checks,initial,party,targets,random
   const fixed=plando(o,checks,items);
   let solved=false;
   for(let i=0;i<12&&!solved;i++) solved=arrange(o,routes,checks,initial,items,fixed,await random("fill/"+i));
-  require(solved,"Aucune progression valide. Vérifie le plando, les accès et les lieux des recrues.");
+  require(solved,msg("Aucune progression valide. Vérifie le plando, les accès et les lieux des recrues."));
   const {live,owned}=solved;
   const kind=name=>count(live,c=>c.kind===name);
   const maximum={
@@ -205,8 +206,8 @@ export async function validateWorld(o,routes,checks,initial,party,targets,random
   // Mandatory placements already reserve every requested shard and orb.
   for(const [k,n] of Object.entries(goals)){
     if(k==="shards"||k==="materia") continue;
-    require(n<=maximum[k],C.goals[k].fr+" demande "+n+". Maximum atteignable dans cette configuration, "+maximum[k]+".");
+    require(n<=maximum[k],C.goals[k].fr+msg(" demande ")+n+msg(". Maximum atteignable dans cette configuration, ")+maximum[k]+".");
   }
-  require(!o.showdown||owned.has("Cloud"),"Cloud est inaccessible.");
-  require(count(routes,r=>C.areas[r.target].shop!==null)>=4*o.turks+Number(o.sephiroth),"Trop peu de villes pour les rencontres secrètes.");
+  require(!o.showdown||owned.has("Cloud"),msg("Cloud est inaccessible."));
+  require(count(routes,r=>C.areas[r.target].shop!==null)>=4*o.turks+Number(o.sephiroth),msg("Trop peu de villes pour les rencontres secrètes."));
 }

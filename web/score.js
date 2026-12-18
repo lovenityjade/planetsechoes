@@ -1,9 +1,10 @@
+import { msg } from "./locale.js";
 // A small, bounded player for the instrument bank and world theme on the user's
 // US PS1 disc. No sample, sequence, or recording is distributed with the site.
 import { readXA, discNumber } from "./disc.js";
 
 const lengthTable=[192,96,48,24,12,6,3,32,16,8,4];
-const check=ok=>{if(!ok)throw Error("La séquence musicale du disque est incompatible.");};
+const check=ok=>{if(!ok)throw Error(msg("La séquence musicale du disque est incompatible."));};
 const word=(a,i)=>a[i]|(a[i+1]<<8);
 function inflate(input) {
   const out=new Uint8Array(707332);
@@ -142,4 +143,3 @@ export async function readScore(file) {
     patches.set(note.patch,instrument(note.patch,attr,data));
   return {channels,clock,patches,duration:clock[end],loop:clock[loop]};
 }
-

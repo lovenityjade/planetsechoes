@@ -1,7 +1,9 @@
+import { msg, serverMessage, english, translatePage, changeLanguage } from "./locale.js";
 import { C } from "./catalog.js";
 import { label } from "./disc.js";
 import { canonical } from "./seed.js";
 
+if(typeof document!=="undefined")translatePage();
 export const $ = (selector,parent=document)=>parent.querySelector(selector);
 export const $$ = (selector,parent=document)=>Array.from(parent.querySelectorAll(selector));
 export function el(tag,cls="",...children) {
@@ -47,8 +49,8 @@ export const help = s=>el("p","hint",s);
 export const actions = (...list)=>el("div","buttons",...list);
 export const optionName = k=>C.areas[k]?.name??k;
 export const placeName = c=>optionName(c.area)+" · "+c.label;
-export const kinds={ground:"Au sol",chest:"Coffre",npc:"Mission",recruit:"Rencontre",boss:"Boss",
-                    game:"Mini-jeu",shop:"Boutique",arena:"Arène",puzzle:"Énigme"};
+export const kinds={ground:msg("Au sol"),chest:msg("Coffre"),npc:"Mission",recruit:msg("Rencontre"),boss:"Boss",
+                    game:msg("Mini-jeu"),shop:msg("Boutique"),arena:msg("Arène"),puzzle:msg("Énigme")};
 export function crystal(color="green") {
   const icon=el("i","gem "+color);
   icon.setAttribute("aria-hidden","true");
@@ -58,11 +60,11 @@ export function displaySeal(container,icons) {
   container.replaceChildren(...icons.map(n=>{
     const orb=el("i","coin coin-"+n);
     orb.dataset.icon=String(n);
-    orb.title="Icône "+(n+1);
+    orb.title=msg("Icône ")+(n+1);
     orb.style.setProperty("--image","var(--seal"+n+")");
     return orb;
   }));
-  container.setAttribute("aria-label","Icônes "+icons.map(n=>n+1).join(", "));
+  container.setAttribute("aria-label",msg("Icônes ")+icons.map(n=>n+1).join(", "));
 }
 let toastTimer;
 export function notify(text,failed=false) {
@@ -84,6 +86,7 @@ export function modal(title,...content) {
 }
 export function close() {$("#modal").close();}
 export function dialogInit() {
+  initAlpha();
   $("#close").onclick=close;
   $("#modal").addEventListener("click",event=>{
     if(event.target!==$("#modal"))return;
@@ -102,15 +105,15 @@ export function downloadJSON(o,name) {
   download(new Blob([canonical(o)+"\n"],{type:"application/json"}),name);
 }
 export async function fileJSON(file,limit=65536) {
-  if(!file||file.size>limit) throw Error("Le fichier est trop volumineux.");
+  if(!file||file.size>limit) throw Error(msg("Le fichier est trop volumineux."));
   try {return JSON.parse(await file.text());}
-  catch {throw Error("Fichier JSON illisible.");}
+  catch {throw Error(msg("Fichier JSON illisible."));}
 }
 export function copy(node) {
   return run(async ()=>{
     node.focus();node.select();
     await navigator.clipboard.writeText(node.value);
-    notify("Copié dans le presse-papiers.");
+    notify(msg("Copié dans le presse-papiers."));
   });
 }
 export function ascii(s) {
@@ -129,11 +132,11 @@ export async function api(path,options={},token) {
   const res=await fetch("api/v2/"+path,{...options,headers,credentials:"omit",cache:"no-store",referrerPolicy:"no-referrer"});
   if(!res.ok) {
     const err=await res.json().catch(()=>({}));
-    const e=Error(err.error||"Service privé indisponible."); e.status=res.status;throw e;
+    const e=Error(serverMessage(err.error)||msg("Service privé indisponible.")); e.status=res.status;throw e;
   }
   return path==="job/download"?res:res.json();
 }
-export const diskSize=n=>(n/1048576).toLocaleString("fr-CA",{maximumFractionDigits:1})+" Mio";
+export const diskSize=n=>(n/1048576).toLocaleString(msg("fr-CA"),{maximumFractionDigits:1})+msg(" Mio");
 export function saved(key,fallback=null,storage=localStorage) {
   try{return JSON.parse(storage.getItem("pe2."+key))??fallback;}catch{return fallback;}
 }
@@ -141,3 +144,41 @@ export function save(key,value,storage=localStorage) {
   storage.setItem("pe2."+key,JSON.stringify(value));
 }
 
+function initAlpha(){
+  const lang=()=>button(english?"Français":"English",changeLanguage,"link language");
+  const panel=el("dialog","window modal alpha");
+  panel.id="alpha";
+  panel.setAttribute("aria-labelledby","alpha-title");
+  const title=el("h2","",english?"Public alpha":"Alpha publique");
+  title.id="alpha-title";
+  const heading=el("div","title-row",title,lang());
+  const tracker=!!$("#connect");
+  const local=["127.0.0.1","localhost"].includes(location.hostname);
+  const scope=tracker?
+    (english?"Import your own tracker files or try the demo. Simulated checks won’t change your game.":"Importe tes fichiers de suivi ou essaie la démo. Les simulations ne modifient pas ta partie."):
+    local?(english?"Use copies of your three US PlayStation discs. Keep your originals safe.":"Utilise des copies de tes trois disques PlayStation US. Conserve tes originaux."):
+    (english?"Try the settings, export a seed and explore the tracker. Building a playable disc still requires the private generator.":"Teste les réglages, exporte une seed et explore le tracker. La création du disque jouable nécessite encore le générateur privé.");
+  const warning=english?"Bugs and softlocks are possible. Back up your memory card. If you get stuck on foot, try Triangle → Echoes → Rescue.":"Des bugs et des blocages restent possibles. Fais une copie de ta carte mémoire. Si tu es coincé à pied, essaie Triangle → Echoes → Rescue.";
+  const prompt=english?"Include the version, seed hash, platform and steps to reproduce. Keep race settings private. Never post discs, BIOS files, saves or private links.":"Indique la version, le hash, la plateforme et les étapes à reproduire. Garde les réglages de course privés. Ne publie jamais de disque, BIOS, sauvegarde ou lien privé.";
+  const report=english?"Report a bug":"Signaler un bug";
+  const github=link("https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml","GitHub ↗");
+  const discord=link("https://discord.gg/wew3qaqPbB","Discord ↗");
+  for(const a of [github,discord]){a.target="_blank";a.rel="noopener noreferrer";}
+  const proceed=button(english?"Continue":"Continuer",()=>panel.close(),"primary");
+  proceed.id="alpha-continue";
+  proceed.autofocus=true;
+  panel.append(heading,el("div","stack",el("div","small teal","PLANET’S ECHOES  ·  v"+C.version),
+    el("p","",scope),el("p","caution",warning),el("div","bug-help",el("h3","",report),help(prompt)),
+    actions(github,discord,proceed)));
+  document.body.append(panel);
+  const open=()=>panel.showModal();
+  const header=$(".tools")||$(".topnav");
+  const reportButton=button(report,open,"link");
+  reportButton.id="report-bug";
+  header.append(reportButton,lang());
+  const key="pe.alpha."+C.version;
+  panel.addEventListener("close",()=>{try{sessionStorage.setItem(key,"seen");}catch{}});
+  let seen=false;
+  try{seen=sessionStorage.getItem(key)==="seen";}catch{}
+  if(!seen&&!location.hash.startsWith("#job="))open();
+}

@@ -1,3 +1,4 @@
+import { msg } from "./locale.js";
 // Local editing, reachability checks and tracker simulation. Only the private
 // generator builds the game. Keep the deterministic draws in sync with engine/.
 import { C } from "./catalog.js";
@@ -23,8 +24,8 @@ export const inventoryLimit = k => C.keys.includes(k)||C.vehicles.includes(k) ? 
 
 function normalize(key,value) {
   const f = C.fields[key];
-  assert(Object.hasOwn(C.fields,key),"Cette option n’existe pas dans cette version.");
-  const check = x => assert(x,"Valeur incorrecte pour « "+f.label+" ».");
+  assert(Object.hasOwn(C.fields,key),msg("Cette option n’existe pas dans cette version."));
+  const check = x => assert(x,msg("Valeur incorrecte pour « ")+f.label+msg(" »."));
   const integer = (n,lo,hi)=>Number.isInteger(n) && n>=lo && n<=hi;
   switch(f.kind) {
     case "text": check(value===""||validName(value)); break;
@@ -50,7 +51,7 @@ function normalize(key,value) {
       check(isObj(value));
       for(const [type,values] of entries(value)) {
         check(["items","entrances","bosses","characters"].includes(type) && isObj(values));
-        check(keys(values).length<=400 && entries(values).every(pair=>pair.every(x=>typeof x==="string" && x.length>0 && x.length<=80 && !["constructor","__proto__","prototype"].includes(x))));
+        check(keys(values).length<=400 && entries(values).every(pair=>pair.every(x=>typeof x==="string" && x.length>0 && x.length<=80 && ![msg("constructor"),msg("__proto__"),"prototype"].includes(x))));
       }
       break;
     case "weights":
@@ -64,7 +65,7 @@ function normalize(key,value) {
         }
       }
       break;
-    default: throw Error("Type inconnu.");
+    default: throw Error(msg("Type inconnu."));
   }
   return value;
 }
@@ -79,11 +80,11 @@ function unbox(k,name) {
   return name;
 }
 export function typed(settings) {
-  assert(isObj(settings),"Réglages manquants.");
+  assert(isObj(settings),msg("Réglages manquants."));
   return full(build(entries(settings).map(([k,v])=>[k,normalize(k,v)])));
 }
 export function tournament(seed,settings) {
-  assert(validName(seed),"Numéro de seed invalide. Utilise de 1 à 64 caractères, sans espace aux extrémités.");
+  assert(validName(seed),msg("Numéro de seed invalide. Utilise de 1 à 64 caractères, sans espace aux extrémités."));
   return {format:C.format,version:C.version,seed,settings:sparse(typed(settings))};
 }
 function imported(settings) {
@@ -93,7 +94,7 @@ function imported(settings) {
   return o;
 }
 export function parseTournament(file) {
-  assert(isObj(file)&&file.format===C.format&&file.version===C.version,"Format ou version de tournoi incompatible.");
+  assert(isObj(file)&&file.format===C.format&&file.version===C.version,msg("Format ou version de tournoi incompatible."));
   return tournament(file.seed,imported(file.settings));
 }
 
@@ -106,7 +107,7 @@ async function compressed(bytes, unpack=false) {
     for(;;) {
       const {value,done} = await reader.read();
       if(done) return buf.slice(0,n);
-      assert(n+value.length<=buf.length,"Configuration trop volumineuse.");
+      assert(n+value.length<=buf.length,msg("Configuration trop volumineuse."));
       buf.set(value,n); n+=value.length;
     }
   } finally { await reader.cancel(); }
@@ -118,13 +119,13 @@ export async function makeFlags(settings) {
 }
 export async function parseFlags(text) {
   try {
-    assert(text.length<65536&&/^PE2\.[\w-]+$/.test(text),"Flags invalides.");
+    assert(text.length<65536&&/^PE2\.[\w-]+$/.test(text),msg("Flags invalides."));
     const input = atob(text.slice(4).replaceAll("-","+").replaceAll("_","/"));
     const bytes = await compressed(Uint8Array.from(input,c=>c.charCodeAt(0)),true);
     const document = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-    assert(document.version===C.version,"Version incompatible.");
+    assert(document.version===C.version,msg("Version incompatible."));
     return imported(document.settings);
-  } catch { throw Error("Chaîne PE2 invalide ou incompatible."); }
+  } catch { throw Error(msg("Chaîne PE2 invalide ou incompatible.")); }
 }
 
 export function activeAreas(o) {
@@ -165,40 +166,40 @@ const pool = o => C.heroes.filter(k=>!o.excluded_characters.includes(k)&&!o.rest
 export function issues(settings) {
   const o=derive(clone(settings)), warnings=[], add=(bad,group,msg)=>{if(bad)warnings.push([group,msg]);};
   const goals=o.goals, areas=activeAreas(o), total=o.random_goals?o.goal_count:goals.length;
-  add(!goals.length || o.required>total || total>goals.length,"Victoire","Sélectionne assez d’objectifs pour le tirage et les validations.");
-  add(goals.includes("heart")&&(goals.length!==1||o.random_goals),"Victoire","Heart of the Crater est un objectif exclusif.");
-  add(o.permadeath&&o.character_gating,"Équipe","Character Gating est incompatible avec Permadeath.");
-  add(o.progressive_materia&&o.materia_level==="Never Level","Matérias","Les matérias progressives exigent un mode de croissance.");
-  add(o.no_escape&&o.free_escape,"Combats","Choisis un seul réglage de fuite.");
-  add(o.no_shops&&(o.healing_shop||o.character_shops||o.key_shops),"Boutiques","Retire les ventes de clés et de héros et la boutique de soins avant de fermer les boutiques.");
-  add(o.boss_box+o.monster_box>100,"Butin","Les pièges dépassent 100 % des coffres.");
-  add(o.start_count>o.party_size||o.starting_level>o.level_cap,"Équipe","L’équipe initiale dépasse la limite de taille ou de niveau.");
-  add(o.maximum_knowledge&&!o.random_limits,"Équipe","Maximum Knowledge exige Random Limit Breaks.");
-  add(o.zack_prayer&&!o.showdown,"Victoire","La prière de Zack requiert Final Showdown.");
-  add(o.showdown&&o.sephiroth,"Secrets","Sephiroth recrutable est incompatible avec Final Showdown.");
-  add(o.showdown&&o.reward!=="Black Materia"&&!goals.includes("heart"),"Victoire","Final Showdown exige une finale contre Sephiroth.");
-  add(o.showdown&&(o.excluded_characters.includes("Cloud")||o.solo&&o.start!=="Cloud"),"Équipe","Cloud est requis pour le duel final.");
-  add(pool(o).length<o.start_count||o.start!=="Random"&&!pool(o).includes(o.start),"Équipe","Vérifie les exclusions et le héros de départ. Aerith en solo nécessite Legends Never Die.");
-  add(o.excluded_characters.some(k=>o.restricted_characters.includes(k)),"Équipe","Un héros exclu ne peut être réservé.");
-  add(o.no_materia&&(o.free_sense||o.progressive_materia||o.skill_locations||o.enemy_skills||o.summons),"Défis","No Materia exclut les pouvoirs liés aux matérias.");
-  add(o.materia_addict&&(o.no_magic||o.no_materia||o.banned_materia.includes("Fire")),"Wacky Modes","Materia Addict nécessite Fire et la magie.");
-  add(o.free_sense&&o.banned_materia.includes("Sense"),"Matérias","Free Sense requiert Sense.");
-  add((o.enemy_skills||o.skill_locations)&&o.banned_materia.includes("Enemy Skill"),"Matérias","Les techniques ennemies requièrent Enemy Skill.");
-  add(o.summons&&(o.no_summons||C.summons.filter(m=>!o.banned_materia.includes(m)).length<2),"Matérias","Il faut deux invocations disponibles pour les mélanger.");
-  add(o.pacifist&&(o.reward!=="Victory"||o.minigames==="Required"||goals.some(k=>C.goals[k].combat||k==="heart"||k==="hybrid"&&o.hybrid_bosses||k==="checks"&&o.all_checks)),"Victoire","Pacifist exige une fin directe sans combats obligatoires.");
-  add(goals.includes("hybrid")&&!(o.hybrid_roster||o.hybrid_checks||o.hybrid_bosses),"Victoire","Hybrid nécessite au moins un quota.");
-  add(goals.includes("games")&&o.minigames==="None"||goals.includes("rumors")&&!o.rumors,"Exploration","Une activité requise par un objectif est désactivée.");
-  add(o.progressive_vehicles&&C.vehicles.some(k=>o.inventory[k]),"Butin","Véhicules progressifs et véhicule de départ sont incompatibles.");
-  add(o.inventory["Black Materia"],"Butin","La Matéria noire doit être obtenue en jeu.");
-  add(C.materia.some(k=>o.inventory[k]&&(o.no_materia||o.banned_materia.includes(k)||o.no_summons&&[...C.summons,"W-Summon","Master Summon"].includes(k))),"Butin","Une matéria de départ est interdite.");
-  add(o.include.some(k=>o.exclude.includes(k))||!areas.length,"Exploration","Vérifie les inclusions et exclusions de régions.");
-  add(!o.random_start&&o.start_area!=="Highwind"&&!areas.includes(o.start_area),"Exploration","La région de départ est exclue.");
-  add(o.reward==="Black Materia"&&!areas.includes("crater")||goals.some(k=>!areas.includes(C.goals[k].area)),"Exploration","Un lieu de validation ou la région finale est exclu.");
+  add(!goals.length || o.required>total || total>goals.length,"Victoire",msg("Sélectionne assez d’objectifs pour le tirage et les validations."));
+  add(goals.includes("heart")&&(goals.length!==1||o.random_goals),"Victoire",msg("Heart of the Crater est un objectif exclusif."));
+  add(o.permadeath&&o.character_gating,"Équipe",msg("Character Gating est incompatible avec Permadeath."));
+  add(o.progressive_materia&&o.materia_level==="Never Level","Matérias",msg("Les matérias progressives exigent un mode de croissance."));
+  add(o.no_escape&&o.free_escape,"Combats",msg("Choisis un seul réglage de fuite."));
+  add(o.no_shops&&(o.healing_shop||o.character_shops||o.key_shops),"Boutiques",msg("Retire les ventes de clés et de héros et la boutique de soins avant de fermer les boutiques."));
+  add(o.boss_box+o.monster_box>100,"Butin",msg("Les pièges dépassent 100 % des coffres."));
+  add(o.start_count>o.party_size||o.starting_level>o.level_cap,"Équipe",msg("L’équipe initiale dépasse la limite de taille ou de niveau."));
+  add(o.maximum_knowledge&&!o.random_limits,"Équipe",msg("Maximum Knowledge exige Random Limit Breaks."));
+  add(o.zack_prayer&&!o.showdown,"Victoire",msg("La prière de Zack requiert Final Showdown."));
+  add(o.showdown&&o.sephiroth,"Secrets",msg("Sephiroth recrutable est incompatible avec Final Showdown."));
+  add(o.showdown&&o.reward!=="Black Materia"&&!goals.includes("heart"),"Victoire",msg("Final Showdown exige une finale contre Sephiroth."));
+  add(o.showdown&&(o.excluded_characters.includes("Cloud")||o.solo&&o.start!=="Cloud"),"Équipe",msg("Cloud est requis pour le duel final."));
+  add(pool(o).length<o.start_count||o.start!=="Random"&&!pool(o).includes(o.start),"Équipe",msg("Vérifie les exclusions et le héros de départ. Aerith en solo nécessite Legends Never Die."));
+  add(o.excluded_characters.some(k=>o.restricted_characters.includes(k)),"Équipe",msg("Un héros exclu ne peut être réservé."));
+  add(o.no_materia&&(o.free_sense||o.progressive_materia||o.skill_locations||o.enemy_skills||o.summons),"Défis",msg("No Materia exclut les pouvoirs liés aux matérias."));
+  add(o.materia_addict&&(o.no_magic||o.no_materia||o.banned_materia.includes("Fire")),"Wacky Modes",msg("Materia Addict nécessite Fire et la magie."));
+  add(o.free_sense&&o.banned_materia.includes("Sense"),"Matérias",msg("Free Sense requiert Sense."));
+  add((o.enemy_skills||o.skill_locations)&&o.banned_materia.includes("Enemy Skill"),"Matérias",msg("Les techniques ennemies requièrent Enemy Skill."));
+  add(o.summons&&(o.no_summons||C.summons.filter(m=>!o.banned_materia.includes(m)).length<2),"Matérias",msg("Il faut deux invocations disponibles pour les mélanger."));
+  add(o.pacifist&&(o.reward!=="Victory"||o.minigames==="Required"||goals.some(k=>C.goals[k].combat||k==="heart"||k==="hybrid"&&o.hybrid_bosses||k==="checks"&&o.all_checks)),"Victoire",msg("Pacifist exige une fin directe sans combats obligatoires."));
+  add(goals.includes("hybrid")&&!(o.hybrid_roster||o.hybrid_checks||o.hybrid_bosses),"Victoire",msg("Hybrid nécessite au moins un quota."));
+  add(goals.includes("games")&&o.minigames==="None"||goals.includes("rumors")&&!o.rumors,"Exploration",msg("Une activité requise par un objectif est désactivée."));
+  add(o.progressive_vehicles&&C.vehicles.some(k=>o.inventory[k]),"Butin",msg("Véhicules progressifs et véhicule de départ sont incompatibles."));
+  add(o.inventory["Black Materia"],"Butin",msg("La Matéria noire doit être obtenue en jeu."));
+  add(C.materia.some(k=>o.inventory[k]&&(o.no_materia||o.banned_materia.includes(k)||o.no_summons&&[...C.summons,"W-Summon","Master Summon"].includes(k))),"Butin",msg("Une matéria de départ est interdite."));
+  add(o.include.some(k=>o.exclude.includes(k))||!areas.length,"Exploration",msg("Vérifie les inclusions et exclusions de régions."));
+  add(!o.random_start&&o.start_area!=="Highwind"&&!areas.includes(o.start_area),"Exploration",msg("La région de départ est exclue."));
+  add(o.reward==="Black Materia"&&!areas.includes("crater")||goals.some(k=>!areas.includes(C.goals[k].area)),"Exploration",msg("Un lieu de validation ou la région finale est exclu."));
   const events={safe:"nibel",piano:"nibel",dig:"bone",password:"tower",rocket_code:"rocket",date:"saucer",battle_square:"saucer",fort_rewards:"fort"};
-  for(const [name,area] of entries(events)) add(o[name]&&!areas.includes(area),"Exploration","La région de "+C.fields[name].label+" est exclue.");
-  add(o.zack_prayer&&(!areas.includes("mount")||!o.legends&&(!areas.includes("altar")||!areas.includes("church"))),"Victoire","Prière de Zack sans les lieux requis.");
-  add(o.zack_prayer&&!o.legends&&o.excluded_characters.includes("Aerith"),"Équipe","La prière commune nécessite Aerith.");
-  add(o.exclude_checks.some(k=>!activeChecks(o,true).some(c=>c.id===k)),"Exploration","Un check exclu est déjà désactivé par tes réglages.");
+  for(const [name,area] of entries(events)) add(o[name]&&!areas.includes(area),"Exploration",msg("La région de ")+C.fields[name].label+msg(" est exclue."));
+  add(o.zack_prayer&&(!areas.includes("mount")||!o.legends&&(!areas.includes("altar")||!areas.includes("church"))),"Victoire",msg("Prière de Zack sans les lieux requis."));
+  add(o.zack_prayer&&!o.legends&&o.excluded_characters.includes("Aerith"),"Équipe",msg("La prière commune nécessite Aerith."));
+  add(o.exclude_checks.some(k=>!activeChecks(o,true).some(c=>c.id===k)),"Exploration",msg("Un check exclu est déjà désactivé par tes réglages."));
   return warnings;
 }
 
@@ -240,7 +241,7 @@ async function stream(seed,name) {
     return (x^(x>>>18))>>>0;
   }
   function below(n) {
-    assert(n>0,"Aucun élément disponible pour le tirage.");
+    assert(n>0,msg("Aucun élément disponible pour le tirage."));
     let x;
     do x=next()>>>Math.clz32(n); while(x>=n);
     return x;
@@ -279,11 +280,11 @@ async function resolve(seed,o) {
       o[k]=unbox(k,keys(w[k]).sort().find(name=>(draw-=w[k][name])<0));
     }
   }
-  assert(o.boss_box+o.monster_box<=100,"La somme des pièges dépasse 100 % des coffres.");
-  assert(!o.goals.includes("heart")||o.goals.length===1&&!o.random_goals,"Heart of the Crater est un objectif exclusif.");
+  assert(o.boss_box+o.monster_box<=100,msg("La somme des pièges dépasse 100 % des coffres."));
+  assert(!o.goals.includes("heart")||o.goals.length===1&&!o.random_goals,msg("Heart of the Crater est un objectif exclusif."));
   derive(o);
   if(o.random_goals) {
-    assert(o.goal_count<=o.goals.length,"Pas assez d’objectifs pour le tirage.");
+    assert(o.goal_count<=o.goals.length,msg("Pas assez d’objectifs pour le tirage."));
     const choice=(await stream(seed,"goals")).sample(o.goals,o.goal_count);
     o.goals=keys(C.goals).filter(x=>choice.includes(x));
   }
@@ -297,7 +298,7 @@ async function routeMap(o,digest) {
   if(o.keep_final) fixed.add("crater");
   const map={...o.plando.entrances};
   assert(keys(map).every(k=>areas.includes(k)&&areas.includes(map[k])&&!fixed.has(k)&&!fixed.has(map[k]))&&
-    new Set(Object.values(map)).size===keys(map).length,"Vérifie les entrées du plando.");
+    new Set(Object.values(map)).size===keys(map).length,msg("Vérifie les entrées du plando."));
   const group=k=>{
     const a=C.areas[k],town=a.shop!==null;
     if(shuffle==="Towns"&&!town||shuffle==="Dungeons"&&town) return "fixed-"+k;
@@ -315,7 +316,7 @@ async function routeMap(o,digest) {
   }
   for(const [g,list] of pools) {
     const slots=list.filter(k=>!map[k]), remain=list.filter(k=>!Object.values(map).includes(k));
-    assert(slots.length===remain.length,"Le plando ne respecte pas les groupes d’entrées.");
+    assert(slots.length===remain.length,msg("Le plando ne respecte pas les groupes d’entrées."));
     (await stream(digest,"route/"+g)).shuffle(remain);
     slots.forEach((k,i)=>map[k]=remain[i]);
   }
@@ -323,7 +324,7 @@ async function routeMap(o,digest) {
     const options=areas.filter(k=>!fixed.has(k)&&!o.plando.entrances?.[k]), swaps=[];
     for(const x of options) for(const y of options)
       if(!C.areas[x].needs.length&&C.areas[map[y]].level===1&&group(x)===group(y)) swaps.push([x,y]);
-    assert(swaps.length,"Aucune escale de départ sûre dans ces groupes.");
+    assert(swaps.length,msg("Aucune escale de départ sûre dans ces groupes."));
     const [x,y]=(await stream(digest,"safe")).choice(swaps);
     [map[x],map[y]]=[map[y],map[x]];
   }
@@ -353,9 +354,9 @@ export async function simulate(seed,settings) {
   const checks=activeChecks(o), routes=await routeMap(o,digest);
   const owned=new Set([...party,...keys(o.inventory)]);
   const opened=routes.filter(r=>r.shortcut||r.needs.every(k=>owned.has(k))).map(r=>r.target);
-  assert(checks.length&&opened.length,"Il faut au moins un check et une escale accessible.");
+  assert(checks.length&&opened.length,msg("Il faut au moins un check et une escale accessible."));
   const start=o.random_start?(await stream(digest,"landing")).choice(opened):o.start_area;
-  assert(start==="Highwind"||opened.includes(start),"Il manque une clé pour le point de départ.");
+  assert(start==="Highwind"||opened.includes(start),msg("Il manque une clé pour le point de départ."));
   const total=checks.length;
   const goals=build(o.goals.map(g=>[g,g==="hybrid"?
     build(["roster","checks","bosses"].filter(k=>o["hybrid_"+k]).map(k=>[k,o["hybrid_"+k]])):
@@ -367,4 +368,3 @@ export async function simulate(seed,settings) {
     trackers:build(["map_tracker","character_tracker","boss_tracker","minimap"].map(k=>[k,o[k]]))};
   return result;
 }
-

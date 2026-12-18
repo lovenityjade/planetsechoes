@@ -40,6 +40,7 @@ def tab(tmp_path):
                 p.on("pageerror",lambda e:errors.append(str(e)))
                 p.add_init_script("delete window.showSaveFilePicker")
                 p.goto(url)
+                p.locator("#alpha-continue").click()
                 p.wait_for_selector("#validation.good")
                 yield p,url
                 browser.close()
@@ -92,6 +93,31 @@ def test_compare_edited_preset_and_import(tab):
     assert count.inner_text()=="1"
     p.locator("#validation.good").wait_for()
     assert p.locator("#hash").inner_text()==generate("Jade",settings).seal
+
+@browser
+def test_autosave_and_rescue_guide(tab):
+    p,_=tab
+    def settings(name):p.locator(f'[data-section="{name}"]').click()
+    def auto(on,locked=False):
+        settings("Confort")
+        button=p.locator("#field-auto_save button")
+        assert button.get_attribute("aria-checked")==str(on).lower()
+        assert button.is_disabled()==locked
+    auto(True)
+    for key in ("ironman","no_saving"):
+        settings("Défis")
+        p.locator("#field-"+key+" button").click()
+        auto(False,True)
+        settings("Défis")
+        p.locator("#field-"+key+" button").click()
+        auto(True)
+    p.locator("#field-auto_save button").click()
+    auto(False)
+    p.locator("#validation.good").wait_for()
+    p.locator('[data-page="guide"]').click()
+    article=p.locator("#guide").inner_text()
+    assert "Triangle → Echoes → Rescue" in article and "carte 1, fichier 15" in article
+    assert "Carré → Crew quarters" not in article
 
 @browser
 def test_sections_and_storage(tab, tmp_path):
@@ -206,6 +232,7 @@ def test_duckstation_bridge(tab,tmp_path):
         thread.start()
         try:
             p.goto(f"http://127.0.0.1:{bridge.server_port}/ff7pe/tracker.html")
+            p.locator("#alpha-continue").click()
             p.set_input_files("#source",[folder/"maps.json",folder/"tracker.json"])
             p.locator(".map-stage img").wait_for(timeout=14000)
             assert p.locator("#id").inner_text()==report["hash"]
@@ -408,3 +435,51 @@ def test_race_map_reveals_only_seen_routes_and_hides_guest(tab):
     assert p.locator("#locations [data-area^='?']").count()==0
     p.locator("#disconnect").click()
     assert p.locator("#locations [data-area^='?']").count()==41
+
+@browser
+def test_public_alpha_and_language(tab):
+    p,url=tab
+    p.route("**/ff7pe/api/**",lambda route:route.fulfill(status=404))
+    p.evaluate("sessionStorage.clear()")
+    p.goto(url)
+    p.locator("#alpha[open]").wait_for()
+    assert "Alpha publique" in p.locator("#alpha").inner_text()
+    assert p.locator("#alpha a").first.get_attribute("href").endswith("issues/new?template=bug_report.yml")
+    assert p.locator("#alpha a").last.get_attribute("href")=="https://discord.gg/wew3qaqPbB"
+    p.locator("#validation.good").wait_for()
+    before=p.locator("#hash").inner_text()
+    p.locator("#alpha .language").click()
+    p.locator("html[lang=en] #alpha[open]").wait_for()
+    assert "Public alpha" in p.locator("#alpha").inner_text()
+    p.locator("#alpha-continue").click()
+    p.locator("#validation.good").wait_for()
+    assert p.locator("#hash").inner_text()==before
+    assert p.locator("#create").inner_text()=="Export tournament"
+    assert "out of" in p.locator(".mission-lead").inner_text()
+    assert p.locator("#music").get_attribute("aria-pressed")=="false"
+    p.locator('[data-section="Victoire"]').click()
+    assert "Required reports" in p.locator("#sheet").inner_text()
+    assert "Bring the shards" in p.locator("#sheet").inner_text()
+    p.locator('[data-page="guide"]').click()
+    assert "If you get stuck" in p.locator("#guide").inner_text()
+    p.goto(url+"tracker.html")
+    p.locator("html[lang=en] #token-tabs button").first.wait_for()
+    assert not p.locator("#alpha").is_visible()
+    p.locator("#report-bug").click()
+    assert "Report a bug" in p.locator("#alpha").inner_text()
+    p.keyboard.press("Escape")
+    p.locator(".topnav .language").click()
+    p.locator('html[lang="fr-CA"] #connect').wait_for()
+    assert p.locator("#connect").inner_text()=="Relier l’émulateur"
+
+@browser
+def test_english_catalogue(tab):
+    p,url=tab
+    p.goto(url+"?lang=en")
+    p.locator("#validation.good").wait_for()
+    stats=p.evaluate("""async () => {
+        const {C}=await import('./catalog.js');
+        return [Object.values(C.fields).filter(f=>f.help && !/[éèàê]/.test(f.help)).length,
+                Object.values(C.goals).filter(g=>g.name===g.fr && g.desc).length];
+    }""")
+    assert stats==[195,25]

@@ -345,3 +345,23 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
 .diff-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid #bedcff45}
 .diff-row small,.diff-row span{display:block;overflow-wrap:anywhere}
 .diff-row small{color:var(--muted)}
+
+/* The alpha notice is independent of music consent and private downloads. */
+.alpha {width:min(560px,94%);line-height:1.4}
+.alpha p{margin:0}
+.alpha .caution{padding:10px 14px;border-left:3px solid #ffdb82;background:#0209327a;color:#ffedbc}
+.alpha .bug-help p{margin-top:5px}
+.alpha .buttons{gap:18px}
+.alpha .buttons a{color:var(--aqua);text-decoration:underline;text-underline-offset:4px}
+.alpha .buttons .primary{margin-left:auto}
+.tools,.atlas .topnav{flex-wrap:wrap;justify-content:flex-end}
+.language{color:var(--aqua)}
+@media(max-width:950px){
+ .tools,.atlas .topnav{justify-content:center;gap:8px 15px}
+}
+@media(max-width:530px){
+ .tools .edition{display:none}
+ .tools,.atlas .topnav{gap:6px 12px;font-size:.84rem}
+ .alpha .buttons{justify-content:space-around;gap:12px}
+ .alpha .buttons .primary{width:100%}
+}

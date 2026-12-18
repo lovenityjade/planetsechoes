@@ -1,0 +1,47 @@
+name: Bug report / Signaler un bug
+description: Report a crash, softlock, website or tracker issue. / Décrire un problème de jeu ou du site.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Never post game images, BIOS files, saves, private links, logs containing secrets or race settings.
+        **Ce rapport est public.** Ne joins aucun disque, BIOS, sauvegarde, lien privé, journal confidentiel ou réglage de course.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area / Composante
+      options:
+        - Game / Jeu
+        - Softlock / Blocage
+        - Generator / Générateur
+        - Tracker
+        - Website / Site
+        - Other / Autre
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and seed hash if available / Version et hash si disponible
+      placeholder: "0.2.0 · 2B4D1CBA"
+  - type: input
+    id: platform
+    attributes:
+      label: Platform, emulator or browser and version / Plateforme, émulateur ou navigateur et version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / Étapes à reproduire
+      description: Include the location or screen. / Précise la zone ou l’écran.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / Résultats attendu et obtenu
+      description: If stuck, did Triangle → Echoes → Rescue help? / En cas de blocage, Rescue a-t-il fonctionné ?
+    validations:
+      required: true

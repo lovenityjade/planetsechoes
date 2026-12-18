@@ -1,9 +1,10 @@
+import { msg } from "./locale.js";
 import { $, modal, help, button, actions, close, notify, run } from "./site.js";
 import { readScore } from "./score.js";
 
 let disc,ctx,node,ready,consent=false,enabled=false,mute=false,round=0;
 function refresh() {
-  $("#music").textContent=enabled?"♪ Couper":mute?"♪ Reprendre":"♪ Musique";
+  $("#music").textContent=enabled?msg("♪ Couper"):mute?msg("♪ Reprendre"):msg("♪ Musique");
   $("#music").setAttribute("aria-pressed",String(enabled));
 }
 async function start() {
@@ -17,7 +18,7 @@ async function start() {
     if(seq!==round||!disc||mute)return;
     node=new AudioWorkletNode(ctx,"pe-theme",{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],
       processorOptions:{score}});
-    node.onprocessorerror=()=>{enabled=false;refresh();notify("Erreur de lecture du thème.",true);};
+    node.onprocessorerror=()=>{enabled=false;refresh();notify(msg("Erreur de lecture du thème."),true);};
     node.connect(ctx.destination);
   } else await ctx.resume();
   node.port.postMessage(.48);enabled=true;refresh();
@@ -45,7 +46,6 @@ export function chooseMusic() {
     return;
   }
   if(disc){mute=false;run(start)();return;}
-  modal("Main Theme",help("Choisis un de tes trois disques PS1 US pour écouter le thème de la carte du monde. Les instruments et la partition sont lus localement. Le lecteur reproduit la spatialisation et la réverbération de façon approximative."),
-    actions(button("Plus tard",close),button("Choisir une piste BIN",()=>{close();$("#skin-file").click();},"primary")));
+  modal("Main Theme",help(msg("Choisis un de tes trois disques PS1 US pour écouter le thème de la carte du monde. Les instruments et la partition sont lus localement. Le lecteur reproduit la spatialisation et la réverbération de façon approximative.")),
+    actions(button(msg("Plus tard"),close),button(msg("Choisir une piste BIN"),()=>{close();$("#skin-file").click();},"primary")));
 }
-

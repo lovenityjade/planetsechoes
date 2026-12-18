@@ -1,3 +1,4 @@
+import { msg } from "./locale.js";
 import { C } from "./catalog.js";
 import { assert } from "./seed.js";
 
@@ -9,12 +10,12 @@ const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,"0")).join("").toUpperCas
 const setBits=(save,flags)=>new Set(Object.entries(flags).filter(([,p])=>save[p[0]]&(1<<p[1])).map(([k])=>k));
 function parseSave(save,manifest) {
   const view=new DataView(save.buffer,save.byteOffset,save.byteLength),abi=manifest.abi;
-  assert(abi&&abi.base===0x8009c6e4&&abi.seal===0xd74,"Importe le tracker.json de cette partie pour activer la connexion.");
-  assert(hex(save.subarray(abi.seal,abi.seal+6))==="5045"+manifest.hash,"Le hash de la partie en cours diffère du tracker.");
+  assert(abi&&abi.base===0x8009c6e4&&abi.seal===0xd74,msg("Importe le tracker.json de cette partie pour activer la connexion."));
+  assert(hex(save.subarray(abi.seal,abi.seal+6))==="5045"+manifest.hash,msg("Le hash de la partie en cours diffère du tracker."));
   const team=Array.from(save.subarray(0x4f8,0x4fb)).filter(x=>x!==255);
   // The flashback slot can be active, even alone. Hidden recruits do not
   // appear in the companion, but they still have a valid live save.
-  assert(team.length && team.every(i=>i<9||i===10),"En attente d’une équipe valide.");
+  assert(team.length && team.every(i=>i<9||i===10),msg("En attente d’une équipe valide."));
   const visited=setBits(save,abi.areas),arrivals={};
   if(manifest.discover){
     const regions=Object.keys(C.areas);
@@ -22,7 +23,7 @@ function parseSave(save,manifest) {
       if(!visited.has(area))continue;
       const key=regions[save[i<21?0xeac+i:0xe90+i-21]-1];
       assert(key&&manifest.routes.some(r=>r.origin===key)&&!Object.hasOwn(arrivals,key),
-        "La liste des routes visitées est incomplète.");
+        msg("La liste des routes visitées est incomplète."));
       arrivals[key]=area;
     }
   }
@@ -48,11 +49,11 @@ export function readFrame(text,manifest) {
     for(const [offset,n] of ranges) {save.set(bytes.subarray(p,p+n),offset);p+=n;}
     return parseSave(save,manifest);
   }
-  throw Error("En attente du relevé. Active Web tracker dans Options, puis ferme les menus.");
+  throw Error(msg("En attente du relevé. Active Web tracker dans Echoes, puis ferme les menus."));
 }
 
 export function cardSlots(bytes,manifest) {
-  assert(bytes.length===131072&&bytes[0]===77&&bytes[1]===67,"Choisis une carte mémoire PS1 brute de 128 Kio.");
+  assert(bytes.length===131072&&bytes[0]===77&&bytes[1]===67,msg("Choisis une carte mémoire PS1 brute de 128 Kio."));
   const seal=codes("5045"+manifest.hash),found=[];
   for(let block=1;block<16;block++) {
     if(bytes[block*128]!==0x51)continue;
@@ -64,7 +65,7 @@ export function cardSlots(bytes,manifest) {
       found.push({block,data});break;
     }
   }
-  assert(found.length,"Aucune sauvegarde de cette seed sur cette carte.");
+  assert(found.length,msg("Aucune sauvegarde de cette seed sur cette carte."));
   return found;
 }
 
@@ -84,7 +85,7 @@ export function observe(read,manifest,onState,onError) {
     try {
       const record=await read();
       if(closed)return;
-      if(!record.frame)throw Error("En attente du prochain relevé…");
+      if(!record.frame)throw Error(msg("En attente du prochain relevé…"));
       const data=readFrame(record.frame,manifest);
       const stale=Date.now()-record.time>8000;
       if(stamp!==record.time||stale)onState(data,stale);
@@ -95,4 +96,3 @@ export function observe(read,manifest,onState,onError) {
   sample();
   return ()=>{closed=true;clearTimeout(timer);};
 }
-
