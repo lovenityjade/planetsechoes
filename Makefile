@@ -20,6 +20,11 @@ test: native
 	$(PYTHON) tracker/test_tracker.py
 audit: .tmp/libsector.so
 	$(PYTHON) -m psx.audit .tmp/pristine/ff7-?.bin > .tmp/audit.json
+.PHONY: probe
+probe: .tmp/libretro/probe.so
+.tmp/libretro/probe.so: tests/retro_probe.c .tmp/libretro/libretro.h
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -shared -fPIC -I.tmp/libretro $< -o $@.building
+	mv $@.building $@
 .PHONY: native
 native: .tmp/libsector.so
 	$(PYTHON) -m psx.native

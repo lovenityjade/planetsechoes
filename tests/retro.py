@@ -10,8 +10,11 @@ from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
 KEYS=("Cross","Square","Select","Start","Up","Down","Left","Right","Circle","Triangle","L1","R1","L2","R2")
 class Probe:
-    def __init__(self,folder,profile):
+    def __init__(self,folder,profile,card=None):
         if not re.fullmatch("[a-zA-Z0-9_-]+",profile):raise ValueError("Invalid profile name")
+        previous=card.read_bytes() if card else None
+        if previous is not None and (len(previous)!=131072 or previous[:2]!=b"MC"):
+            raise ValueError("Expected a single raw PS1 memory card")
         self.out=ROOT/".tmp"/"retro"/profile
         self.out.mkdir(mode=0o700,parents=True)
         self.captures=self.out/"captures"
@@ -37,7 +40,30 @@ class Probe:
         self.api.play.restype=None
         self.content=[os.fsencode(p) for p in (self.out/"bios",self.out/"save",cue)]
         if not self.api.start_game(*self.content):raise RuntimeError("Core could not load CUE")
+        # Libretro delegates the first PS1 memory card to the frontend.
+        # Keep the complete, unedited block in this fresh profile. Only the
+        # save peripheral may be restored, and only before the very first frame.
+        self.core.retro_get_memory_size.argtypes=[ct.c_uint]
+        self.core.retro_get_memory_size.restype=ct.c_size_t
+        self.core.retro_get_memory_data.argtypes=[ct.c_uint]
+        self.core.retro_get_memory_data.restype=ct.c_void_p
+        if previous is not None:
+            address=self._card()
+            if not address:raise RuntimeError("Core does not expose a card")
+            ct.memmove(address,previous,len(previous))
         self.frame=0
+    def _card(self):
+        save_ram=0
+        if self.core.retro_get_memory_size(save_ram)==131072:
+            return self.core.retro_get_memory_data(save_ram)
+    def save_card(self):
+        address=self._card()
+        if address:
+            data=ct.string_at(address,131072)
+            if data[:2]==b"MC":
+                path=self.out/"save"/"card.mcd"
+                path.with_suffix(".writing").write_bytes(data)
+                path.with_suffix(".writing").replace(path)
     def memory(self,address,n):
         b=ct.create_string_buffer(n)
         if not self.api.peek(b,address,n):raise RuntimeError("Core does not expose PS1 RAM")
@@ -76,13 +102,15 @@ class Probe:
                 self.run(int(ticks),key)
             else:self.press(step)
     def close(self):
-        self.api.stop_game()
+        try:self.save_card()
+        finally:self.api.stop_game()
 if __name__=="__main__":
     args=argparse.ArgumentParser()
     args.add_argument("folder",type=Path)
     args.add_argument("profile")
     args.add_argument("steps",nargs="*")
+    args.add_argument("--card",type=Path)
     a=args.parse_args()
-    p=Probe(a.folder,a.profile)
+    p=Probe(a.folder,a.profile,a.card)
     try:p.steps(a.steps)
     finally:p.close()

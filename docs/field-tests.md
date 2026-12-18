@@ -1,0 +1,32 @@
+# Playable disc tests
+
+These private tests boot the generated CUE using a North American PS1 BIOS. The test driver chooses buttons using the seed, the original walkmesh and read-only game state. The player must reach actual entrances, face each actor, collect rewards, and report to the correct NPC. The driver can lose a fight. A successful build or solver result alone cannot produce a passing gameplay result.
+
+## Preparation
+
+Keep the three personal tracks under `.tmp/pristine/ff7-1.bin` through `ff7-3.bin`. Provide a personal BIOS at `.tmp/duck/scph5501.bin` or set `PS1_BIOS`. Use the project virtual environment. For PCSX-ReARMed, place the corresponding libretro C header at `.tmp/libretro/libretro.h` and set `PE_CORE` to the installed software core. DuckStation uses `DUCKSTATION` or `.tmp/duck/DuckStation.AppImage`, Xvfb and a fresh profile. Each run needs a new name. Disc data, screenshots, logs, BIOS files and cards stay private.
+
+```sh
+make setup native probe
+export PATH="$PWD/.tmp/venv/bin:$PATH" PYTHONPATH=.
+export TMPDIR="$PWD/.tmp" XDG_CACHE_HOME="$PWD/.tmp/cache"
+export PE_CORE="$HOME/.config/retroarch/cores/pcsx_rearmed_libretro.so"
+python tests/trials.py run 10 heart all
+python tests/duck_walk.py .tmp/trial/run10 sprint-01 --witness
+python tests/reboot.py .tmp/trial/run10 card-01
+python tests/traverse.py .tmp/trial/runheart crater-01 --witness --train 88 --summon
+python tests/traverse.py .tmp/trial/runall completion-01
+```
+
+`tests/trials.py` creates a new folder for each requested case. Two-digit cases use the difficulty index from 0 to 4 followed by the length index from 0 to 3, in website order. The `presets` argument builds all twenty fixed examples and takes about 17 GB of local storage. The `heart` and `all` cases are deliberately accelerated functional tests with high starting levels and reduced enemy HP. They test the exclusive Heart of the Crater and all 24 compatible objectives respectively.
+
+## Interpreting a run
+
+- `--witness` follows the generator's proposed path with physical movement. Optional minigames are skipped. Race mode intentionally has no private route.
+- `--train N` first collects available equipment and recruits, then plays ordinary battles in the crew quarters until the leader reaches level N. It never edits levels or inventory. This can take hundreds of battles. It is a stress test, so its in-game timer cannot predict a human finish time.
+- `--summon` seeks actual materia in the seed and uses the retail Materia menu before challenging difficult opponents. The controller only covers a subset of possible combat strategies.
+- Without `--witness`, the driver attempts every enabled check in the full qualification case. A `--limit` stop is partial and does not count as a win.
+- A complete run requires the game's victory and credits flags, the correct number of approvals, matching check bits and final percentage. Test output includes the seed seal, team, counters and in-game time. DuckStation's frame counts are estimates. Its F1 snapshots supply read-only observations and are never restored by the walking driver.
+- `tests/reboot.py` uses two independent emulator processes and checks the memory card after hearing one rumor, equipping materia, switching Auto Save off and on, and practicing aboard the Highwind. To restart a private playthrough from its most recent file 15, pass `--witness --card .tmp/retro/PROFILE/save/card.mcd` to `tests/traverse.py` in a fresh profile. Only the complete raw memory card is passed to the frontend before boot. The game loads it through Continue.
+
+These are emulator tests. Physical PS1, PS2, PS3 and Vita compatibility still needs hardware testing.

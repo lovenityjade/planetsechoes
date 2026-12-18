@@ -26,12 +26,21 @@ def read_state(path):
 def snapshot(pad,profile):
     save=profile/"duckstation/savestates/savestate_1.sav"
     prev=save.stat().st_mtime_ns if save.exists() else 0
-    pad("F1:.038")
-    for _ in range(35):
-        if save.exists() and save.stat().st_mtime_ns!=prev:
-            try:return read_state(save)
-            except (zstd.ZstdError,ValueError,IndexError):pass
-        time.sleep(.1)
+    # DuckStation declines F1 during a card write. A single write logs
+    # 128 sectors, enough to push the refusal out of a small log tail.
+    log=profile/"run.log"
+    for attempt in range(3):
+        start=log.stat().st_size if log.is_file() else 0
+        pad("F1:.038")
+        for _ in range(35):
+            if save.exists() and save.stat().st_mtime_ns!=prev:
+                try:return read_state(save)
+                except (zstd.ZstdError,ValueError,IndexError):pass
+            time.sleep(.1)
+        if not log.is_file():break
+        with log.open("rb") as stream:
+            stream.seek(start)
+            if b"Cannot save state while memory card is being saved" not in stream.read():break
     raise RuntimeError("Could not read new state in "+str(profile))
 
 def inspect(r,boss,index):

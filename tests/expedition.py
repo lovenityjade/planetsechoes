@@ -79,6 +79,8 @@ class Expedition:
         self.log("complete",time=[self.word(st.TIMER),*self.event[190:192]],percent=hundredths/100,
                  total=n,team=list(self.party),seal=p.seal)
 
+    @property
+    def event_data(self):return self.event
     def key(self,k="Circle"):
         self.pad(k+(":.055" if k=="Square" else ":.034"))
         if k!="Down":time.sleep(.13*self.speed)

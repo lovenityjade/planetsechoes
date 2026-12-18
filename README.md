@@ -23,7 +23,7 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 ## Development
 
-Use an isolated Linux workspace with a C compiler and Python 3.14. Run `make setup native`, then `make test`. Build web metadata with `make web`. Chromium tests use `make test-web` after installing the browser with Playwright in the workspace. The extra environment switches `PE_RETAIL=1` and `PE_DUCK=1` enable private media and emulator tests respectively. Tests requiring real game data skip cleanly in a public checkout.
+Use an isolated Linux workspace with a C compiler and Python 3.14. Run `make setup native`, then `make test`. Build web metadata with `make web`. Chromium tests use `make test-web` after installing the browser with Playwright in the workspace. For private playthroughs and memory card reboots, see the [player disc tests](docs/field-tests.md). The extra environment switches `PE_RETAIL=1` and `PE_DUCK=1` enable private media and emulator tests respectively. Tests requiring real game data skip cleanly in a public checkout.
 
 Use `.tmp/venv/bin/python -m psx.build --help` for the single-disc CLI and `.tmp/venv/bin/python -m psx.qualify --extended .tmp/pristine/ff7-?.bin` for the matrix of disc builds. Keep all working files under the ignored `.tmp/` directory, separate from `web/`.
 

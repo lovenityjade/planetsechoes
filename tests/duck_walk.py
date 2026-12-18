@@ -1,0 +1,88 @@
+"""Exercise player movement through DuckStation on a private X server.
+
+Use the ordinary keyboard-to-pad bindings. A fresh F1 snapshot gives
+read-only feedback after each command. Nothing is injected or restored.
+The frame numbers here are estimates from the configured speed.
+"""
+import argparse,json,re,time
+from pathlib import Path
+from duck import ROOT,launch
+from gauntlet import snapshot
+from overland import Walk,shards,survey
+from engine.plan import generate
+from engine.settings import parse_envelope
+from psx.disc import Disc
+
+class DuckPad:
+    def __init__(self,pad,profile,speed):
+        self.pad=pad
+        self.path=profile
+        self.ram=None
+        self.fps=60*speed
+        self.frame=0
+    def memory(self,a,n):
+        if self.ram is None:
+            self.ram=snapshot(self.pad,self.path)
+        return bytes(self.ram[a:a+n])
+    def run(self,frames,key=""):
+        if key:self.pad(f"{key}:{max(.011,frames/self.fps):.5f}")
+        else:time.sleep(frames/self.fps)
+        self.frame+=frames
+        self.ram=None
+    def press(self,key="Circle",delay=27):
+        self.run(7,key)
+        self.run(delay)
+    def shot(self,name):self.pad("@"+name)
+    def steps(self,seq):
+        if seq[0]=="1200":
+            self.run(2270)
+            self.press("Start",900)
+            self.shot("title")
+            self.press("Up",100)
+            self.press("Circle",1650)
+            return
+        for s in seq:
+            if s.isdigit():self.run(int(s))
+            elif s.startswith("@"):self.shot(s[1:])
+            elif s.startswith("d"):
+                for _ in range(int(s[1:])):self.press("Down",15)
+                self.press()
+            else:self.press(s)
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("folder",type=Path)
+    ap.add_argument("profile")
+    ap.add_argument("--speed",type=float,default=4)
+    ap.add_argument("--walk-out",action="store_true")
+    ap.add_argument("--collect",action="store_true")
+    ap.add_argument("--witness",action="store_true")
+    ap.add_argument("--limit",type=int,default=0)
+    ap.add_argument("--train",type=int,default=0)
+    ap.add_argument("--summon",action="store_true")
+    ap.add_argument("--survey",help="all or comma-separated area keys")
+    ap.add_argument("--approach",action="store_true")
+    args=ap.parse_args()
+    if not re.fullmatch("[A-Za-z0-9_-]+",args.profile):ap.error("Invalid profile")
+    profile=ROOT/".tmp"/"duck"/args.profile
+    if profile.exists():raise FileExistsError(profile)
+    base=args.folder.resolve()
+    if json.loads((base/"disc.json").read_text()).get("debug_navigation"):
+        raise ValueError("Expected player build")
+    plan=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
+    with Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:
+        with launch(next(base.glob("*.cue")),slug=args.profile,speed=args.speed) as command:
+            core=DuckPad(command,profile,args.speed)
+            w=Walk(core,plan,disc,True)
+            try:
+                if args.collect or args.witness:
+                    from traverse import Journey
+                    route=Journey(core,plan,disc,True)
+                    if args.witness:route.witness(args.train,summon=args.summon)
+                    else:route.run(args.limit)
+                elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach)
+                else:shards(w,rescue=not args.walk_out)
+            except Exception:
+                core.shot("stopped")
+                raise
+if __name__=="__main__":main()

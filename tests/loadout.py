@@ -22,10 +22,11 @@ def inventory(r):
 
 def candidates(game):
     owned=set(game.plan.party)|set(game.plan.o["inventory"])
+    done=game.done
     for i,c in enumerate(game.plan.checks):
-        if game.done>>i&1:grant(owned,game.plan.rewards[c.id].name)
+        if done>>i&1:grant(owned,game.plan.rewards[c.id].name)
     return [(i,c,game.plan.rewards[c.id].name) for i,c in enumerate(game.plan.checks)
-            if not game.done>>i&1 and c.id not in game.plan.traps and
+            if not done>>i&1 and c.id not in game.plan.traps and
             c.kind in ("ground","chest","recruit","npc") and
             can_collect(game.plan.o,c,owned,game.plan.routes)]
 
@@ -54,7 +55,7 @@ def provision(game):
     found=candidates(game)
     choices=[]
     if p.o["equipment"]=="Progressive" or p.o["progressive_items"]:
-        choices=[i for i,c,v in found if v=="Progressive Gear"][:max(0,16-game.event[181])]
+        choices=[i for i,c,v in found if v=="Progressive Gear"][:max(0,16-game.event_data[181])]
     else:
         for order in [PRIORITY[h] for h in party]+[ARMOR,EXTRA]:
             pool=sorted((order.index(ALL_ITEMS[v]),i) for i,c,v in found if ALL_ITEMS.get(v) in order)
@@ -64,7 +65,11 @@ def provision(game):
 
 def equip(game):
     game.deck()
-    def snap():return snapshot(game.pad,game.profile)
+    use_equipment(lambda:snapshot(game.pad,game.profile),game.key,game.pick,
+                  lambda name:game.pad("@"+name),game.log,time.sleep)
+
+def use_equipment(snap,key,pick,shot,log,delay):
+    """Read the real inventory, then change gear using the normal Equip menu."""
     r=snap()
     party=[h for h in r[0x9cbdc:0x9cbdf] if h<9]
     if not party:raise ValueError("No active crew")
@@ -73,14 +78,14 @@ def equip(game):
         value=r[rec(h)+28+n]
         return (128,256,288)[n]+value if value!=255 else -1
     for position,h in enumerate(party):
-        game.key("Triangle")
-        time.sleep(1.3)
-        game.pick(3)
-        game.pick(position)
-        time.sleep(.8)
-        game.pad("@equip-"+str(h))
+        key("Triangle")
+        delay(1.3)
+        pick(3)
+        pick(position)
+        delay(.8)
+        shot("equip-"+str(h))
         for n,rank in enumerate([PRIORITY[h],ARMOR,EXTRA]):
-            if n:game.key("Down")
+            if n:key("Down")
             if n==0:
                 starts=(128,160,144,190,176,215,229,242,201)
                 valid=range(starts[h],(144,176,160,201,190,229,242,255,215)[h])
@@ -88,15 +93,15 @@ def equip(game):
             options=[a for a,_qty in inventory(r) if a in valid]
             desired=next((i for i in rank if i in options or current(h,n)==i),None)
             if desired is None or desired==current(h,n):continue
-            game.key()
-            game.pad("@select-"+str(h)+"-"+str(n))
-            game.pick(options.index(desired))
-            time.sleep(.15)
+            key()
+            shot("select-"+str(h)+"-"+str(n))
+            pick(options.index(desired))
+            delay(.15)
             r=snap()
             if current(h,n)!=desired:
-                game.pad("@misfit-"+str(h)+"-"+str(n))
+                shot("misfit-"+str(h)+"-"+str(n))
                 raise RuntimeError(f"Equipment mismatch for {h}/{n} wanted {desired}, got {current(h,n)}, {options}")
-        game.log("equipped",hero=h,loadout=[current(h,n) for n in range(3)])
-        for _ in range(3):game.key("Cross")
-        time.sleep(.9)
-    game.pad("@geared")
+        log("equipped",hero=h,loadout=[current(h,n) for n in range(3)])
+        for _ in range(3):key("Cross")
+        delay(.9)
+    shot("geared")

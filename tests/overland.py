@@ -189,11 +189,24 @@ class Walk:
         base=0x74ea4+132*i
         radius=self.read(base+0x6e,"H")+self.read(0x74ea4+132*me+0x6c,"H")
         assert not self.read(base+0x5b)
+        others=[]
+        for n in range(9,self.read(0x9ac1c,"H")-int(self.plan.o["sephiroth"])):
+            other=0x74ea4+132*n
+            if n==i or self.read(other+0x5b):continue
+            limit=self.read(other+0x6e,"H")+self.read(0x74ea4+132*me+0x6c,"H")
+            others.append((self.entity(n),limit))
         def close():
             p=self.entity(me)
-            if dist(p,npc)>=radius-8 or abs(p[2]-npc[2])>=240:return False
-            angle=math.atan2(npc[0]-p[0],p[1]-npc[1])*128/math.pi
-            return abs((angle-self.read(0x74ea4+132*me+0x38)+128)%256-128)<26
+            if not 0<dist(p,npc)<radius-6 or abs(p[2]-npc[2])>=240:return False
+            direction=self.read(0x74ea4+132*me+0x38)
+            def error(q):
+                angle=math.atan2(q[0]-p[0],p[1]-q[1])*128/math.pi
+                return abs((angle-direction+128)%256-128)
+            diff=error(npc)
+            # Retail FieldEntityCheckTalk chooses the smallest angle among
+            # the actors in range. Leave a margin for the PSX lookup table.
+            return diff<36 and all(error(q)>diff+3 for q,r in others
+                       if dist(p,q)<r+4 and abs(p[2]-q[2])<256)
         self.move(npc,close,face=True)
         if not approach_only:self.press()
         self.event("nearby" if approach_only else "interact",actor=i)
