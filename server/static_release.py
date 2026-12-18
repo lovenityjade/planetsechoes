@@ -5,10 +5,11 @@ import os
 import re
 import sys
 
+from . import wasm
 from .app import WEB, ASSETS, ROOT
 from engine.export import TARGET, source
 
-def export(out:Path):
+def export(out:Path, *, browser=False):
     if TARGET.read_text(encoding="utf8")!=source():
         raise ValueError("Stale catalogue")
     if not out.resolve().is_relative_to(ROOT/".tmp"):
@@ -26,6 +27,12 @@ def export(out:Path):
                 raise ValueError("Do not embed game graphics")
         assets[name]=data
 
+    if browser:
+        if not wasm.installed():
+            raise ValueError("Build the WebAssembly runtime with make wasm first")
+        for name in sorted(wasm.FILES):
+            assets["wasm/"+name]=(wasm.RUNTIME/name).read_bytes()
+
     # Give the entire module graph a common cache key, including nested imports.
     digest=hashlib.sha256()
     for name,data in assets.items():
@@ -41,7 +48,7 @@ def export(out:Path):
     hashes=[]
     for name,data in assets.items():
         target=out/name
-        if name.endswith((".html",".js")):
+        if name in ASSETS and name.endswith((".html",".js")):
             data=reference.sub(versioned,data.decode("utf8")).encode("utf8")
         target.parent.mkdir(mode=0o755,parents=True,exist_ok=True)
         target.write_bytes(data)
@@ -51,5 +58,5 @@ def export(out:Path):
 
 if __name__=="__main__":
     os.umask(0o022)
-    sys.stdout.write(export(Path(sys.argv[1])))
+    sys.stdout.write(export(Path(sys.argv[1]),browser="--wasm" in sys.argv[2:]))
 

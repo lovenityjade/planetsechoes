@@ -7,6 +7,8 @@ from psx.native import MODULES,payload,OUT
 root=Path(".tmp/wasm")
 out=root/"runtime"
 pkg=root/"package"
+for notice in ("PYODIDE-LICENSE.txt","PYTHON-LICENSE.txt"):
+    shutil.copyfile(root/notice,out/notice)
 for name in ("pyodide.mjs","pyodide.asm.mjs","pyodide.asm.wasm","python_stdlib.zip","pyodide-lock.json"):
     shutil.copyfile(pkg/name,out/name)
 lock=json.loads((pkg/"pyodide-lock.json").read_bytes())

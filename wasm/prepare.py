@@ -22,6 +22,10 @@ def fetch(name,url,digest):
 
 
 version = "314.0.8"
+fetch("PYODIDE-LICENSE.txt", f"https://raw.githubusercontent.com/pyodide/pyodide/{version}/LICENSE",
+      "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5")
+fetch("PYTHON-LICENSE.txt", "https://raw.githubusercontent.com/python/cpython/v3.14.2/LICENSE",
+      "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231")
 pkg = fetch(f"pyodide-{version}.tgz",
     f"https://registry.npmjs.org/pyodide/-/pyodide-{version}.tgz",
     "9a52704e0ae5b07aaacb8e4fed9f1658e8024694a078695ea45ac79dee4cefcb")

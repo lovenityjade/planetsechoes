@@ -80,7 +80,7 @@ def prepare(payload):
 
 def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
     registry = Registry(base, **options)
-    browser_ready = not public and wasm.installed()
+    browser_ready = wasm.installed(Path("/srv/ff7pe/current/wasm").resolve()) if public else wasm.installed()
     admission = Admission()
     preparations = asyncio.Semaphore(4)
     @asynccontextmanager

@@ -1,12 +1,12 @@
 # P0 · Offline disc construction
 
-**Private PC browser build.** The public alpha still uses its upload service. Android, PS3 and Vita clients are outside this phase.
+**Public PC browser build.** [Planet’s Echoes](https://planetsechoes.com/) offers both local and server generation. Android, PS3 and Vita clients are outside this phase.
 
 ## Build on this PC
 
 Use a current desktop Chromium browser such as Chrome, Edge or Brave in a normal window. Select **Build on this PC**, choose the three original US BINs in any order and allow about 3 GB of free space. Keep the tab open. Choose **Save ZIP** when verification finishes, extract it and open the CUE. No additional application is required. Firefox supports WebAssembly but lacks the [direct save picker](https://developer.mozilla.org/en-US/docs/Web/API/Window/showSaveFilePicker) used by this client. Incompatible browsers stop before file selection. The separate upload flow always requires explicit user action.
 
-Run `make setup wasm` on the build host, then `.tmp/venv/bin/python -m server`. Visit `http://127.0.0.1:17879/ff7pe/`. The server checks for the allowlisted runtime at startup. The public API leaves this feature disabled. The build fetches pinned Pyodide (MPL-2.0), NumPy, Pillow and Zopfli sources or packages. The first browser build loads roughly 20 MB from the same origin. The worker uses WebAssembly for Python and the native codecs, reads immutable files in chunks, and stores the output track in origin-private storage. It streams a ZIP to the chosen file. The scratch directory is removed on completion or cancellation and cleared before a retry after a crash. The browser also holds maps and engine data in memory. Quotas, RAM and private browsing restrictions can prevent completion.
+Run `make setup wasm` on the build host, then `.tmp/venv/bin/python -m server`. Visit `http://127.0.0.1:17879/ff7pe/`. The server checks for the allowlisted runtime at startup. For production, stage the allowlisted assets with `python -m server.static_release .tmp/site --wasm` into a fresh directory. Activate the static release before restarting the API. It enables the local button when the complete runtime is present under `/srv/ff7pe/current/wasm`. The public endpoint is `POST /api/v2/patch` on the main domain and `POST /ff7pe/api/v2/patch` on the secondary site. The build fetches pinned Pyodide (MPL-2.0), NumPy, Pillow and Zopfli sources or packages. The first browser build loads roughly 20 MB from the same origin. The worker uses WebAssembly for Python and the native codecs, reads immutable files in chunks, and stores the output track in origin-private storage. It streams a ZIP to the chosen file. The scratch directory is removed on completion or cancellation and cleared before a retry after a crash. The browser also holds maps and engine data in memory. Quotas, RAM and private browsing restrictions can prevent completion.
 
 Only JSON is posted to `/ff7pe/api/v2/preview` and `/ff7pe/api/v2/patch` for the local path. Once program files and the recipe have loaded, disc construction needs no network. There is no 24-hour download link for this path.
 
@@ -19,7 +19,7 @@ For private parity tests use `python -m wasm.reference` with standard zlib 1.3.1
 3. A compatible offline engine reproduces the plan, checks it against the receipt, then checks the three local source tracks. It constructs the single BIN/CUE and generates the tracker, maps and permitted logs locally. Gameplay does not depend on a server.
 4. Protect the source files and require a fresh output directory. The writer removes partial output on handled failures. A process or power loss may leave a partial directory. Future clients must mark a build ready only after verification and keep old saves intact.
 
-### Private server
+### Standalone private server
 
 Use `server.patches:app` with ASGI lifespan enabled. Only the Python modules under `engine/`, `server/__init__.py`, `server/patches.py`, FastAPI and an ASGI runner are needed. Use an isolated runtime with no access to game files. For development bind to loopback only.
 
