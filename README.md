@@ -18,7 +18,7 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 - [Prepare a seed](https://planetsechoes.com/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
 - [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
 - Press **Triangle → Echoes** for the [in-game tracker](docs/native-tracker.md), objectives and settings. Use **Select** to see tracker squares on the large world map. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Echoes → Web tracker** in-game for DuckStation.
-- Press **Cross** to back out of a field prompt. **Square → Crew quarters → Square → Battle practice** offers repeatable battles even with encounters off. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
+- Press **Cross** to back out of a field prompt. On the bridge, walk to the **Crew quarters** arrow and press **Square**. Talk to the instructor with **Circle** for repeatable **Battle practice**, even with encounters off. The crew member offering rest restores HP and MP when inns are enabled. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
 - To change the leader or travel with fewer members, open **Triangle → Echoes → Party** and select your party in order, then choose **Confirm**. Hidden recruits stay off the map. Ask around town for rumors.
 
 ## Development

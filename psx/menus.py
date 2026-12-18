@@ -1,6 +1,7 @@
 """Navigation for the bridge, local routes, NPCs and the native field menu."""
 from engine.data import AREAS, GROUPS, HEROES, SUPPORTS, TURKS, KEYS, VEHICLES
 from engine.goals import GOALS
+from engine.rooms import contact
 from engine.settings import stream
 from . import state as st
 from .vm import bit,add,setb,setw,number,party,jump,wait,movie,money
@@ -250,11 +251,6 @@ def local_menu(s,p,t,room,area,ix):
         s.label("shop").emit(0x49,0,8,a.shop).goto("resume")
     settings(s,o,"menu")
     tracker_link(s,room)
-
-def contact(key):
-    # Bugenhagen takes the Planet Shards in the observatory, never at a distance.
-    return 541 if key=="cosmo" else AREAS[key].entry
-
 
 def contact_menu(s,p,t,key):
     a=AREAS[key]

@@ -3,7 +3,7 @@
 Chaque fichier occupe un bloc de carte mémoire. Le nom visible sur la carte commence par PE7. Le nom interne contient douze chiffres hexadécimaux de l'identifiant de la partie. Le jeu vérifie vingt octets de cette empreinte avant de charger le bloc ou d'écrire sur un fichier existant. Les noms de la version commerciale restent séparés.
 
 - **Save** ouvre le sélecteur d'origine depuis le pont. Save Anywhere étend ce choix aux salles d'exploration.
-- **Auto Save** réserve le fichier 15 de la carte 1. Revenir sur le pont du Highwind depuis une autre salle déclenche l'enregistrement. Continue présélectionne ce fichier si disponible. Les autres fichiers restent utilisables manuellement.
+- **Auto Save** réserve le fichier 15 de la carte 1. Une fois la progression modifiée, l’enregistrement se fait à l’entrée d’une région ou à bord du Highwind, hors événement. **Triangle → Echoes → Auto Save** permet de suspendre ou reprendre ces écritures. Une erreur les met en pause et affiche un avertissement. Continue présélectionne ce fichier si disponible. Les autres fichiers restent utilisables manuellement.
 - **Ironman** remplace Save par Suspend et désactive Auto Save. La confirmation s’ouvre sur Cancel, même avec Remember Cursor. Croix annule la demande. Choisir Save and quit avec Haut puis Rond écrit le fichier 15 de la carte 1 et retourne au démarrage. Continue vérifie le bloc et inscrit un marqueur de reprise dans l'en-tête avant de restaurer l'équipe. Une nouvelle suspension réutilise ce bloc. Une défaite ne permet donc pas de reprendre une suspension déjà chargée.
 - **No Saving** désactive aussi la suspension.
 

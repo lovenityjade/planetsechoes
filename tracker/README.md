@@ -1,6 +1,6 @@
 # Suivre sa partie
 
-Le [tracker intégré au disque](../docs/native-tracker.md) se lance avec R1, y compris hors connexion. Le [compagnon HTML](https://thelovenityjade.me/ff7pe/tracker.html) propose aussi une vue côte à côte pour l’ordinateur. Le jeu ne dépend d’aucun serveur après génération.
+Le [tracker intégré au disque](../docs/native-tracker.md) se lance à pied depuis **Triangle → Echoes → Map tracker**, y compris hors connexion. Le [compagnon HTML](https://planetsechoes.com/tracker.html) propose aussi une vue côte à côte pour l’ordinateur. Le jeu ne dépend d’aucun serveur après génération.
 
 ## Fichiers personnels
 
@@ -11,7 +11,7 @@ Les carrés utilisent les mêmes couleurs que le menu du jeu. Un chiffre dans un
 ## DuckStation en direct
 
 1. Dans les paramètres de DuckStation, autorise les messages TTY du BIOS et le journal sur fichier, au niveau Info. Les réglages correspondants du profil sont `[BIOS] TTYLogging = true`, `[Logging] LogToFile = true` et `[Logging] LogLevel = Info`.
-2. Dans une zone de Planet’s Echoes, appuie sur Carré et choisis **Options → Web tracker → Enable local output**. Cette option est désactivée au départ. Sur console, laisse-la désactivée et utilise R1.
+2. Dans une zone de Planet’s Echoes, ouvre **Triangle → Echoes** et active **Web tracker**. Cette option est désactivée au départ. Sur console, laisse-la désactivée et utilise le tracker intégré.
 3. Ouvre le compagnon, importe les fichiers de ta seed puis choisis **Relier l’émulateur → Suivre un journal local** dans un navigateur compatible. Sélectionne le journal DuckStation. La lecture s’effectue sur ton ordinateur. Le bouton **Ici** suit la progression.
 4. Ferme les menus en jeu pour reprendre les relevés. Les combats et les cinématiques suspendent les mises à jour. Une longue pause signale « Dernier relevé ». Le chargement d’une sauvegarde précédente peut retirer des checks dans la vue réelle.
 

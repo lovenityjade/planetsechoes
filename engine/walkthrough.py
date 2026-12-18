@@ -8,6 +8,7 @@ from collections import Counter
 
 from .data import AREAS,BOSSES
 from .goals import GOALS
+from .rooms import TITLES,contact,walk
 from .logic import grant,reachable
 
 
@@ -88,9 +89,20 @@ def walkthrough(plan):
     actions=[]
     visited=set()
     if plan.start in plan.routes:visited.add(plan.start)
+    current=plan.start
+    room=AREAS[current].entry if current in AREAS else 72
     def step(action,area,**values):
-        actions.append(dict(step=len(actions)+1,action=action,**origin(plan,area),**values))
+        nonlocal current,room
+        destination=values["check"]["room"] if action=="collect" else values["room"]
+        departure=[]
+        if current!=area:
+            if current in AREAS:departure=walk(current,room,AREAS[current].entry)+[0]
+            room=AREAS[area].entry
+        directions=dict(departure=[TITLES[n] for n in departure],fly=current!=area,
+                        exits=[TITLES[n] for n in walk(area,room,destination)])
+        actions.append(dict(step=len(actions)+1,action=action,**origin(plan,area),**directions,**values))
         visited.add(area)
+        current,room=area,destination
     lookup={c.id:c for c in plan.checks}
     known=set(plan.party)|set(plan.o["inventory"])
     for index,sphere in enumerate(spheres):
@@ -106,7 +118,7 @@ def walkthrough(plan):
     def by_cost(k):
         return (k not in visited,k not in {GOALS[g].area for g in goals},AREAS[k].level,k)
     def visit(k,kind):
-        room=541 if k=="cosmo" and kind=="rumor" else AREAS[k].entry
+        room=contact(k) if kind=="rumor" else AREAS[k].entry
         step(kind,k,room=room,npc=AREAS[k].npc if kind=="rumor" else None)
     northern=[k for k in sorted(accessible,key=by_cost) if AREAS[k].group=="North"]
     for k in northern[:quotas["northern"]]:
@@ -119,7 +131,7 @@ def walkthrough(plan):
         last=i==len(goals)-1
         reward="Final battle" if g=="heart" else plan.o["reward"]
         step("report",goal.area,goal=g,name=goal.name,requirements=plan.targets(g),
-             room=541 if goal.area=="cosmo" else AREAS[goal.area].entry,
+             room=contact(goal.area),
              npc=goal.npc,number=i+1,reward=reward if last else None)
     if plan.o["reward"]=="Black Materia" or goals==["heart"]:
         step("final", "crater",npc=AREAS["crater"].npc,room=AREAS["crater"].entry,
@@ -159,15 +171,15 @@ def readable_route(log):
            "Équipe de départ    "+", ".join(route["party"]),
            "Départ    "+(AREAS[route["start"]].name if route["start"] in AREAS else "Highwind"),
            "Objectifs choisis    "+"  /  ".join(GOALS[k].name for k in route["goals"]),"",
-           "Utilise le menu Carré du Highwind pour choisir un groupe et une entrée.",
-           "Sur place, Carré → Explore change de salle. Inspect this room liste les actions.",
+           "Parle au pilote avec Rond et choisis Take the helm. Vole avec Rond et les flèches.",
+           "Appuie sur Carré au nom de l’entrée, puis près de chaque flèche de sortie.",
+           "Interagis avec Rond. Triangle → Echoes ouvre le tracker et la commande Rescue.",
            "Le trajet suppose que tu gagnes les combats indiqués. Prévois du temps pour les soins et l’équipement."]
-    last=None
     for a in route["actions"]:
         key=a["area"]
-        if key!=last:
-            lines+=["","◆ "+flight(a)]
-            last=key
+        if a["departure"]:lines.append("       Retour   "+" → ".join(a["departure"]))
+        if a["fly"]:lines+=["","◆ "+flight(a)]
+        if a["exits"]:lines.append("       Sorties  "+" → ".join(a["exits"]))
         if a["action"]=="collect":
             text=describe(a["check"])
             if a["check"]["reward"]=="Vehicle":text+=" ("+a["obtained"]+")"
