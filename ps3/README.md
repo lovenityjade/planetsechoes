@@ -1,5 +1,7 @@
 # Planet’s Echoes for PS3
 
+[Controller guide · English](PLAY.md#english) · [Guide à la manette · Français](PLAY.md#français)
+
 Controller artwork comes from [Input Prompts Pixel 16× by Kenney](https://kenney-assets.itch.io/input-prompts-pixel-16), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The packed sheet is stored as `ps3/prompts.png`. The build combines each pair of PlayStation symbol tiles and scales them with nearest-neighbor sampling.
 
 ## Controller preview · PECH00003

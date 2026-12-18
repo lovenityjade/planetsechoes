@@ -155,6 +155,8 @@ class Editor:
         else:
             values[str(entry)] = value
         if group is not None:
+            if key == "weights" and value == -1 and not any(values.values()):
+                values.clear()
             if values:
                 new[group] = values
             else:

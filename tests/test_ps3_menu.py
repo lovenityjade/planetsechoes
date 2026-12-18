@@ -158,3 +158,25 @@ def test_bilingual_location_rows_fit(menu):
                 if label.startswith("Temple /"):
                     assert "Temple of the Ancients" in tip
             menu.press(2)
+
+
+def test_controller_can_start_and_clear_weight_group(menu):
+    menu.open("weights", "enemizer")
+    menu.press(1)
+    assert not menu.message
+    assert menu.editor.o["weights"] == {"enemizer": {"false": 1}}
+    menu.press(64)
+    menu.press(8)
+    assert menu.editor.o["weights"] == {"enemizer": {"false": 1, "true": 0}}
+    menu.press(32)
+    menu.press(4)
+    assert not menu.message
+    assert menu.editor.o["weights"] == {}
+
+
+def test_controller_shortcut_moves_in_exactly_100_choices(menu):
+    menu.open("inventory")
+    menu.stack[-1][3] = menu.stack[-1][2].index("Potion")
+    before = menu.editor.o["inventory"].get("Potion", 0)
+    menu.press(16)
+    assert menu.editor.o["inventory"]["Potion"] == before + 1

@@ -204,8 +204,12 @@ class Menu:
                     return short + " / " + detail, self.display(value), region + " / " + detail
                 name = region + " / " + rest
         tip = self.title(group or key)
-        if key == "weights" and value == -1:
-            return name, "-", tip
+        if key == "weights":
+            tip = self.title(group) + self.t(
+                ". Use positive weights for Mystery Seed. A dash removes the choice. Zero disables it.",
+                ". Donne un poids positif pour Mystery Seed. Un tiret retire le choix. Zéro le désactive.")
+            if value == -1:
+                return name, "-", tip
         return name, self.display(value), tip
 
     def view(self):
@@ -306,12 +310,20 @@ class Menu:
                 self.open(key,item)
         elif key in FIELDS:
             choices = e.steps(key,item,group)
-            e.set_entry(key,item,self.cycle(choices,e.read(key,item,group),b,d),group)
+            current = e.read(key,item,group)
+            new = self.cycle(choices,current,b,d)
+            if key == "weights" and new == 0:
+                # The server rejects all-zero groups. Make the first tap useful
+                # in either direction without changing the exported schema.
+                others = e.o[key].get(group, {})
+                if not any(v for k,v in others.items() if k != str(item)):
+                    new = 1 if current == -1 else -1
+            e.set_entry(key,item,new,group)
 
     @staticmethod
     def cycle(choices, value, b, d):
         delta = -100 if b&128 else 100 if b&16 else d or 1
-        if len(choices)<100:
+        if len(choices)<=100:
             delta = d or 1
         i = choices.index(value) if value in choices else 0
         return choices[(i+delta)%len(choices)]
