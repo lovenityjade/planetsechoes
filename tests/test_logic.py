@@ -140,3 +140,21 @@ def test_restricted_characters_cannot_be_bought_early_even_with_plando():
             if p.rewards[c.id].name in settings["restricted_characters"]:
                 assert AREAS[c.area].level>=3
         assert p.ceilings["roster"]==9
+
+@pytest.mark.parametrize("cards,reward,maximum",[
+    ("Separate","Victory",20),("Separate","Black Materia",19),
+    ("Grouped","Victory",16),("Grouped","Black Materia",15),
+])
+def test_full_key_quota_without_the_huge_materia_goal(cards,reward,maximum):
+    from engine.data import HUGE
+    options=dict(goals=["keys"],targets={"keys":maximum},inventory={"Huge Red":1,"Keystone":1},
+                 reward=reward,keycards=cards,progressive_vehicles=True)
+    p=generate("All badges",options)
+    prove(p)
+    assert p.ceilings["keys"]==maximum
+    rewards=[r.name for r in p.rewards.values()]
+    assert not set(rewards)&set(options["inventory"])
+    assert sum(k in HUGE for k in rewards)==3
+    if maximum<20:
+        with pytest.raises(Invalid,match="Maximum"):
+            generate("Too many",options|dict(targets={"keys":maximum+1}))

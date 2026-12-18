@@ -33,7 +33,7 @@ GOALS = {g.id:g for g in (
     goal("reactors","Mako Shutdown","Couper le courant","Désactive les réacteurs 1 et 5 en vainquant leurs gardiens.","reactor","Biggs",2,2,True),
     goal("midgar","Saving Midgar","Le dernier raid","Sécurise les combats du tunnel, du Sister Ray et de la plateforme de Hojo.","raid","Reeve",3,3,True),
     goal("vehicles","Full Throttle","Le tour des garages","Retrouve le Buggy, le Tiny Bronco, le sous-marin et le Highwind.","rocket","Shera",4,4),
-    goal("keys","Key Collector","Porte-clés","Réunis des objets clés de progression différents. Les clés d’inventaire initial comptent.","tower","Mayor Domino",8,20),
+    goal("keys","Key Collector","Porte-clés","Réunis des clés distinctes, y compris les Méga-Matérias et les clés de départ. Pour viser 20, sépare les cartes Shinra et choisis la victoire directe.","tower","Mayor Domino",8,20),
     goal("materia","Materia Collection","Collection de matérias","Ramasse des matérias dans les lieux de la seed. Les exemplaires trouvés comptent individuellement.","mine","Miner",12,75),
     goal("games","Arcade Champion","Roi de l’arcade","Termine des épreuves différentes dans les lieux signalés. Le score est libre.","saucer","Dio",3,6),
     goal("battle","Battle Square","L’arène du Gold Saucer","Remporte les manches de l’arène. Les adversaires dépendent du réglage Battle Square.","saucer","Dio",4,8,True),

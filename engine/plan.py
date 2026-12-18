@@ -148,6 +148,12 @@ def required_loot(o,goals,keys,party,seed):
     if o["chair"] and not o["chair_only"]:stuff.append("Chair")
     if o["excalibur"]:stuff.append("Excalibur")
     if "huge" in goals:stuff.extend(k for k in HUGE if k not in o["inventory"] and k not in keys)
+    if "keys" in goals:
+        # The four Huge Materia are valid distinct keys even when the
+        # player has not selected Bugenhagen's separate collection goal.
+        present=(set(stuff)|set(o["inventory"]))&set(KEYS)
+        extra=max(0,goals["keys"]-len(present))
+        stuff.extend([k for k in HUGE if k not in present][:extra])
     if "relics" in goals:stuff.extend(RELICS)
     if "shards" in goals:stuff.extend(["Planet Shard"]*math.ceil(goals["shards"]*1.35))
     if "summons" in goals:

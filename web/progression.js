@@ -58,6 +58,10 @@ async function requiredLoot(o,goals,routes,checks,party,random) {
   if(o.chair&&!o.chair_only) items.push("Chair");
   if(o.excalibur) items.push("Excalibur");
   if(goals.huge) items.push(...C.huge.filter(k=>!o.inventory[k]&&!needs.has(k)));
+  if(goals.keys) {
+    const present=new Set([...items,...Object.keys(o.inventory)].filter(k=>C.keys.includes(k)));
+    items.push(...C.huge.filter(k=>!present.has(k)).slice(0,Math.max(0,goals.keys-present.size)));
+  }
   if(goals.relics) items.push(...C.relics);
   if(goals.shards) items.push(...Array(Math.ceil(goals.shards*1.35)).fill("Planet Shard"));
   if(goals.summons) {
