@@ -110,7 +110,7 @@ def inspect(menu):
             raise InterruptedError()
         pct = int(100*x)
         if pct != last:
-            render(*menu.view()[:5], f"SHA-256   {pct}%", menu.fr, pct)
+            render(*menu.view()[:5], f"SHA-256   {pct}%", menu.fr, pct, "check")
             last = pct
     try:
         digest = inspect_disc(menu.tracks, seal, progress)
@@ -124,7 +124,7 @@ def inspect(menu):
 
 def run():
     menu = Menu(HOME, tracks=TRACKS)
-    render(*menu.view(), -1)
+    render(*menu.view(), -1, menu.controls())
     while True:
         b = buttons()
         if b < 0:
@@ -139,4 +139,4 @@ def run():
         if action == "generate":
             menu.message = create(menu)
             menu.stack.pop()
-        render(*menu.view(), -1)
+        render(*menu.view(), -1, menu.controls())

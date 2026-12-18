@@ -81,11 +81,7 @@ def prompt(x,keys,label):
         image.paste(sprite,(x,641),sprite)
         x+=47
     text(x+4,665,label,22)
-if app:
-    for xx,key in zip((100,275,457,502,680,905),('cross','pad','l1','r1','square','circle')):
-        sprite=buttons[key].resize((48,48),Image.Resampling.NEAREST)
-        image.paste(sprite,(xx,641),sprite)
-elif solo:
+if solo and not app:
     prompt(104,'cross','Build')
     prompt(228,'pad','Edit')
     prompt(341,'l1 r1','Digit')
@@ -93,7 +89,7 @@ elif solo:
     prompt(633,'triangle','Rescan')
     prompt(795,'start','Save')
     prompt(980,'circle','Cancel / Exit')
-else:
+elif not app:
     prompt(104,'cross','Build disc')
     prompt(338,'pad','Select patch')
     prompt(629,'triangle','Rescan')
@@ -113,3 +109,7 @@ with (out/"screen.h").open("w") as f:
     print("static const unsigned char artwork[]={",file=f)
     for start in range(0,len(payload),32):print(",".join(map(str,payload[start:start+32]))+",",file=f)
     print("};",file=f)
+    if app:
+        for key, sprite in buttons.items():
+            print(f"static const unsigned char icon_{key}[]={{", file=f)
+            print(",".join(map(str, sprite.tobytes())), "};", file=f)

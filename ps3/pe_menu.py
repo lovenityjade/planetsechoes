@@ -212,6 +212,26 @@ class Menu:
                 return name, "-", tip
         return name, self.display(value), tip
 
+    def controls(self):
+        """Footer for the current selection, independent of translated labels."""
+        key, group, rows, pos = self.stack[-1]
+        item = rows[pos]
+        if key == "home":
+            return "home"
+        if key in ("seed", "cosmetic_seed"):
+            return "text"
+        if key == "preset" and item != "apply":
+            return "edit"
+        if key == "verify":
+            return "check"
+        if key in SECTIONS and FIELDS[item]["kind"] in ("number", "bool", "choice"):
+            choices = self.editor.limits(item)
+        elif key in FIELDS and (group is not None or key not in ("weights", "plando")):
+            choices = self.editor.steps(key, item, group)
+        else:
+            return "browse"
+        return "jump" if len(choices) > 100 else "edit"
+
     def view(self):
         key, group, rows, pos = self.stack[-1]
         start = max(0, min(pos-3, len(rows)-7))

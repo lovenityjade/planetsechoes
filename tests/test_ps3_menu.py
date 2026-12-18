@@ -180,3 +180,32 @@ def test_controller_shortcut_moves_in_exactly_100_choices(menu):
     before = menu.editor.o["inventory"].get("Potion", 0)
     menu.press(16)
     assert menu.editor.o["inventory"]["Potion"] == before + 1
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_context_prompts(menu, tmp_path, fr):
+    menu.fr = fr
+    assert menu.controls() == "home"
+    menu.open("seed")
+    assert menu.controls() == "text"
+    menu.press(2)
+    menu.open("preset")
+    assert menu.controls() == "edit"
+    menu.press(32)
+    assert menu.controls() == "browse"
+    menu.press(2)
+    menu.open("weights")
+    assert menu.controls() == "browse"
+    menu.press(1)
+    assert menu.controls() == "jump"
+    menu.press(16)
+    assert menu.view()[4][0][1] == "99"
+    menu.press(2)
+    menu.press(2)
+    menu.tracks = tmp_path
+    (tmp_path / "Planets-Echoes-AABBCCDD.bin").touch()
+    menu.open("build")
+    assert menu.controls() == "browse"
+    menu.press(64)
+    menu.press(1)
+    assert menu.controls() == "check"

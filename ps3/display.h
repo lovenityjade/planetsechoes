@@ -1,5 +1,6 @@
 /* Controller and presentation bridge. Rendering never opens a game track. */
 #include <stdint.h>
+#include <string.h>
 #include <zlib.h>
 #include <malloc.h>
 #include <time.h>
@@ -118,10 +119,51 @@ static void literal(const char *s,int x,int y,int right,uint32_t color){
 }
 #define AQUA 0x79f5e7
 #define WHITE 0xf5f8ff
+/* Nearest-neighbour expansion of Kenney's 16 px RGBA prompts. */
+static void prompt(const unsigned char *sprite,int x){
+    for(int v=0;v<48;v++)for(int u=0;u<48;u++){
+        const unsigned char *p=sprite+4*(16*(v/3)+u/3);
+        int i=(641+v)*W+x+u;
+        unsigned bg=frame[i],a=p[3],out=0;
+        for(int c=0;c<3;c++){
+            int shift=16-8*c;
+            out|=((p[c]*a+((bg>>shift)&255)*(255-a)+127)/255)<<shift;
+        }
+        frame[i]=out;
+    }
+}
+static void controls(const char *mode,int total,int fr,int busy){
+    int home=!strcmp(mode,"home"),text=!strcmp(mode,"text"),jump=!strcmp(mode,"jump");
+    prompt(icon_circle,970);
+    literal(busy?(fr?"Annuler":"Cancel"):home?(fr?"Quitter":"Exit"):(fr?"Retour":"Back"),1020,665,1190,WHITE);
+    if(busy)return;
+    prompt(icon_cross,100);
+    literal(text?"OK":(fr?"Choisir":"Select"),151,665,273,WHITE);
+    prompt(icon_pad,275);
+    int edit=text||jump||!strcmp(mode,"edit");
+    literal(edit?(fr?"Modifier":"Edit"):(fr?"Naviguer":"Move"),327,665,454,WHITE);
+    if(total>7){
+        prompt(icon_l1,457);prompt(icon_r1,502);
+        literal("Page",554,665,677,WHITE);
+    }
+    if(home){
+        prompt(icon_start,457);
+        literal(fr?"Sauver":"Save",507,665,677,WHITE);
+    }
+    if(home||text||jump){
+        prompt(icon_square,680);
+        literal(jump?"-100":text?(fr?"Couper":"Trim"):(fr?"Tirage":"Roll"),731,665,855,WHITE);
+    }
+    if(jump){
+        prompt(icon_triangle,837);
+        literal("+100",887,665,968,WHITE);
+    }
+}
 static PyObject *render(PyObject *self,PyObject *args){
     PyObject *heading,*rows,*tip;
     int pos,total,selected,fr,pct;
-    if(!PyArg_ParseTuple(args,"OiiiOOpi",&heading,&pos,&total,&selected,&rows,&tip,&fr,&pct))return NULL;
+    const char *mode="browse";
+    if(!PyArg_ParseTuple(args,"OiiiOOpi|s",&heading,&pos,&total,&selected,&rows,&tip,&fr,&pct,&mode))return NULL;
     if(!PyList_Check(rows)||PyList_GET_SIZE(rows)>7)return PyErr_Format(PyExc_ValueError,"Rows");
     for(int i=0;i<W*H;i++){
         unsigned char *p=skin+i*4;
@@ -140,20 +182,11 @@ static PyObject *render(PyObject *self,PyObject *args){
         label(PyTuple_GET_ITEM(pair,0),135,y,PyUnicode_GetLength(value)?489:752,1,j==selected?AQUA:WHITE);
         label(value,500,y,756,1,WHITE);
     }
-    literal(pct<0?(fr?"Détails":"Details"):(fr?"Création":"Disc build"),833,245,1154,AQUA);
+    literal(pct<0?(fr?"Détails":"Details"):!strcmp(mode,"check")?(fr?"Vérification":"Disc check"):(fr?"Création":"Disc build"),833,245,1154,AQUA);
     label(tip,833,295,1150,10,WHITE);
     if(pct>=0)for(int y=584;y<594;y++)for(int x=0;x<310;x++)
         frame[y*W+x+833]=100*x<310*pct?AQUA:0x04092b;
-    if(pct<0){
-    literal(fr?"Choisir":"Select",151,665,273,WHITE);
-    literal(fr?"Modifier":"Edit",327,665,454,WHITE);
-    literal("Page",554,665,677,WHITE);
-    literal(fr?"Tirage":"Roll",732,665,901,WHITE);
-    literal(fr?"Retour / Quitter":"Back / Exit",958,665,1190,WHITE);
-    }else{
-        for(int y=634;y<700;y++)for(int x=92;x<888;x++)frame[y*W+x]=0x020514;
-        literal(fr?"Annuler":"Cancel",958,665,1190,WHITE);
-    }
+    controls(mode,total,fr,pct>=0);
     present();
     Py_RETURN_NONE;
 }
