@@ -8,7 +8,11 @@ Sur la carte du monde, Select fait défiler les vues du jeu. Avec Map Tracker, l
 
 ## Commandes actuelles
 
-Depuis une zone de jeu, R1 ouvre le tracker. Carré ouvre le menu de la zone, qui contient aussi Tracker. Croix annule le choix courant ou revient au menu précédent. Avec Remember Cursor, chaque liste de la zone garde sa propre sélection. Les fenêtres de confirmation s’ouvrent toujours sur le choix prévu.
+Ouvrir le menu principal avec Triangle, puis sélectionner **Echoes** sous Config. Le sous-menu donne accès au tracker, aux objectifs et à la légende. On y change les rencontres ordinaires, la sortie vers le tracker web et la composition de l’équipe lorsque les options le permettent. En vol, Triangle ramène à bord du Highwind. À pied, Triangle ouvre le menu sur la carte du monde.
+
+Party affiche les compagnons recrutés et encore disponibles. Choisir les combattants dans l’ordre, puis Confirm. Croix retire le dernier choix. Si le leader change, le jeu recharge les modèles en conservant la position du groupe et le triangle du sol. Une prévisualisation dans le tracker reste indépendante de la composition de l’équipe.
+
+Save utilise sa ligne habituelle. Une partie Ironman autorise la suspension depuis Echoes dans les zones où elle peut être écrite. Remember Cursor mémorise la dernière entrée de la liste. Les fenêtres de confirmation restent indépendantes.
 
 Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteur US de FFVII. Il fonctionne hors connexion.
 

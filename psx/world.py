@@ -60,6 +60,11 @@ def loop(s,commands,room,p):
     hunt=options["sapphire"] or options["red_army"]
     s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
     actions.refresh(s,options)
+    # Field transitions can inherit the world engine's temporary PHS lock.
+    # Keep Echoes open everywhere and leave Save subject to the seed.
+    s.emit(setb(1,31,0 if room in (72,74) or options["save_anywhere"] else 2))
+    position=bytes([0x75,0x44,0x44,0,198,200,202,204])
+    s.emit(position)
     s.label("release").emit(wait(1))
     # Do not forward a result-screen or dialogue confirmation to the
     # stationary actor by the landing point.
@@ -67,10 +72,23 @@ def loop(s,commands,room,p):
         with s.key(key,held=True):s.goto("release")
     s.emit(setb(5,239,0))
     s.label("idle").emit(wait(1))
+    with s.when(3,st.MENU_RETURN,1,0):
+        if options["frequency"]:
+            s.emit(0x71,1)
+            with s.test(st.OPTION["encounters"]):s.emit(0x71,0)
+        with s.test((3,st.MENU_RETURN,1)):
+            s.emit(0x0a,0x33,0x30,248,249,250,st.invoke(7))
+        with s.test((3,st.MENU_RETURN,3)):
+            s.emit(setb(3,st.MENU_RETURN,0),0x33,1,0x4a,1,jump(room,0,0,0x7fff,64))
+        if options["ironman"] and not options["no_saving"] and (room in (72,74) or options["save_anywhere"]):
+            with s.test((3,st.MENU_RETURN,2)):
+                s.emit(setb(3,st.MENU_RETURN,0),0x33,1,0x4a,1).goto("save")
+        s.emit(setb(3,st.MENU_RETURN,0)).goto("resume")
+    s.emit(position)
     def tick():
         s.emit(add(3,st.LINK_TICKS))
         with s.when(3,st.LINK_TICKS,0,30):
-            s.emit(setb(3,st.LINK_TICKS,0),0x75,0x44,0x44,0,198,200,202,204,st.invoke(1))
+            s.emit(setb(3,st.LINK_TICKS,0),st.invoke(1))
     if options["lava"] or hunt:tick()
     else:
         with s.test(st.COMPANION):tick()
@@ -159,6 +177,7 @@ def crew(layout,t,p,cast,songs):
                 menus.flight(s,p,t)
                 menus.contracts(s,p,"menu")
                 menus.tracker_link(s,room)
+                if p.o["ironman"] and not p.o["no_saving"]:menus.save_menu(s,p.o)
         field.actor(0,init,s.build())
         layout.install(room)
 

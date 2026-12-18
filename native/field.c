@@ -305,3 +305,17 @@ __attribute__((section(".entry"))) int entry(void) {
     }
     return ((Opcode)0x800c0be8u)();
 }
+
+/* Rebuild the field cast after changing leader. The new actor did not
+   necessarily have a model in the previous scene. Preserve the floor,
+   including vertically stacked triangles with identical XY coordinates. */
+int map_jump(void){
+    int result=((Opcode)0x800c40a4u)();
+    volatile u16 *next=*(volatile u16*volatile*)0x8009c6e0;
+    if(next[17]==0x7fff){
+        next[2]=WORD(198);
+        next[3]=WORD(200);
+        next[17]=WORD(204);
+    }
+    return result;
+}

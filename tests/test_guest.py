@@ -997,3 +997,75 @@ def test_select_chart_live_states_clusters_and_race():
     assert not draw(72)
     g.set(0x800d05e0,start+0x207f0)
     assert not draw()
+
+def echo_menu(**options):
+    from psx.ledger import index
+    from engine.plan import generate
+    p=generate("Menu tests",options)
+    g=Guest("tracker")
+    g.write(0x801d9000,index(p,{}))
+    g.set(EV+184,72,2)
+    g.set(EV+167,7,2)
+    g.write(PARTY,[0,1,2])
+    g.set(0x707c0,0x80072000)
+    for addr in (0x800230c4,0x8001eb2c,0x80026f44,0x8001e040,0x8001fa28,0x8002305c,0x8002120c):
+        g.stub(addr)
+    g.call("submenu_init")
+    def press(*keys):
+        for key in keys:
+            g.set(0x62d7c,key,2)
+            g.set(0x62d7e,key,2)
+            g.call("submenu_frame",0)
+    return g,press
+
+def test_echoes_menu_controls_and_party():
+    g,press=echo_menu()
+    ok,up,down=32,4096,16384
+    press(*([down]*6),ok)
+    assert g.get(EV+176,1)==1 and g.get(EV+95,1)==1
+    press(down,ok)
+    assert g.get(EV+234,1)==1
+    press(down,ok,down,ok,ok)
+    assert g.get(PARTY,3)==0x020100 # preview is not a party change
+    press(ok)
+    assert g.get(PARTY,3)==0xff0201 and g.get(EV+180,1)==2
+    assert g.get(EV+248,3)==0xfe0201 and g.get(EV+95,1)==11
+    assert g.get(0x62fc0)==2
+    g,press=echo_menu(legends=False,permadeath=True,party_size=2)
+    g.set(EV+167,15,2)
+    g.set(EV+173,32,1)
+    g.set(EV+232,2,2)
+    press(up,ok,down,ok,ok)
+    assert g.get(PARTY,3)==0xffff02 # only Cloud and Tifa were eligible
+
+def test_echoes_visibility_and_world_controller():
+    g,press=echo_menu(phs_anywhere=False,frequency=0,character_tracker=False,boss_tracker=False,
+                      minimap=True,map_tracker=False)
+    assert g.call("available",0)
+    assert g.call("available",8)
+    assert not any(g.call("available",i) for i in (2,3,6,9))
+    g.set(0xa0000,0x2057454e)
+    g.call("submenu_init")
+    assert not g.call("available",0) and not g.call("available",8)
+    g,press=echo_menu(ironman=True,save_anywhere=True)
+    assert g.call("available",9)
+    g.set(0xa0000,0x2057454e)
+    g.call("submenu_init")
+    assert not g.call("available",9)
+    press(*([16384]*6),32)
+    assert g.get(0x116280)==1 and not g.get(EV+95,1)
+    press(32)
+    assert not g.get(0x116280)
+
+def test_party_reentry_preserves_position_only_for_tagged_jumps():
+    g=on_field()
+    base=0x9abf4
+    g.set(0x9c6e0,0x80000000+base)
+    g.stub(0x800c40a4,lambda *_:1)
+    g.write(EV+198,struct.pack("<4h",-95,-117,423,56))
+    g.set(base+34,18,2)
+    assert g.call("map_jump")==1
+    assert g.get(base+34,2)==18 and not g.get(base+4)
+    g.set(base+34,0x7fff,2)
+    assert g.call("map_jump")==1
+    assert g.get(base+34,2)==56 and g.get(base+4,4)==g.get(EV+198,4)

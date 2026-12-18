@@ -173,6 +173,9 @@ def patch_field(layout,rooms,plan):
         dst[CONFIG+32:CONFIG+164]=secret_member(Kernel(layout.d.read("INIT/KERNEL.BIN")))
     ptr=0x40228+4*0x5f
     if struct.unpack_from("<I",dst,ptr)[0]!=0x800c0be8:raise ValueError("Unexpected field NOP handler")
+    transition=0x40228+4*0x60
+    if struct.unpack_from("<I",dst,transition)[0]!=0x800c40a4:raise ValueError("Unexpected field MAPJUMP")
+    struct.pack_into("<I",dst,transition,symbol("field","map_jump"))
     payload_bytes=payload("field")
     struct.pack_into("<I",dst,ptr,MODULES["field"][0])
     dst[CLOCK_SLOT:CLOCK_SLOT+len(payload_bytes)]=payload_bytes

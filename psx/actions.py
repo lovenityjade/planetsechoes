@@ -20,9 +20,9 @@ def start_party(s,plan):
     if o["no_equipment"] or o["chair_only"]:mask&=~8
     if o["no_materia"]:mask&=~6
     if o["no_limits"]:mask&=~64
-    # PHS and saving go through the custom menu so the active cap and death
-    # restrictions are checked before any character changes take place.
-    mask&=~(256|512)
+    # The native PHS slot now opens Echoes. Standard saves keep their own
+    # entry. One-use suspends must pass through the field checkpoint.
+    if o["no_saving"] or o["ironman"]:mask&=~512
     s.emit(st.clear(plan.digest,o["encounters"]=="On" and o["frequency"]>0),st.race_start(plan),party(ids),
            setw(2,28,mask),setw(2,30,0),bit(1,69,0),setb(3,st.PARTY_COUNT,len(ids)),
            setw(2,0,1570),bit(13,133,3),bit(13,91,7,False))

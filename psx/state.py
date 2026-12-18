@@ -46,6 +46,7 @@ def invoke(op):return setb(3,COMMAND,op)+b"\x5f"
 # bytes replace Great Glacier story fields. The remainder use the tail
 # after 352 location bits. Leave chocobos, Fort Condor and shop stock alone.
 RACE_LOG=94
+MENU_RETURN=95
 def arrival(area):
     i=list(AREAS).index(area)
     if i>=41:raise ValueError("Race route log is full")

@@ -5,7 +5,7 @@ from engine.data import AREAS, HEROES, SUPPORTS, VEHICLES, KEYS, RELICS, SUMMONS
 from engine.goals import GOALS
 from . import state as st
 from .ff7.ff7text import encode
-from .native import payload
+from .native import payload,symbol
 from .layout import SCUS,append_sectors
 from .title import jump,words
 
@@ -80,20 +80,28 @@ def index(p,charts):
         quotas=[v for _,v in pairs]+[0]*(3-len(pairs))
         contracts.extend(struct.pack("<10H",name(g.name),name(AREAS[g.area].name),flag(st.VALIDATED[k]),name(g.npc),*sources,*quotas))
     mode=sum(1<<i for i,x in enumerate(["map_tracker","minimap","character_tracker","boss_tracker","race","logic"]) if (o[x]=="Glitch" if x=="logic" else o[x]))
+    flags=o["party_size"]|sum(int(bool(value))<<i for i,value in enumerate((
+        not o["permanent_party"],o["phs_anywhere"],o["frequency"],o["chest_counter"],
+        o["ironman"] and not o["no_saving"],o["save_anywhere"],o["reward"]=="Black Materia",
+        o["showdown"],o["remember_cursor"],"heart" in o["goals"]),2))
     seal=name(p.seal)
     tail=[block(raw) for raw in (areas,rooms,checks,icons,bosses,contracts)]
     struct.pack_into("<16H2I",output,0,len(p.routes),len(rooms)//16,len(checks)//12,len(items),len(crew),
-                     len(bosses)//4,len(contracts)//20,mode,*tail,seal,o["required"],world,0)
+                     len(bosses)//4,len(contracts)//20,mode,*tail,seal,o["required"],world,flags)
     if len(output)>CAPACITY-DATA:raise ValueError("Native tracker metadata does not fit")
     return bytes(output)
 
 def apply(d,p,charts):
     binary=payload("tracker").ljust(DATA,b"\0")+index(p,charts)
     lba,size=append_sectors(d,binary)
-    # Index 9 still points to FORMMENU for the main menu. Index 14 is the
-    # forced party prompt, retired from all generated fields.
-    table=0x39760+14*8
+    # In slot 9 the code is a pair of init/frame callbacks inside the
+    # original menu. Slot 14 remains the standalone diagnostic viewer.
     old=d["MENU/FORMMENU.MNU"]
-    d.patch(SCUS,table,words(lba,size),expect=words(old.lba,old.n*2048))
+    for slot in (9,14):
+        d.patch(SCUS,0x39760+slot*8,words(lba,size),expect=words(old.lba,old.n*2048))
+    for table,func,previous in ((0x493a8,"submenu_init",0x801d0c1c),(0x493fc,"submenu_frame",0x801d0e94)):
+        d.patch(SCUS,table-0xf800+9*4,words(symbol("tracker",func)),expect=words(previous))
+    d.patch(SCUS,0x492a8-0xf800,encode("Echoes",True,False).ljust(12,b"\0"),
+            expect=encode("PHS",True,False).ljust(12,b"\0"))
     d.patch(SCUS,0x155fc,words(jump(0x801d0000,True)),expect=words(jump(0x801d1a6c,True)))
     return len(binary)

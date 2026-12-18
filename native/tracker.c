@@ -1,10 +1,11 @@
-/* R1 menu for retail PlayStation. Simulation only changes this transient work area. */
+/* Echoes is a native Triangle submenu. All map simulation lives in Session. */
 #include "menu.h"
+#include "roster.h"
 
 typedef struct {
     u16 na,nr,nc,ni,nh,nb,ng,mode;
     u16 areas,rooms,checks,tokens,bosses,goals,seal,required;
-    u32 world,reserved;
+    u32 world,options;
 } Header;
 typedef struct {u16 name,origin;u8 x,y,room,nr;u16 first;u8 nc,glitch,needs[6];} Area;
 typedef struct {u32 atlas;u16 name,id,first;u8 nc,area,x,y;u16 camera;} Room;
@@ -15,12 +16,13 @@ typedef struct {u16 name,bit,icon,pad;} Token;
 typedef struct {u16 name,bit;} Boss;
 typedef struct {u16 name,area,bit,npc,source[3],target[3];} Goal;
 _Static_assert(sizeof(Header)==40 && sizeof(Area)==18 && sizeof(Room)==16 && sizeof(Check)==12,"tracker ABI");
-enum {MAP,ITEMS,HEROES,BOSSES,GOALS,HELP,TABS};
+enum {MAP,ITEMS,CREW,BOSSES,GOALS,HELP,TABS};
 enum {CLOSED,OPEN,PARTIAL,TRICK,FIGHT,SHOP,DONE,SEEN,UNDISCOVERED};
 typedef struct {
     int tab,row[TABS],depth,zoom,here,loan,filter,detail,delay,px,py;
     u32 current;
     u8 owned[96],seen[64];
+    int attached,screen,choice,world,group,proposed[3],slot,available[10],size;
 } Session;
 
 #define BASE ((const u8*)0x801d9000)
@@ -51,8 +53,8 @@ static void marker(int x,int y,int state,int selected) {
     if(selected)rect(x-5,y-5,11,11,0xfaffff);
 }
 static int enabled(int t) {
-    if(t==MAP)return ALLMAPS||MINI;
-    if(t==HEROES)return H.mode&4;
+    if(t==MAP)return ALLMAPS||(MINI&&!S.world);
+    if(t==CREW)return H.mode&4;
     if(t==BOSSES)return (H.mode&8)&&H.nb;
     if(t==ITEMS)return H.ni;
     return 1;
@@ -124,7 +126,7 @@ static int menu_size(void) {
             if(S.depth>=2)return RM[active_room()].nc;
             return H.na;
         case ITEMS:return H.ni;
-        case HEROES:return H.nh;
+        case CREW:return H.nh;
         case BOSSES:return H.nb;
         case GOALS:return H.ng;
         default:return 2;
@@ -175,7 +177,7 @@ static void chart(void) {
     const Room *r=&RM[active_room()];
     int selected=r->first+S.filter;
     int has=S.depth && r->nc;
-    int here=S.depth&&MINI&&r==RM+S.here;
+    int here=S.depth&&MINI&&!S.world&&r==RM+S.here;
     int x=!S.depth?a->x:has?C[selected].x:here?S.px:r->x;
     int y=!S.depth?a->y:has?C[selected].y:here?S.py:r->y;
     int w=160>>S.zoom,h=112>>S.zoom;
@@ -255,14 +257,14 @@ static void map_screen(void) {
     window(0,26,204,160);
     window(203,26,161,160);
     text(10,190,!S.depth&&same_point(ROW)!=ROW?"Select  Next here     O  Open     L2 / R2  Zoom":
-         S.depth<2?(MINI?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
+         S.depth<2?(MINI&&!S.world?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
          S.depth==3?"O  Mark seen     L2 / R2  Zoom":"O  Mark seen     Left / Right  Area     R2  Zoom",WHITE);
 }
 
 
 static void lists(void) {
     int size=menu_size(),start=ROW/8*8;
-    int offset=S.tab==HEROES?H.ni:0;
+    int offset=S.tab==CREW?H.ni:0;
     int goals=S.tab==GOALS,boss=S.tab==BOSSES;
     text(11,31,boss?"Guardians":goals?"Objectives":offset?"Recruited":"Inventory",CYAN);
     digits(147,31,ROW+1,size,WHITE);
@@ -319,7 +321,7 @@ static void help(void){
         marker(x+4,y+7,i,0);
         text(x+16,y,description(i),WHITE);
     }
-    if(H.mode&16){
+    if(H.na&&(A[0].glitch>>1)){
         marker(16,143,UNDISCOVERED,0);
         text(28,136,"Visit a route to reveal its destination.",WHITE);
     }else text(12,136,"Purple items are simulated. Exit to reset.",WHITE);
@@ -336,15 +338,15 @@ static void render(void) {
     for(int i=0;i<TABS;i++){
         if(!enabled(i))continue;
         text(x,6,names[i],S.tab==i?YELLOW:GREY);
-        if(S.tab==i)rect(x-4,21,43,2,0x00ceff);
-        x+=i==BOSSES?62:51;
+        if(S.tab==i)rect(x-3,21,i==BOSSES?46:36,2,0x00ceff);
+        x+=i==BOSSES?54:43;
     }
-    if(S.loan)text(318,6,"Sim",PURPLE);
-    window(0,1,364,26);
+    if(S.loan&&!S.attached)text(318,6,"Sim",PURPLE);
+    window(0,1,S.attached?278:364,26);
     if(S.tab==MAP)map_screen();
     else if(S.tab==HELP)help();
     else lists();
-    text(10,206,"L1 / R1  Tabs       X  Back       Start  Exit",CYAN);
+    text(10,206,S.loan?"L1 / R1  Tabs      X  Back      Simulation":"L1 / R1  Tabs       X  Back       Start  Exit",S.loan?PURPLE:CYAN);
     window(0,185,364,39);
 }
 
@@ -376,7 +378,7 @@ static int input(int key,int arrows){
     }
     if(key&TRIANGLE)sync_items();
     if(key&SQUARE&&enabled(MAP)){
-        if(S.tab==MAP&&MINI)here();
+        if(S.tab==MAP&&MINI&&!S.world)here();
         else S.tab=MAP;
         return 1;
     }
@@ -405,16 +407,15 @@ static int input(int key,int arrows){
         }
     } else {
         ROW=cycle(ROW+delta,size);
-        if((S.tab==ITEMS||S.tab==HEROES)&&key&CIRCLE){
-            int n=ROW+(S.tab==HEROES?H.ni:0);
+        if((S.tab==ITEMS||S.tab==CREW)&&key&CIRCLE){
+            int n=ROW+(S.tab==CREW?H.ni:0);
             S.owned[n]^=1;
             S.loan+=S.owned[n]==readflag(T[n].bit)?-1:1;
         }
     }
     return 1;
 }
-__attribute__((section(".entry"))) void entry(int arg) {
-    (void)arg;
+static void init(void) {
     for(int i=0;i<(int)sizeof(Session);i++)((volatile u8*)&S)[i]=0;
     sync_items();
     for(int i=0;i<H.nr;i++) if(RM[i].id==VAL(0xca4+184))S.here=i;
@@ -422,6 +423,13 @@ __attribute__((section(".entry"))) void entry(int arg) {
     if(RM[S.here].area!=255)S.row[MAP]=RM[S.here].area;
     if(!ALLMAPS&&MINI)here();
     while(!enabled(S.tab))S.tab++;
+}
+
+#include "echoes.h"
+
+__attribute__((section(".entry"))) void entry(int arg) {
+    (void)arg;
+    init();
     setup();
     for(int n=0;;n^=1) {
         READ_PAD();
