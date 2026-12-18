@@ -124,10 +124,25 @@ def tracker_link(s,room):
     s.label("ledger").emit(0x33,1,0x4a,0,setw(4,st.LAST_ROOM,room),
                            0x75,0x44,0x44,0,198,200,202,204,0x49,0,7,0).goto("resume")
 
-def checkpoint(s):
+def checkpoint(s,*,automatic=False):
     s.emit(0x33,1,0x4a,1,setb(3,227,0xa5),0x49,0,14,0)
     with s.when(3,227,1,1):
-        s.message("Cannot save to file 15.\nCheck memory card 1 and\nleave a free block.")
+        if automatic:
+            s.emit(bit(*st.SAVE_ERROR),bit(*st.DIRTY))
+            s.message("Auto Save paused.\nCheck memory card 1 and file 15.\nRetry in Echoes.")
+        else:s.message("Cannot save to file 15.\nCheck memory card 1 and\nleave a free block.")
+
+def safe_stop(s,o,room):
+    """Write at an unlocked safe landing only after progress, never mid-event.
+    A full or removed card pauses attempts until the player opts to retry.
+    """
+    if o["no_saving"] or o["ironman"]:return
+    with s.test(st.AUTOSAVE):
+        with s.test(st.SAVE_ERROR,False):
+            with s.test(st.DIRTY):
+                with s.when(3,st.PENDING,0,0):
+                    s.emit(setw(4,st.LAST_ROOM,room),bit(*st.DIRTY,False))
+                    checkpoint(s,automatic=True)
 
 # Fixed, voluntary encounters with unmodified rewards from the seed's SCENE.
 # A zero step frequency or an isolated world must not cut off repeatable EXP.

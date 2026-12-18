@@ -1,7 +1,7 @@
 /* Retail main-menu callbacks, replacing just the party switcher's slot. */
 #pragma once
-enum { DASHBOARD, TRACKER, FORMATION };
-enum { BATTLES=TABS, LINK, PARTY, SUSPEND, ACTIONS };
+enum { DASHBOARD, TRACKER, FORMATION, CONFIRM_RETURN };
+enum { BATTLES=TABS, LINK, PARTY, SUSPEND, AUTOSAVE, RESCUE, ACTIONS };
 #define HAS(mask) (H.options&(mask))
 #define CAPACITY (H.options&3)
 #define SOUND(id) VOID(0x8001fa28,int)(id)
@@ -20,7 +20,8 @@ static int available(int choice){
     if(choice==BATTLES)return HAS(16);
     if(choice==PARTY)return HAS(4)&&(HAS(8)||ship());
     if(choice==SUSPEND)return HAS(64)&&!S.world&&(HAS(128)||ship());
-    return choice==LINK;
+    if(choice==AUTOSAVE)return HAS(4096);
+    return choice==LINK||choice==RESCUE;
 }
 
 static void choose(int step){
@@ -54,7 +55,8 @@ static void title(const char *name){
 
 static void dashboard(void){
     static const char *const names[]={"Map tracker","Key items","Characters","Bosses",
-        "Objectives","Map key","Encounters","Web tracker","Party","Suspend"};
+        "Objectives","Map key","Encounters","Web tracker","Party","Suspend",
+        "Auto Save","Rescue"};
     static const char *const help[]={
         "View the world, then open an area and its checks.",
         "Try a key item to see which routes would open.",
@@ -65,20 +67,23 @@ static void dashboard(void){
         "Toggle ordinary encounters. Bosses stay active.",
         "Send progress to a local emulator log.",
         "Choose your leader and active companions.",
-        "Save once in file 15 and end this session."
+        "Save once in file 15 and end this session.",
+        "Save progress at safe stops on card 1, file 15.",
+        "Return to the Highwind if you get stuck."
     };
     title("Planet's Echoes");
-    int y=34;
+    int y=32;
     for(int i=0;i<ACTIONS;i++){
         if(!available(i))continue;
         int selected=i==S.choice;
         if(selected)HAND(5,y+2);
         text(30,y,names[i],selected?YELLOW:WHITE);
-        if(i==BATTLES||i==LINK){
-            int on=EV[i==BATTLES?176:234]&1;
-            text(127,y,on?"On":"Off",on?GREEN:WHITE);
+        if(i==BATTLES||i==LINK||i==AUTOSAVE){
+            int on=EV[i==BATTLES?176:234]&(i==AUTOSAVE?2:1);
+            int error=i==AUTOSAVE&&(EV[234]&8);
+            text(127,y,error?"!":on?"On":"Off",error?YELLOW:on?GREEN:WHITE);
         }
-        y+=15;
+        y+=14;
     }
     window(0,28,165,158);
     if(S.world)text(178,35,"World Map",CYAN);
@@ -99,7 +104,8 @@ static void dashboard(void){
     text(178,142,HAS(2048)?"Final battle":HAS(256)?"Black Materia":"Finish the game",WHITE);
     text(178,161,H.mode&32?"Glitch":"Glitchless",WHITE);
     window(164,28,200,158);
-    text(10,190,help[S.choice],WHITE);
+    text(10,190,S.choice==AUTOSAVE&&(EV[234]&8)?
+        "Check card 1. Select to retry at next stop.":help[S.choice],WHITE);
     text(10,206,"O  Select       X  Back       Start  Exit",CYAN);
     window(0,185,364,39);
 }
@@ -194,9 +200,23 @@ static void change_party(int key,int move){
     }
 }
 
+static void rescue_prompt(void){
+    title("Rescue");
+    text(36,73,"Return to the Highwind?",YELLOW);
+    text(36,96,"You keep your progress.",WHITE);
+    text(36,114,"No rewards or healing are granted.",WHITE);
+    text(36,147,"O  Return to ship         X  Cancel",CYAN);
+    window(22,62,316,108);
+}
+
 static void control(int key,int arrows){
     if(key&START){leave(1);return;}
     int move=arrows&UP?-1:arrows&DOWN?1:0;
+    if(S.screen==CONFIRM_RETURN){
+        if(key&CROSS){S.screen=DASHBOARD;SOUND(4);}
+        else if(key&CIRCLE){RETURN|=16;leave(1);}
+        return;
+    }
     if(S.screen==TRACKER){
         if(!input(key,arrows)){
             S.screen=DASHBOARD;
@@ -207,7 +227,7 @@ static void control(int key,int arrows){
     }else if(S.screen==FORMATION)change_party(key,move);
     else if(key&CROSS)leave(0);
     else if(move){choose(move);SOUND(0);}
-    else if((key&CIRCLE)||((S.choice==BATTLES||S.choice==LINK)&&(key&(LEFT|RIGHT)))){
+    else if((key&CIRCLE)||((S.choice==BATTLES||S.choice==LINK||S.choice==AUTOSAVE)&&(key&(LEFT|RIGHT)))){
         SOUND(1);
         switch(S.choice){
             case BATTLES:
@@ -216,6 +236,11 @@ static void control(int key,int arrows){
                 else RETURN|=1;
                 break;
             case LINK:EV[234]^=1;break;
+            case AUTOSAVE:
+                if(EV[234]&8)EV[234]=(EV[234]&~8)|6;
+                else EV[234]=(EV[234]^2)|4;
+                break;
+            case RESCUE:S.screen=CONFIRM_RETURN;break;
             case PARTY:prepare();break;
             case SUSPEND:RETURN|=4;leave(1);break;
             default:S.tab=S.choice;S.screen=TRACKER;break;
@@ -230,5 +255,6 @@ void submenu_frame(int frame){
     if(ready)control(PRESSED,REPEAT);
     if(S.screen==TRACKER)render();
     else if(S.screen==FORMATION)formations();
+    else if(S.screen==CONFIRM_RETURN)rescue_prompt();
     else dashboard();
 }

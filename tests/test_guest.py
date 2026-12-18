@@ -1035,7 +1035,7 @@ def test_echoes_menu_controls_and_party():
     g.set(EV+167,15,2)
     g.set(EV+173,32,1)
     g.set(EV+232,2,2)
-    press(up,ok,down,ok,ok)
+    press(up,up,up,ok,down,ok,ok)
     assert g.get(PARTY,3)==0xffff02 # only Cloud and Tifa were eligible
 
 def test_echoes_visibility_and_world_controller():
@@ -1110,3 +1110,77 @@ def test_highwind_approach_requires_flight_proximity_and_a_new_press():
     g.set(pc+12,20401*8)
     tick()
     assert windows[-1]==table+36
+
+def test_echoes_rescue_only_after_confirmation_and_autosave_rules():
+    ok,back,up=32,64,4096
+    g,press=echo_menu()
+    g.set(EV+234,3,1)
+    press(up,ok,back)
+    assert g.get(EV+95,1)==0 and not g.get(0x62fc0)
+    press(up,ok)
+    assert g.get(EV+234,1)==5 # disabled, keep companion and pending progress
+    g.set(EV+234,15,1)
+    press(ok)
+    assert g.get(EV+234,1)==7 # retry clears the error bit
+    press(16384,ok,ok)
+    assert g.get(EV+95,1)==16 and g.get(0x62fc0)==2
+    assert not g.get(EV+102,2) and not g.get(EV+178,1)
+    for mode in (dict(ironman=True),dict(no_saving=True)):
+        game,_=echo_menu(**mode)
+        assert not game.call("available",10) and game.call("available",11)
+
+def test_autosave_never_adopts_a_manual_file():
+    m=bytearray()
+    game=card_game(auto_save=False)
+    fake_card(game,m)
+    assert game.call("entry",0x801d0050)==0 and m[65]==0
+    before=bytes(m)
+    game.set(0x1e6803,1,1)
+    game.set(0x1e7208,0x11,1)
+    assert game.call("entry",0x801d0050)!=0 and bytes(m)==before
+    m.clear()
+    assert game.call("entry",0x801d0050)==0 and m[65]==0xa7
+    game.set(0x1e7208,0x22,1)
+    assert game.call("entry",0x801d0050)==0 and m[0x2d0]==0x22
+    assert game.call("manual",14)!=0
+
+def test_field_arrow_caption_and_nearest_exit_is_not_persistent():
+    g=Guest("doors")
+    windows=[]
+    doors=0x80120000
+    pos=0x80075f12
+    g.stub(0x800abfe8)
+    g.stub(0x8001f1bc,lambda ptr,n,ot,frame:windows.append((g.get(ptr),n,ot,frame)))
+    for i,xyz in enumerate([(-25,50,100),(5,25,100)]):
+        g.write(doors+24*i,struct.pack("<18s3H",b"Door\xff",0x7fff,186,0x4550))
+        g.write(doors+492+16*i,struct.pack("<4i",*xyz,1))
+    def render(x,y,z):
+        g.write(EV+198,struct.pack("<3h",x,y,z))
+        g.call("entry",0x800e4df0,0,doors)
+        return g.get(pos,1)
+    assert not render(-2100,120,25)
+    assert not render(10,24,400)
+    assert render(10,24,54)==2 and windows[-1]==(doors+24,1,0x800fc27c,1)
+    assert render(-40,70,56)==1
+    for a in (0x9ac26,0x832a0):
+        g.set(a,1,1)
+        assert not render(-40,70,56)
+        g.set(a,0,1)
+    assert len(windows)==2 and not g.get(EV+102,2)
+
+def test_rescue_while_on_foot_is_dispatched_once_when_control_returns():
+    g=Guest("approach")
+    visits=[]
+    g.stub(0x800b85d4)
+    g.stub(0x800a3ec8,lambda x,*_:visits.append(x))
+    g.set(0x8010ad40,0x80112340)
+    g.set(0x800e566c,1)
+    g.set(EV+95,16,1)
+    g.write(0xd7000,struct.pack("<I4H2h2H",0,0,0,0,100,-369,-3911,14,72))
+    g.call("entry")
+    assert not visits and g.get(EV+95,1)==16
+    g.set(0xe55fc,1)
+    g.call("entry")
+    g.call("entry")
+    assert visits==[0x4001] and not g.get(EV+95,1)
+    assert g.get(0xbf5f0+127*12+6,2)==72

@@ -19,6 +19,9 @@
 #define WIDTH 24
 #define USED (TAG+WIDTH)
 #define MODE 0xa5
+#define PURPOSE (USED+1)
+#define CHECKPOINT 0xa7
+#define AUTOMATIC (*(volatile u8*)0x801e6803)
 
 /* The memory card title is zero-terminated before TAG. The rest of its
  * 64-byte field is ignored by the console. Leave the reserved bytes zero. */
@@ -32,6 +35,7 @@ static int matches(volatile u8 *header){
  * fails for an already existing file on a PlayStation memory card. */
 __attribute__((section(".entry"))) int entry(const char *path){
     volatile u32 head[32];
+    int automatic=AUTOMATIC && AUTO;
     int fd=OPEN(path,1);
     if(NEVER||CARD[0]!='S'||CARD[1]!='C'||CARD[3]!=1){
         if(fd>=0)CLOSE(fd);
@@ -45,9 +49,12 @@ __attribute__((section(".entry"))) int entry(const char *path){
         int n=READ(fd,(volatile u8*)head,128);
         CLOSE(fd);
         if(n!=128||!matches((volatile u8*)head))return 2;
+        /* Earlier builds allowed a manual save here. Never adopt one. */
+        if(automatic&&((volatile u8*)head)[PURPOSE]!=CHECKPOINT)return 2;
     }
     for(int i=0;i<WIDTH;i++)CARD[TAG+i]=FLAGS[4+i];
     CARD[USED]=0;
+    CARD[PURPOSE]=automatic?CHECKPOINT:0;
     /* Do not leak uninitialized overlay work RAM into the card. */
     for(int i=0x12f4;i<0x2000;i++)CARD[i]=0;
     fd=OPEN(path,2);
@@ -117,9 +124,11 @@ int frame(int tick){
     ((void (*)(int))0x801d3478)(0);
     volatile u8 *status=(volatile u8*)0x801e8f38;
     REQUEST=0;
+    AUTOMATIC=AUTO;
     int result=1;
-    if(status[0]&&!status[1]&&!status[2]&&!NEVER&&(AUTO||IRON))
+    if(status[0]&&!status[1]&&!status[2]&&!NEVER&&((AUTO&&(EV[234]&2))||IRON))
         result=((int (*)(int))0x801d2a34)(FILENO);
+    AUTOMATIC=0;
     REQUEST=result?2:1;
     ((void (*)(int))0x801d0408)(result?3:0xd0);
     EXIT=-1;

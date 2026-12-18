@@ -83,7 +83,8 @@ def index(p,charts):
     flags=o["party_size"]|sum(int(bool(value))<<i for i,value in enumerate((
         not o["permanent_party"],o["phs_anywhere"],o["frequency"],o["chest_counter"],
         o["ironman"] and not o["no_saving"],o["save_anywhere"],o["reward"]=="Black Materia",
-        o["showdown"],o["remember_cursor"],"heart" in o["goals"]),2))
+        o["showdown"],o["remember_cursor"],"heart" in o["goals"],
+        not o["ironman"] and not o["no_saving"]),2))
     seal=name(p.seal)
     tail=[block(raw) for raw in (areas,rooms,checks,icons,bosses,contracts)]
     struct.pack_into("<16H2I",output,0,len(p.routes),len(rooms)//16,len(checks)//12,len(items),len(crew),

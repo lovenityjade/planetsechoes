@@ -114,6 +114,10 @@ class Cast:
         return result
 
     def assign(self,room,refs):
+        # A later field may reuse this room's original guest. In particular,
+        # the secret silver bird can appear after the farm in any permutation.
+        # Cache the untouched roster before replacing its DAT and BSX.
+        if room in SHARED_ACTORS:self.source(room)
         guest=hasattr(self.layout,"hidden_actor")
         if guest:refs=refs+[self.layout.hidden_actor]
         field=self.layout[room]
@@ -133,6 +137,8 @@ CONTACTS={
     "pagoda":(586,13),"temple":(600,9),"bone":(617,4),"cliff":(686,8),
     "crater":(744,1),"weapons":(72,8),"maze":(700,8),"mideel":(712,9),
 }
+SHARED_ACTORS={room for room,_ in [*CONTACTS.values(),CHEST,ORB,POTION]} | {72,335,345,343,438,497,511,515,786,282}
+
 def party_models():
     return [(BASE_MODELS,j) for j in range(9)]
 

@@ -24,8 +24,10 @@ def coordinates(d):
 
 def data(d,p,t):
     addr,capacity=MODULES["approach"]
-    config=bytearray(4+16*len(p.routes))
+    config=bytearray(4+16*(len(p.routes)+1))
     config[0]=len(p.routes)
+    room,u,v,tri,face=t.points[72]
+    struct.pack_into("<4H2h2H",config,4+16*len(p.routes),0,0,0,face,u,v,tri,room)
     world=coordinates(d)
     for i,route in enumerate(p.routes.values()):
         x,z=world[route.origin]

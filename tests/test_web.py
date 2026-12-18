@@ -213,20 +213,21 @@ def test_duckstation_bridge(tab,tmp_path):
             assert p.locator("#point-panel .group-btn").count()==7
             p.locator("#in").click()
             assert p.locator("#zoom").inner_text()=="1.5×"
-            with launch(next(folder.glob("*.cue")),slug="bridge-qa",speed=8) as step:
+            with launch(next(folder.glob("*.cue")),slug="bridge-qa",speed=6) as step:
                 p.locator("#connect").click()
                 p.get_by_text("Compagnon local",exact=True).click()
                 def move(sequence):
                     for action in sequence.split():step(action)
-                move("6 Start:.04 2.2 Up:.023 .3 Circle:.024 2.1 Circle:.037 .22 Square:.065 .25")
-                move("Down:.02 "*5+"Circle:.037 .25 Down:.02 Down:.02 Circle:.037 .25 Circle:.037 1.1")
+                move("6 Start:.04 2.2 Up:.023 .3 Circle:.024 4 Circle:.037 .4 Triangle:.05 .75")
+                move("Up:.023 .15 Up:.023 .3 Circle:.037 1 @echoes")
+                move("Down:.02 "*7+"Circle:.037 .34 @link Start:.054 1.6 @pilot")
                 p.wait_for_function("document.querySelector('#status').textContent==='Compagnon local'",timeout=8000)
                 p.locator("#local").click()
                 assert p.locator("#location").inner_text()=="Highwind"
-                move("Square:.065 .25 "+"Circle:.037 .22 "*3+"2.2")
+                move("Circle:.037 .33 Circle:.037 3.4 @fly Square:.065 5 @fountain")
                 p.wait_for_function("document.querySelector('#location').textContent.includes('Kalm')",timeout=12000)
                 assert p.locator("#collected").inner_text()=="0 / 270"
-                move("Square:.065 .25 Circle:.037 .22 Circle:.037 .22 Circle:.037 .8")
+                move("Down+Left:.42 .3 Circle:.037 .98 @shard Circle:.037 .8")
                 p.wait_for_function("document.querySelector('#collected').textContent==='1 / 270'",timeout=8000)
                 assert p.locator('[data-id="kalm.ground.335"]').get_attribute('aria-pressed')=="true"
                 q=p.locator("[data-area=church]")

@@ -13,6 +13,7 @@ typedef struct {
 } Window;
 _Static_assert(sizeof(Window)==48,"US world message layout");
 
+#define RETURN (*(volatile u8*)0x8009d3e7)
 #define CONFIG ((const u8*)0x800d7000)
 #define BUTTONS (*(volatile u32*)0x800c84c8)
 #define HELD (*(volatile u32*)0x800d75a0)
@@ -38,9 +39,16 @@ __attribute__((section(".entry"))) void entry(void){
     int pressed=key&~HELD;
     HELD=key;
     volatile const int *pc=PLAYER;
-    if(!pc||FIELD_STATE!=1||!CONTROL||DIALOG||((volatile const u8*)pc)[80]!=3)return;
+    if(!pc||FIELD_STATE!=1||!CONTROL||DIALOG)return;
     const Port *ports=(const Port*)(CONFIG+4);
     const Port *near=(const Port*)0;
+    if(RETURN&16){
+        /* The final entry is the bridge, outside normal approach lookup. */
+        RETURN&=~16;
+        near=ports+CONFIG[0];
+        goto transfer;
+    }
+    if(((volatile const u8*)pc)[80]!=3)return;
     int range=4900*4900;
     int x=pc[3]>>3,z=pc[5]>>3;
     range>>=6;
@@ -52,6 +60,7 @@ __attribute__((section(".entry"))) void entry(void){
     }
     if(!near||MODE==1)return;
     if(pressed&128){
+transfer:;
         /* Entry 127 is the unused alternative to the glacier exit.
            The overlay is freshly loaded whenever the world is restored. */
         volatile u32 *dst=(volatile u32*)(0x800bf5f0+12*127);

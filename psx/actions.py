@@ -26,6 +26,8 @@ def start_party(s,plan):
     s.emit(st.clear(plan.digest,o["encounters"]=="On" and o["frequency"]>0),st.race_start(plan),party(ids),
            setw(2,28,mask),setw(2,30,0),bit(1,69,0),setb(3,st.PARTY_COUNT,len(ids)),
            setw(2,0,1570),bit(13,133,3),bit(13,133,6),bit(13,91,7,False))
+    s.emit(setb(13,30,1))  # default Select arrows on
+    if o["auto_save"]:s.emit(bit(*st.AUTOSAVE))
     for i,n in enumerate(HEROES):
         s.emit(0xcd,int(n in plan.party),i,0xcf,i)
         if n in plan.party:s.emit(bit(*st.HERO[n]),st.plus("roster"))
@@ -107,7 +109,7 @@ def give(s,plan,r):
     else:s.message("Received {YELLOW}"+r.label()+"{WHITE}")
 
 def tally(s,plan,c,index):
-    s.emit(bit(*st.done(index)),st.plus("checks"))
+    s.emit(bit(*st.done(index)),st.plus("checks"),bit(*st.DIRTY))
     link={"chest":"chests","ground":"ground","npc":"reports","arena":"battle","game":"games","boss":"bosses"}
     if c.kind in link:s.emit(st.plus(link[c.kind]))
     if c.kind=="boss":
@@ -243,7 +245,7 @@ def turn_in(s,plan,goal,leave,ending):
             s.goto(leave)
     s.ask(["Report completion","Later"],title=heading(g.name))
     with s.when(5,240,1,1):s.goto(leave)
-    s.emit(bit(*st.VALIDATED[goal]),add(3,st.REPORTS),number(3,st.REPORTS))
+    s.emit(bit(*st.VALIDATED[goal]),bit(*st.DIRTY),add(3,st.REPORTS),number(3,st.REPORTS))
     s.message("{GREEN}Report approved!{WHITE}\nObjectives  {NUM} / "+str(plan.o["required"]))
     with s.when(3,st.REPORTS,4,plan.o["required"]):
         s.emit(bit(*st.OPTION["completed"]))

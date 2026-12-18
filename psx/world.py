@@ -5,7 +5,7 @@ from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
-from . import state as st,travel,menus,events,actions,atlas,ledger,legends
+from . import state as st,travel,menus,events,actions,atlas,ledger,legends,paths
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates,TREASURES
 from .layout import Layout
 from .native import patch_field
@@ -55,7 +55,7 @@ def npc(field,i,point,command,*,opened=None,chest=False):
     s.label("hold").emit(wait(12)).goto("hold")
     field.actor(i+1,init,s.build(),setb(5,239,command))
 
-def loop(s,commands,room,p):
+def loop(s,commands,room,p,*,targets=None):
     options=p.o
     hunt=options["sapphire"] or options["red_army"]
     s.label("resume").emit(setb(5,239,0),0x33,0,0x4a,0,setw(4,st.LAST_ROOM,room),setb(3,st.LINK_TICKS,29))
@@ -73,6 +73,8 @@ def loop(s,commands,room,p):
     s.emit(setb(5,239,0))
     s.label("idle").emit(wait(1))
     with s.when(3,st.MENU_RETURN,1,0):
+        with s.test((3,st.MENU_RETURN,4)):
+            s.emit(setb(3,st.MENU_RETURN,0),setb(3,st.PENDING,0),0x33,1,0x4a,1,jump(*DECK))
         if options["frequency"]:
             s.emit(0x71,1)
             with s.test(st.OPTION["encounters"]):s.emit(0x71,0)
@@ -94,8 +96,10 @@ def loop(s,commands,room,p):
         with s.test(st.COMPANION):tick()
     if hunt:
         with s.when(3,226,1,0):s.goto("special")
-    with s.key(128,held=True):s.goto("menu")
-    with s.key(8,held=True):s.goto("ledger")
+    if targets is None:
+        with s.key(128,held=True):s.goto("menu")
+        with s.key(8,held=True):s.goto("ledger")
+    else:paths.listen(s,targets)
     for i,target in enumerate(commands,1):
         with s.when(5,239,0,i):
             s.emit(setb(5,239,0),0x33,1,0x4a,1).goto(target)
@@ -119,6 +123,52 @@ def opening(layout,t,plan):
     field.actor(1,bytes.fromhex("a100a000a50000470e286b36011900b30080"))
     layout.install(116)
 
+def bridge(s,p,t,room,mesh,start,actors):
+    targets=paths.links(p,room,None)
+    t.doors[room]=paths.install(mesh,start,actors,targets)
+    t.meshes[room]=mesh
+    if room==72:
+        with s.when(3,st.WELCOME,0,0):
+            s.emit(setb(3,st.WELCOME,1))
+            s.message(actions.heading("Pilot")+"\nReady when you are!\n〇  Talk      ☐  Take an exit\n△  Menu  /  Echoes")
+        menus.safe_stop(s,p.o,room)
+        commands=["pilot","mission","navigator"]
+    else:commands=["training","mission","rest"]
+    t.actors[room]=dict(zip(commands,actors,strict=True))
+    loop(s,commands,room,p,targets=targets)
+    paths.follow(s,t,p,room,None,targets)
+    menus.contracts(s,p,"resume")
+    if p.o["ironman"] and not p.o["no_saving"]:menus.save_menu(s,p.o)
+    if room==72:
+        s.label("pilot").select([("Take the helm","depart"),("Stay aboard","resume")],
+                                 title=actions.heading("Pilot"))
+        s.label("depart").emit(travel.board()).goto("resume")
+        s.label("navigator").message(actions.heading("Highwind")+"\n〇  Fly     X  Land on grass\n☐  Enter a nearby location\n△  Return to the bridge")
+        s.message("Select changes the map.\nOn foot, choose Echoes for\nthe tracker and Rescue.").goto("resume")
+        return
+    s.label("rest")
+    if p.o["no_inns"]:s.message("The beds are all taken.")
+    else:s.emit(0x3f,bit(*st.DIRTY)).message("Rested and ready!")
+    s.goto("resume")
+    s.label("training").label("menu")
+    rows=[]
+    if p.o["skill_locations"]:rows.append(("Enemy Skill practice","practice"))
+    if not p.o["pacifist"]:rows.append(("Battle practice","drills"))
+    if rows:menus.choose(s,"Instructor",rows,"resume")
+    else:s.message("A quiet day aboard the ship.").goto("resume")
+    if not p.o["pacifist"]:menus.practice(s,p)
+    if p.o["skill_locations"]:lessons(s,p)
+
+def lessons(s,p):
+    sessions=[n for n in BATTLE_LOBBY if n not in (313,374)]
+    rows=[("Exercise "+str(j+1),"lesson/"+str(n)) for j,n in enumerate(sessions)]
+    s.label("practice").message("Equip Enemy Skill. Take a hit\nfrom each species to learn.\nThese fights are real!").goto("lessons")
+    menus.pages(s,"lessons","Crew practice",rows,"menu")
+    for n in sessions:
+        s.label("lesson/"+str(n)).emit(setb(3,219,12),setb(3,225,12))
+        actions.fight(s,p,n,"resume",escape=True)
+        s.goto("menu")
+
 def crew(layout,t,p,cast,songs):
     for n in (74,768):t.points[n]=(n,*Mesh(layout[n]).landing([]))
     for room in (72,74,768):
@@ -140,17 +190,25 @@ def crew(layout,t,p,cast,songs):
             start=t.points[room][1:]
             used=[start]
             for i in range(3):
-                pos=mesh.target(start,used,field.ev.scale,near=i==0 and room==72)
+                # Continue restores direction zero. Keep the pilot directly ahead
+                # of both new arrivals and players reloading a bridge checkpoint.
+                preferred=(6,22,24)[i] if room==72 and layout.walking else None
+                pos=mesh.target(start,used,field.ev.scale,near=i==0 and room==72,preferred=preferred)
                 used.append(pos)
                 npc(field,9+i,pos,1+i)
             s.emit(wait(18))
+            if layout.walking:
+                bridge(s,p,t,room,mesh,start,used[1:])
+                field.actor(0,init,s.build())
+                layout.install(room)
+                continue
             if room==72 and p.o["auto_save"]:
                 with s.word(4,st.LAST_ROOM,1,0):
                     with s.word(4,st.LAST_ROOM,1,72):
                         s.emit(setw(4,st.LAST_ROOM,72))
                         menus.checkpoint(s)
             with s.when(3,st.WELCOME,0,0):
-                s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
+                s.emit(setb(3,st.WELCOME,1)).message(actions.heading("Planet's Echoes - DEBUG")+"\n☐  Flight deck    R1  Tracker\n〇  Talk or collect")
             loop(s,["mission","flight","menu"],room,p)
             if room==72:menus.bridge(s,p,t)
             else:
@@ -165,15 +223,7 @@ def crew(layout,t,p,cast,songs):
                 s.label("bridge").emit(jump(*DECK))
                 if not p.o["pacifist"]:
                     menus.practice(s,p)
-                if p.o["skill_locations"]:
-                    sessions=[n for n in BATTLE_LOBBY if n not in (313,374)]
-                    rows=[("Exercise "+str(j+1),"lesson/"+str(n)) for j,n in enumerate(sessions)]
-                    s.label("practice").message("Equip Enemy Skill. Take a hit\nfrom each species to learn.\nThese fights are real!").goto("lessons")
-                    menus.pages(s,"lessons","Crew practice",rows,"menu")
-                    for n in sessions:
-                        s.label("lesson/"+str(n)).emit(setb(3,219,12),setb(3,225,12))
-                        actions.fight(s,p,n,"resume",escape=True)
-                        s.goto("menu")
+                if p.o["skill_locations"]:lessons(s,p)
                 menus.flight(s,p,t)
                 menus.contracts(s,p,"menu")
                 menus.tracker_link(s,room)
@@ -205,13 +255,14 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     field=layout[room]
     scale=field.ev.scale
     mesh=t.meshes[room]
-    t.gates(room,p.routes)
+    if not layout.walking:t.gates(room,p.routes)
     encounters(field,p,room,key)
     music(field,str(room),p,songs)
     slots=[i for i in all_checks if p.checks[i].room==room]
     refs=party_models()
     objects=[]
     commands=[]
+    hosts={}
     def add_actor(model,action,opened=None,chest=False,near=False):
         point=mesh.target(landing[1:],[landing[1:],*(z[0] for z in objects)],scale,near=near,
                           preferred=TREASURES.get(room) if model in (CHEST,ORB,POTION) else None)
@@ -233,6 +284,27 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
             add_actor((335,10),c.id,st.done(i))
         action=c.id if c.id in commands else "contact" if c.kind in ("shop","npc") else ""
         t.markers[c.id]=objects[commands.index(action)][0] if action in commands else landing[1:]
+    if layout.walking:
+        by_kind=defaultdict(list)
+        for i in slots:by_kind[p.checks[i].kind].append(p.checks[i])
+        def station(model,role,title,checks,services=()):
+            rows=[*services,*[(c.label,c.id) for c in checks]]
+            if not rows:return
+            command=rows[0][1] if len(rows)==1 else role
+            if len(rows)>1:hosts[command]=(title,rows)
+            add_actor(model,command)
+            for c in checks:t.markers[c.id]=objects[-1][0]
+        if room==a.entry and a.shop is not None and not p.o["no_shops"]:
+            station((335,8),"vendor","Merchant",by_kind["shop"],[("Buy and sell","shop")])
+        if room==a.entry and key=="cosmo":
+            station((335,7),"canyon","Local mission",by_kind["npc"])
+        station((335,9),"guardians","Guardians",by_kind["boss"])
+        station((497,9),"arena","Battle Square",by_kind["arena"])
+        station((511,8),"games","Play",by_kind["game"])
+        station((335,12),"lock","Investigate",by_kind["puzzle"])
+        if room==511 and p.o["minigames"]!="None":add_actor((511,8),"practice-race")
+        if room==648 and not p.o["legends"]:add_actor((335,10),"fate")
+        if room==a.entry and key=="prison" and p.o["test_zero"]:add_actor((72,10),"test")
     if room==311 and p.o["zack_prayer"]:add_actor((786,2),"Zack")
     if room==345:add_actor((345,5),"breed",near=True)
     if room==181 and p.o["zack_prayer"] and not p.o["legends"]:add_actor((438,1),"Ghost")
@@ -244,6 +316,10 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
                 if len(cast.source(model[0]).models[model[1]].texture)>20 and any(
                   len(cast.source(n).models[j].texture)>20 for n,j in refs[9:]):model=(335,9)
                 add_actor(model,"hidden/"+name)
+    if layout.walking:
+        targets=paths.links(p,room,key)
+        t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets)
+        t.actors[room]=dict(zip(commands,(row[0] for row in objects),strict=True))
     cast.assign(room,refs)
     player(field,p)
     if room==489 and p.o["date"]:
@@ -258,14 +334,14 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     s=Script(field.text)
     title=next(n for i,n in a.rooms if i==room)
     level=(8,10,22,36,52,65)[a.level]
-    init=(field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=True)
+    init=(field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=not layout.walking)
           +setb(3,219,level)+setb(3,225,level))
     if room==489 and p.o["date"]:init+=st.invoke(11)
     s.emit(wait(5))
     route=p.routes[key]
     if not route.shortcut:actions.gate(s,route.needs,"home")
     with s.test(st.VISITED[key],False):
-        s.emit(bit(*st.VISITED[key]),st.plus("visits"))
+        s.emit(bit(*st.VISITED[key]),st.plus("visits"),bit(*st.DIRTY))
         if p.race_routes:s.emit(setb(*st.arrival(key),list(AREAS).index(route.origin)+1))
         if a.group=="North":s.emit(st.plus("northern"))
         if p.o["entrances"]!="Vanilla" or p.race_routes:s.message(actions.heading(a.name)+"\nRoute from "+AREAS[route.origin].name)
@@ -273,17 +349,31 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         c=p.checks[i]
         if c.kind=="game":
             with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
-    loop(s,commands,room,p)
-    menus.local_menu(s,p,t,room,key,all_checks)
+    if layout.walking:
+        if room==a.entry:menus.safe_stop(s,p.o,room)
+        if room==489 and p.o["date"]:
+            with s.test(st.OPTION["date"],False):s.goto("date")
+        loop(s,commands,room,p,targets=targets)
+        paths.follow(s,t,p,room,key,targets)
+        for label,(heading,rows) in hosts.items():
+            s.label(label)
+            menus.choose(s,heading,rows,"resume")
+        if room==a.entry and a.shop is not None and not p.o["no_shops"]:
+            s.label("shop").emit(0x49,0,8,a.shop,bit(*st.DIRTY)).goto("resume")
+        if p.o["save_anywhere"] and p.o["ironman"] and not p.o["no_saving"]:menus.save_menu(s,p.o)
+    else:
+        loop(s,commands,room,p)
+        menus.local_menu(s,p,t,room,key,all_checks)
     if room==menus.contact(key):menus.contact_menu(s,p,t,key)
     events.extras(s,p,t,room,key)
     for i in slots:actions.check(s,p,i,landing,"resume")
     field.actor(0,init,s.build())
     layout.install(room)
 
-def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,save_maps=None):
+def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,save_maps=None,debug_navigation=False):
     if not isinstance(plan,Plan):plan=generate(seed,plan)
     layout=Layout(disc)
+    layout.walking=not debug_navigation
     if plan.o["outfits"]:
         from . import outfits
         outfits.field(layout)

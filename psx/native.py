@@ -13,7 +13,9 @@ OFFSETS=0x3c000
 CONFIG=0x3c680
 CLOCK_SLOT=0x3c800
 LINK_SLOT=0x3ed80
-MODULES={"field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
+DOORS_SLOT=0x3bd30
+MODULES={"doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
+         "field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
          "companion":(FIELD_BASE+LINK_SLOT,FIELD_END-LINK_SLOT),
          "tracker":(0x801d0000,0x9000),
          "chart":(0x800beca0,0xbf1a0-0xbeca0),
@@ -90,7 +92,7 @@ def compact_fields(dst,fields):
     field helpers without shrinking the walkmesh, graphics or script heaps.
     """
     rooms=sorted(set(range(65))|set(fields)|{72,74,116,768})
-    if len(rooms)*24>OFFSETS-FIELD_TABLE or not 0<=rooms[-1]<787:
+    if len(rooms)*24>DOORS_SLOT-FIELD_TABLE or not 0<=rooms[-1]<787:
         raise ValueError("Too many active fields")
     original=dst[FIELD_TABLE:FIELD_END]
     offsets=[rooms.index(72)*24]*787
@@ -160,6 +162,11 @@ def patch_field(layout,rooms,plan):
     dst=layout.overlay.data
     compact_fields(dst,rooms)
     movement(dst,plan.o)
+    if getattr(layout,"walking",False):
+        if dst[0x2a00:0x2a04]!=words(jump(0x800abfe8,True)):raise ValueError("Unexpected field arrow renderer")
+        dst[0x2a00:0x2a04]=words(jump(MODULES["doors"][0],True))
+        exits=payload("doors")
+        dst[DOORS_SLOT:DOORS_SLOT+len(exits)]=exits
     config=field_config(plan)
     dst[CONFIG:CONFIG+len(config)]=config
     if plan.o["date"]:

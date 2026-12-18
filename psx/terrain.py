@@ -5,7 +5,7 @@ from engine.data import AREAS,TREASURE_IDS
 from .vm import u16,place
 from . import atlas
 
-DECK=(72,-369,-3911,14,100)
+DECK=(72,-369,-3911,14,32)
 
 # Triangle centroids seen through the PSX foreground. Original gateways
 # frequently bring the party in behind scenery, before a cutscene moves it.
@@ -104,7 +104,7 @@ class Mesh:
                     +scale*(separation*.52-outside*.048))
         best=preferred if preferred in allowed else max(sorted(allowed),key=score)
         a,b,_=self.centers[best]
-        facing=round(math.atan2(x-a,y-b)*128/math.pi)%256
+        facing=round(math.atan2(x-a,b-y)*128/math.pi)%256
         return a,b,best,facing
 
 def gates(field):
@@ -134,6 +134,14 @@ def marker(field,point,idx=0):
     struct.pack_into("<4i",data,548+16*idx,x,y,z,2)
     field.map.sections[4]=data
 
+def origin_fields():
+    original={room:a.id for a in AREAS.values() for room,_ in a.rooms}
+    original.update({previous:original[current] for current,previous in TREASURE_IDS.items()})
+    original.update({70:None,71:None,72:None,451:"corel",551:"rocket",574:"wutai",572:"wutai",
+                     573:"wutai",441:"costa",347:"weapons",654:"snow",626:"capital",629:"capital",
+                     744:"crater",439:"junon",85:"islands",84:"islands",682:"glacier",348:"farm"})
+    return original
+
 class Terrain:
     def __init__(self,layout,routes):
         self.layout=layout
@@ -141,12 +149,17 @@ class Terrain:
         self.points={}
         self.meshes={}
         self.world=[]
+        self.foot={}
+        self.doors={}
+        self.actors={}
         self.markers={}
         incoming=defaultdict(list)
         binary=layout.d.read("WORLD/FIELD.TBL")
+        originals=origin_fields()
         for i in range(128):
             x,y,t,dest,face=struct.unpack_from("<hhhHB",binary,12*i)
             self.world.append(dest)
+            if dest and originals.get(dest):self.foot.setdefault(originals[dest],i//2+1)
             if dest:incoming[dest].append((x,y,t,face))
         for room in self.locations:
             field=layout[room]
@@ -180,11 +193,7 @@ class Terrain:
 
     def world_table(self,routes):
         source_to_target={r.origin:r.target for r in routes.values()}
-        original={room:a.id for a in AREAS.values() for room,_ in a.rooms}
-        original.update({previous:original[current] for current,previous in TREASURE_IDS.items()})
-        original.update({70:None,71:None,72:None,451:"corel",551:"rocket",574:"wutai",572:"wutai",
-                         573:"wutai",441:"costa",347:"weapons",654:"snow",626:"capital",629:"capital",
-                         744:"crater",439:"junon",85:"islands",84:"islands",682:"glacier",348:"farm"})
+        original=origin_fields()
         out=bytearray()
         for k,dest in enumerate(self.world):
             if not dest:dest=self.world[k^1]

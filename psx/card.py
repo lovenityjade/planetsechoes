@@ -10,7 +10,7 @@ def filename(digest,n):
 def configuration(p):
     o=p.o
     title="Suspend  -  File 15" if o["ironman"] else "Auto Save  -  File 15"
-    return (bytes([o["ironman"],o["auto_save"],o["no_saving"],0])+b"PE01"+
+    return (bytes([o["ironman"],not (o["ironman"] or o["no_saving"]),o["no_saving"],0])+b"PE01"+
             bytes.fromhex(p.digest[:40])+bytes(4)+encode(title,True,False).ljust(48,b"\xff")+
             encode("Do not remove memory card 1.",True,False))
 
@@ -22,7 +22,7 @@ def apply(d,p):
         suffix=p.digest[:4].upper()+f"{n:02}"
         if n==15:
             if p.o["ironman"]:suffix="PAUSE1"
-            elif p.o["auto_save"]:suffix="AUTO15"
+            elif not p.o["no_saving"]:suffix="AUTO15"
         def wide(s):return "".join(chr(ord(c)+0xfee0) for c in s).encode("shift_jis")
         patch(0x19c+(15-n)*36,wide("PE7/"+suffix),wide(f"FF7/SAVE{n:02}"))
     patch(MODULES["card"][0]-BASE,payload("card"))

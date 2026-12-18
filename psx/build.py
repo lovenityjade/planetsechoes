@@ -15,7 +15,7 @@ from .base import make_cue
 from .disc import Disc,LIMIT,RAW,check_sectors,sha
 from .merge import identify_inputs,merge
 
-def edit(d,p,progress=lambda stage,n:None,save_maps=None):
+def edit(d,p,progress=lambda stage,n:None,save_maps=None,*,debug_navigation=False):
     """All writes are to a private scratch copy created by merge()."""
     if not d.scratch:raise ValueError("Expected a new private track")
     icons=title.apply(d,p.digest)
@@ -43,8 +43,9 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
     battle.apply(d,p)
     progress("shops",.33)
     vendors=shops.apply(d,p)
-    info=world.apply(d,p,save_maps=save_maps,progress=lambda x:progress(
+    info=world.apply(d,p,save_maps=save_maps,debug_navigation=debug_navigation,progress=lambda x:progress(
         "world" if x<.42 else "atlas" if x<.70 else "routes",.35+.43*x))
+    if debug_navigation:info["debug_navigation"]=True
     info.update(vendors=len(vendors),checks=len(p.checks),icons=icons,hash=p.seal,version=VERSION)
     progress("parity",.79)
     info["modified"]=d.finish()
@@ -53,6 +54,9 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None):
 def package(directory,output,progress=lambda stage,n:None):
     """A single private download including cue sheet and optional sidecars."""
     directory=Path(directory)
+    report=directory/"disc.json"
+    if report.exists() and json.loads(report.read_text()).get("debug_navigation"):
+        raise ValueError("Diagnostic builds cannot be distributed")
     track=next(directory.glob("*.bin"))
     expected=track.stat().st_size
     with zipfile.ZipFile(output,"x",allowZip64=True) as z:
@@ -68,7 +72,7 @@ def package(directory,output,progress=lambda stage,n:None):
     with zipfile.ZipFile(output) as z:
         if z.getinfo(track.name).file_size!=expected:raise ValueError("Corrupt download package")
 
-def build(paths,out,seed,settings,progress=lambda stage,n:None):
+def build(paths,out,seed,settings,progress=lambda stage,n:None,*,debug_navigation=False):
     """Public Python entry point. The original tracks are always opened read-only."""
     p=generate(seed,settings)
     out=Path(out)
@@ -81,7 +85,7 @@ def build(paths,out,seed,settings,progress=lambda stage,n:None):
         progress("merge",.09)
         target=out/f"Planets-Echoes-{p.seal}.bin"
         merge(ordered,target,lambda x:progress("merge",.09+.14*x))
-        with Disc(target,scratch=True) as d:report=edit(d,p,progress,lambda maps:save("maps.json",maps))
+        with Disc(target,scratch=True) as d:report=edit(d,p,progress,lambda maps:save("maps.json",maps),debug_navigation=debug_navigation)
         if target.stat().st_size!=report["sectors"]*RAW or report["sectors"]>LIMIT:
             raise ValueError("Output would not fit one CD")
         progress("verify",.80)
@@ -115,7 +119,9 @@ def main():
     group.add_argument("--options",type=json.loads,default={})
     cli.add_argument("-o","--output",type=Path,required=True,help="New directory, outside all public roots")
     cli.add_argument("--zip",action="store_true")
+    cli.add_argument("--debug-navigation",action="store_true",help="Private field-test controls, cannot be packaged")
     args=cli.parse_args()
+    if args.zip and args.debug_navigation:cli.error("Cannot package diagnostic navigation")
     seed,settings=args.seed,args.options
     if args.configuration:
         settings=json.loads(args.configuration.read_text(encoding="utf-8"))
@@ -130,7 +136,7 @@ def main():
         nonlocal previous
         if previous!=stage:print(f"{ratio:4.0%}  {stage}",file=sys.stderr,flush=True)
         previous=stage
-    info=build(args.disc,args.output,seed,settings,progress)
+    info=build(args.disc,args.output,seed,settings,progress,debug_navigation=args.debug_navigation)
     if args.zip:package(args.output,args.output.with_name(args.output.name+".zip"),progress)
     print(canonical(info))
 
