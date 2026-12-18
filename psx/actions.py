@@ -7,7 +7,7 @@ from engine.settings import stream
 from .vm import Script,add,addw,bit,setb,setw,jump,number,party,wait,battle,movie,game,item,materia,money,u16
 from . import state as st
 
-from .equipment import EXTRA
+from .equipment import EXTRA,progression
 def line(s,width=30):
     return "\n".join(textwrap.wrap(s,width,break_long_words=False))
 
@@ -82,10 +82,14 @@ def give(s,plan,r):
         s.message("{YELLOW}Planet Shard{WHITE}  x{NUM}")
         return
     if k=="Progressive Gear":
-        for i,gear in enumerate(("Carbon Bangle","Crystal Bangle","Wizard Bracelet","Aegis Armlet","Mystile")):
-            with s.when(3,st.GEAR,4 if i==4 else 0,i):
-                s.emit(item(ALL_ITEMS[gear])).message("Obtained "+gear+"!")
-        with s.when(3,st.GEAR,3,4):s.emit(add(3,st.GEAR))
+        steps=progression(plan.o)
+        for i,(gear,ids) in enumerate(steps):
+            with s.when(3,st.GEAR,0,i):
+                for n in ids:s.emit(item(n))
+                desc="\nNew weapons for the crew." if gear.startswith("Weapon kit") else ""
+                s.message("Obtained "+gear+"!"+desc)
+        s.emit(add(3,st.GEAR))
+        with s.when(3,st.GEAR,4,len(steps)):s.emit(setb(3,st.GEAR,len(steps)-4))
         return
     if k=="Figurine":
         s.emit(item(95),add(3,st.FIGURES))

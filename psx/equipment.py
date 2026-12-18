@@ -7,6 +7,26 @@ from .ff7.ff7text import encode
 # everyone's ultimate, in particular Death Penalty, in their own slots.
 EXTRA={"Chair":199,"Dis Pair":244,"Excalibur":143}
 
+# In HEROES order. Every row upgrades attack power on the nine US character
+# records. Avoid starter placeholders, ultimate gimmicks and secret weapons.
+WEAPON_KITS=(
+    (132,164,148,193,178,217,231,248,202),
+    (134,166,151,194,180,220,233,246,208),
+    (142,174,158,195,188,227,240,252,213),
+)
+
+def progression(options):
+    from engine.data import HEROES
+    def kit(tier):
+        return ("Weapon kit "+("I","II","III")[tier],tuple(n for h,n in zip(HEROES,WEAPON_KITS[tier])
+                if h not in options["excluded_characters"]))
+    # After the last weapon, keep a rotation of equipment for new recruits.
+    return (
+        ("Carbon Bangle",(260,)),("Crystal Bangle",(264,)),("Wizard Bracelet",(268,)),
+        ("Aegis Armlet",(272,)),("Mystile",(284,)),kit(0),("Power Wrist",(288,)),
+        ("Mystile",(284,)),kit(1),("Sprint Shoes",(304,)),("Mystile",(284,)),kit(2),
+        ("Touph Ring",(296,)),("Ribbon",(306,)),("Sprint Shoes",(304,)),("Mystile",(284,)))
+
 def reserved(o):
     if o.get("starting_equipment")!="None":return frozenset()
     from .party import START_WEAPONS

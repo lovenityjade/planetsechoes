@@ -241,3 +241,32 @@ def test_early_guardian_scripts(mode,restricted,diamond,ruby):
     data=b[0xe80+r:]
     assert [data[i+5] for i in (0x6b3,0x709,0x813)]==([3,4,3] if ruby else [1,2,1])
     assert data[0x71c:0x720]==previous[245][0xe80+542+0x71c:0xe80+542+0x720]
+
+
+@pytest.mark.skipif(os.getenv('PE_RETAIL')!='1',reason='requires three user-supplied US discs')
+def test_progressive_armory_and_inventory():
+    from engine.data import HEROES,ALL_ITEMS
+    from psx.equipment import progression,WEAPON_KITS,EXTRA
+    from psx.party import START_WEAPONS
+    from psx.ff7.ff7text import decodeKernel
+    with Disc(".tmp/pristine/ff7-1.bin") as disc:
+        k=Kernel(disc.read("INIT/KERNEL.BIN"))
+    for label,n in ALL_ITEMS.items():
+        part,start=next((p,b) for p,b in ((22,288),(21,256),(20,128),(19,0)) if n>=b)
+        table=k.parts[part]
+        pos=struct.unpack_from("<H",table,2*(n-start))[0]
+        retail=decodeKernel(bytes(table[pos:table.index(255,pos)+1])).strip()
+        assert retail.casefold()=={"Tough Ring":"Touph Ring"}.get(label,label).casefold()
+    w=k.parts[5]
+    for h,series in enumerate(zip(START_WEAPONS,*WEAPON_KITS,strict=True)):
+        now=w[44*series[0]+4]
+        for i in series[1:]:
+            assert i not in EXTRA.values()
+            offset=(i-128)*44
+            assert struct.unpack_from("<H",w,offset+14)[0]&(1<<h)
+            assert w[offset+4]>now
+            now=w[offset+4]
+    for index,name in enumerate(HEROES):
+        solo=progression({"excluded_characters":[x for x in HEROES if x!=name]})
+        assert [solo[i][1] for i in (5,8,11)]==[(t[index],) for t in WEAPON_KITS]
+        assert all(ids and all(n in ALL_ITEMS.values() for n in ids) for _,ids in solo)

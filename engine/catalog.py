@@ -82,8 +82,8 @@ toggle("legends","Legends Never Die","Aerith survit et progresse comme les autre
 toggle("outfits","Wall Market Outfits","Costumes de la rencontre avec Don Corneo pour Cloud, Aerith et Tifa.")
 
 group("Butin")
-choice("equipment","Puissance des trésors","Unrestricted|Balanced|Progressive|Vanilla tier","Unrestricted autorise même un équipement ultime dans le tout premier coffre.")
-toggle("progressive_items","Progressive Items","Les trouvailles d’une même série améliorent leur puissance.")
+choice("equipment","Puissance des trésors","Unrestricted|Balanced|Progressive|Vanilla tier","Unrestricted autorise un équipement ultime dès le premier coffre. Progressive utilise la série de Progressive Items.")
+toggle("progressive_items","Progressive Items","Les cinq premières trouvailles donnent des armures. Les lots d’armes aux étapes 6, 9 et 12 équipent les héros inclus, même ceux qui restent à recruter. Le reste de la série fournit armures et accessoires.")
 num("monster_box","Monster-in-a-Box",0,100,5,"Proportion des coffres défendus par des ennemis ordinaires.",1,"%")
 num("boss_box","Boss-in-a-Box",0,100,0,"Proportion des coffres défendus par un boss.",1,"%")
 toggle("empty_chests","Empty Chests","Autorise des coffres vides parmi les récompenses secondaires.")

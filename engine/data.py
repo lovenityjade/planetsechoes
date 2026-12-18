@@ -51,7 +51,22 @@ EQUIPMENT = {
 }
 ULTIMATES = {"Ultima Weapon":143,"Missing Score":175,"Premium Heart":159,"Princess Guard":200,
              "Limited Moon":189,"Conformer":228,"HP Shout":241,"Death Penalty":254,"Venus Gospel":214}
-ALL_ITEMS = ITEMS | EQUIPMENT | ULTIMATES
+# Keep explicit inventory and plando choices separate from the random stock.
+# Adding a supported manual choice must not reroll every existing chest.
+SUPPLIES = {
+    "Organics":133,"Crystal Sword":134,"Heaven's Cloud":141,"Ragnarok":142,
+    "Crystal Glove":151,"God's Hand":158,"Microlaser":166,"Max Ray":174,
+    "Silver Barrette":178,"Spring Gun Clip":188,"Striking Staff":193,
+    "Prism Staff":194,"Aurora Rod":195,"Slash Lance":202,"Spirit Lance":213,
+    "Pinwheel":217,"Oritsuru":227,"Blue M-phone":231,"Crystal M-phone":233,
+    "Starlight Phone":240,"Winchester":246,"Supershot ST":252,
+    "Protect Vest":289,"Earring":290,"Talisman":291,"Amulet":293,"Champion Belt":294,
+    "Poison Ring":295,"Circlet":297,"Star Pendant":298,"Silver Glasses":299,
+    "Fairy Ring":301,"Jem Ring":302,"White Cape":303,"Peace Ring":305,"Ribbon":306,
+    "Fire Ring":307,"Bolt Ring":309,"Tetra Elemental":310,"Safety Bit":311,"Curse Ring":313,
+    "Protect Ring":314,"Cat's Bell":315,"Water Ring":317,"Sneak Glove":318,"HypnoCrown":319,
+}
+ALL_ITEMS = ITEMS | EQUIPMENT | ULTIMATES | SUPPLIES
 BOSSES = {
     324:"Guard Scorpion", 364:"Air Buster", 386:"Aps", 412:"Reno", 456:"Sample H0512",
     460:"Hundred Gunner", 464:"Rufus", 468:"Motor Ball", 288:"CMD. Grand Horn",
