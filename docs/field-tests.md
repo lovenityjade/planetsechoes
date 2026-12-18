@@ -44,6 +44,9 @@ python tests/survey.py .tmp/trial/pathsexplore walk
 python tests/overland.py .tmp/trial/pathsexplore cabinmaps --ship --menus
 python tests/survey.py .tmp/trial/pathsexplore mapcheck --quick --menus
 python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,snow
+python tests/trials.py alt returns shortreturns
+python tests/overland.py .tmp/trial/altreturns long-way --returns
+python tests/overland.py .tmp/trial/altshortreturns short-way --returns
 ```
 
 The ship test walks from the bridge to the crew quarters and through each active cabin, checks the Operations briefing and chocobo dialogue where present, and returns to the bridge without earning a check. The VRAM test also opens all of these maps from the bridge. Each must load a distinct texture, and Square must restore the current cabin.
@@ -54,7 +57,11 @@ To exercise different field models, build `leader0` through `leader8` in the sam
 
 With `--menus`, the PCSX driver opens the native tracker at each first visit. It compares both the world page and the current field page with their nine sectors on the player CD. It zooms, exits with Start in even-numbered rooms or Cross in odd ones, and compares all 18,432 bytes of the two borrowed VRAM rectangles against the state before Triangle. A change of room, position, check count or input lock also fails the test. Use the standard cursor and enable Map Tracker and Minimap. This read-only test locates VRAM by matching the full world map upload in a transient core snapshot. It never restores a state.
 
+With `--returns`, the controller visits every initially accessible Decoupled entrance with a separate Passage exit. For an unlocked passage, it verifies the destination room, walks to its exit and returns to the world. A locked passage must keep the player on the exact same spot without increasing the visit count. The test requires at least one passage of each kind.
+
 The refusal test presses Square at an inter-area gate, dismisses the missing-key message, checks the player's unchanged position and walks out. The separate field script audit removes all inter-area doors before verifying local connectivity in both directions. A direct flight or Rescue cannot hide a missing return route.
+
+Run `PE_RETAIL=1 python -m pytest tests/test_retail.py::test_original_field_gateways` to compare Original with the gateway tables on the US disc. This catches the loss of an optional branch even if every room is still reachable. It counts directed links between fields, combines duplicate versions of the Nibelheim square and Mideel, and checks that each retained connection works in both directions in the routing graph. Three transitions lead to non-walkable views. The wall now leads directly to the Shinra tower, and the raid starts on its first walkable screen. The comparison excludes event scripts and world-map landings.
 
 ## Interpreting a run
 

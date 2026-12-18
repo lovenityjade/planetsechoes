@@ -136,6 +136,8 @@ def test_autosave_and_rescue_guide(tab):
     article=p.locator("#guide").inner_text()
     assert "Triangle → Echoes → Rescue" in article and "carte 1, fichier 15" in article
     assert "Carré → Crew quarters" not in article
+    assert "Exploration → Donjons" in article and "Decoupled" in article
+    assert "Se repérer à bord" in article and "Triangle → Echoes → Map" in article
 
 @browser
 def test_sections_and_storage(tab, tmp_path):
@@ -624,7 +626,9 @@ def test_public_alpha_and_language(tab):
     assert "Required reports" in p.locator("#sheet").inner_text()
     assert "Bring the shards" in p.locator("#sheet").inner_text()
     p.locator('[data-page="guide"]').click()
-    assert "If you get stuck" in p.locator("#guide").inner_text()
+    guide=p.locator("#guide").inner_text()
+    assert "If you get stuck" in guide and "Exploration → Dungeons" in guide
+    assert "Finding your way aboard" in guide and "Decoupled" in guide
     p.goto(url+"tracker.html")
     p.locator("html[lang=en] #token-tabs button").first.wait_for()
     assert not p.locator("#alpha").is_visible()

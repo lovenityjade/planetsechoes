@@ -17,7 +17,7 @@ from engine.settings import parse_envelope
 from psx import paths, state as st
 from psx.approach import coordinates
 from psx.disc import Disc
-from psx.passages import HEADER,MAGIC,ACTION,PANEL,LIFTS,root
+from psx.passages import BACK,HEADER,MAGIC,ACTION,PANEL,LIFTS,root
 from psx.layout import Layout
 from psx.terrain import Mesh,dist
 from retro import Probe,ROOT
@@ -286,7 +286,7 @@ class Walk:
         if root(m,self.entity(self.player())[3])!=root(m,triangle):
             self.passage([Opening(0,m.centers[triangle],triangle,0,0,0)],self.openings())
 
-    def door(self,target,*,index=None):
+    def prepare_door(self,target,index=None):
         n=self.room()
         m=self.mesh()
         rows=self.openings()
@@ -294,15 +294,31 @@ class Walk:
             choices=[p for p in rows if p.target in (target,PANEL) and (index is None or index==p.index)]
             opening=self.passage(choices,rows)
             self.approach(opening)
-        else:
-            i=paths.links(self.plan,n,self.rooms.get(n)).index(target)
-            xyz=self.read(self.triggers()+548+16*i,"3i")
-            t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
-            self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
-            self.crossed.add((n,i+1))
+            return opening
+        i=paths.links(self.plan,n,self.rooms.get(n)).index(target)
+        xyz=self.read(self.triggers()+548+16*i,"3i")
+        t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
+        self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
+        self.crossed.add((n,i+1))
+
+    def locked_door(self,target):
+        n=self.room()
+        self.prepare_door(target)
+        before=self.entity(self.player())
+        self.press("Square",80)
+        self.g.shot("locked-"+str(n)+"-"+str(target))
+        assert self.window()==6 and self.room()==n,(n,target,self.room(),self.window())
+        self.press(delay=95)
+        assert not self.window() and not self.read(0x9ac26)
+        assert self.room()==n and self.entity(self.player())==before
+        self.event("refused",target=target)
+
+    def door(self,target,*,index=None):
+        n=self.room()
+        opening=self.prepare_door(target,index)
         self.g.shot("door-"+str(n)+"-"+str(target))
         self.g.run(3,"Square")
-        if n in LIFTS and rows:
+        if n in LIFTS and opening:
             self.g.run(70)
             assert self.window()==6
             self.g.shot("panel-"+str(n))
@@ -314,9 +330,13 @@ class Walk:
             for _ in range(idx):self.press("Down",14)
             self.press(delay=32)
         self.g.run(510)
-        if target>0:
+        if target==BACK:
+            route=self.plan.routes[self.rooms[n]]
+            self.wait_for(entry(route.back,self.plan.o))
+            self.event("passage",source=n,destination=route.back)
+        elif target>0:
             self.wait_for(target)
-            if rows and n not in LIFTS:
+            if opening and n not in LIFTS:
                 expected=opening.landing
                 arrived=self.entity(self.player())[3]
                 assert root(self.mesh(),arrived)==root(self.mesh(),expected),(n,target,expected)
@@ -410,23 +430,37 @@ def refused(g,areas):
             if access.open({v for v in access.needs if has(v)}):continue
             for step in walk(k,room,n,g.plan.o):g.door(step)
             room=n
-            rows=g.openings()
-            opening=g.passage([q for q in rows if q.target==dest],rows)
-            g.approach(opening)
-            before=g.entity(g.player())
-            g.press("Square",80)
-            g.g.shot("locked-"+str(n)+"-"+str(dest))
-            assert g.window()==6 and g.room()==n,(n,dest,g.room(),g.window())
-            g.press(delay=95)
-            assert not g.window() and not g.read(0x9ac26)
-            assert g.room()==n and g.entity(g.player())==before
+            g.locked_door(dest)
             denied.append((n,dest))
-            g.event("refused",target=dest)
             count+=1
         assert count,k
         for step in walk(k,room,src,g.plan.o):g.door(step)
         g.door(0)
     g.event("complete",denied=denied,areas=len(areas))
+
+def returns(g):
+    """Try all initially reachable Decoupled passages, then leave on foot."""
+    p=g.plan
+    assert p.o["entrances"]=="Decoupled" and p.start=="Highwind"
+    g.start()
+    g.pilot()
+    open_keys=set(p.party)|set(p.o["inventory"])
+    taken=blocked=0
+    for key,r in p.routes.items():
+        if not r.open(open_keys) or r.back in ("Highwind",key):continue
+        g.fly(key)
+        if p.routes[r.back].open(open_keys):
+            g.door(BACK)
+            taken+=1
+        else:
+            visits=g.read(EV+st.COUNTS["visits"],"H")
+            g.locked_door(BACK)
+            assert g.read(EV+st.COUNTS["visits"],"H")==visits
+            blocked+=1
+        assert not g.checked()
+        g.door(0)
+    assert taken and blocked
+    g.event("complete",taken=taken,blocked=blocked,seal=p.seal)
 
 def survey(g,areas,actors,*,all_paths=False,menus=None):
     g.start()
@@ -536,6 +570,7 @@ def main():
     a.add_argument("--verbose",action="store_true")
     a.add_argument("--survey",help="all or comma-separated area keys")
     a.add_argument("--ship",action="store_true")
+    a.add_argument("--returns",action="store_true",help="Try open and locked Decoupled passages")
     a.add_argument("--refused",help="comma-separated open regions with adjacent locked doors")
     a.add_argument("--approach",action="store_true")
     a.add_argument("--all-paths",action="store_true")
@@ -546,7 +581,7 @@ def main():
     plan=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
     if json.loads((base/"disc.json").read_text()).get("debug_navigation"):
         raise ValueError("Use a player build")
-    if args.menus and (args.refused or not (args.ship or args.survey)):
+    if args.menus and (args.refused or args.returns or not (args.ship or args.survey)):
         a.error("--menus needs --survey or --ship")
     player=Disc(next(base.glob("*.bin"))) if args.menus else nullcontext()
     with player as disc_image, Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:
@@ -559,6 +594,7 @@ def main():
                 menus=AtlasDisplay(w,disc_image)
             if args.ship:ship(w,menus)
             elif args.refused:refused(w,args.refused.split(","))
+            elif args.returns:returns(w)
             elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths,menus=menus)
             else:shards(w,rescue=not args.walk_out)
         except Exception:

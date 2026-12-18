@@ -9,7 +9,7 @@ import math
 import struct
 from engine.data import AREAS
 from engine.rooms import TITLES,entry,neighbors,title,original,ship_rooms
-from .passages import CLIMB,PANEL,OUTDOORS
+from .passages import BACK,CLIMB,PANEL,OUTDOORS
 from . import atlas, state as st, travel
 from .ff7.ff7text import encode
 from .terrain import gates,dist
@@ -24,7 +24,7 @@ def links(p,room,key):
     targets=neighbors(key,p.o)[room]
     if room==entry(key,p.o):
         targets=[0]+targets
-        if p.routes[key].back not in ("Highwind",key):targets.append(-1)
+        if p.routes[key].back not in ("Highwind",key):targets.append(BACK)
     elif original(p.o) and room in OUTDOORS:targets=[0]+targets
     return targets
 
@@ -109,6 +109,12 @@ def listen(s,targets):
         with s.when(5,REQUEST,0,i):s.goto("exit/"+str(i))
 
 def follow(s,t,p,room,key,targets):
+    def guard(destination):
+        # A locked crossing must return control on the current floor.
+        # Checking only after the jump strands a walker at the far exit.
+        from .actions import gate
+        route=p.routes[destination]
+        if not route.shortcut:gate(s,route.needs,"resume")
     floor=t.floors.get(room)
     for i,n in enumerate(targets,1):
         s.label("exit/"+str(i)).emit(0x33,1,0x4a,1)
@@ -121,19 +127,16 @@ def follow(s,t,p,room,key,targets):
                 x,y,_,tri=end.point
                 s.label("floor/"+str(dest)).emit(jump(dest,x,y,tri,end.facing)).goto("resume")
         elif n==room:s.emit(CLIMB).goto("resume")
+        elif n==BACK:
+            destination=p.routes[key].back
+            guard(destination)
+            s.emit(jump(*t.points[entry(destination,p.o)])).goto("resume")
         elif n>0 and floor:
-            if t.locations[n]!=key:
-                # Denied at the door. The traveller stays exactly where
-                # they stood with all the ordinary controls re-enabled.
-                from .actions import gate
-                route=p.routes[t.locations[n]]
-                if not route.shortcut:gate(s,route.needs,"resume")
+            if t.locations[n]!=key:guard(t.locations[n])
             portal=floor.rows[i-1]
             if portal.hidden:s.emit(CLIMB)
             s.emit(jump(*portal.arrival())).goto("resume")
-        else:
-            dest=n if n>0 else entry(p.routes[key].back,p.o)
-            s.emit(jump(*t.points[dest])).goto("resume")
+        else:s.emit(jump(*t.points[n])).goto("resume")
     if key is None:return
     s.label("home").emit(0x33,1,0x4a,1)
     # Preserve the party's mode of travel. A direct approach returns to

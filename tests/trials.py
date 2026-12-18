@@ -32,6 +32,10 @@ def recipe(name):
         return "Every path",dict(goals=["shards"],opening=False,ending=False,
             always_run=True,instant_text=True,start_area="Highwind",start_count=3,
             keycards="Separate",inventory={n:1 for n in (*KEYS,*VEHICLES) if n!="Black Materia"})
+    if name in ("returns","shortreturns"):
+        return "Return passage",dict(goals=["shards"],entrances="Decoupled",opening=False,
+            ending=False,instant_text=True,always_run=True,
+            dungeon_layout="Original" if name=="returns" else "Compact")
     if name=="compact":
         return "Highwind 1",dict(preset(DIFFICULTIES[0],LENGTHS[0]),dungeon_layout="Compact")
     if name=="all":
@@ -46,7 +50,7 @@ def recipe(name):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("prefix",help="Unused local trial prefix")
-    ap.add_argument("cases",nargs="+",choices=(*PRESETS,*LEADERS,"all","heart","presets","explore","compact"))
+    ap.add_argument("cases",nargs="+",choices=(*PRESETS,*LEADERS,"all","heart","presets","explore","compact","returns","shortreturns"))
     opt=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",opt.prefix):ap.error("Invalid prefix")
     inputs=sorted((ROOT/".tmp/pristine").glob("ff7-?.bin"))

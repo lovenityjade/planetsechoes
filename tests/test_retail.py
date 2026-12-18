@@ -7,6 +7,45 @@ from psx.archive import Kernel,Scenes
 from psx.disc import Disc,check_sectors,sha
 from psx.merge import identify_inputs,merge,CLIPS,MOVIE_TABLE
 
+@pytest.mark.skipif(os.getenv('PE_RETAIL')!='1',reason='private FFVII disc needed')
+def test_original_field_gateways():
+    """Identify lost side doors even if a second path still reaches the room."""
+    from engine.dungeons import COPIES
+    from engine.plan import generate
+    from engine.rooms import borders,locations,ship_rooms
+    from psx.layout import Layout
+    from psx.paths import links
+    from psx.terrain import Mesh,gates
+
+    p=generate("Passages",dict(entrances="Vanilla",dungeon_layout="Original"))
+    where=locations(p.routes,p.o)
+    rooms=(*where,*ship_rooms(p.o))
+    # The Nibelheim interiors share two versions of the village square.
+    # Mideel's shops belong to the town, never to its Weapon Hunt variant.
+    def floor(room):
+        source=COPIES.get(room,room)
+        return {282:284,714:712}.get(source,source)
+
+    routes={(floor(n),floor(m)) for n in rooms for m in links(p,n,where.get(n)) if m>0}
+    for x,y in borders(p.routes,p.o):
+        routes.update(((floor(x),floor(y)),(floor(y),floor(x))))
+    with Disc(".tmp/pristine/ff7-3.bin") as disc:
+        layout=Layout(disc)
+        sources={COPIES.get(n,n) for n in rooms}
+        # The world table and scripted sequences have their own tests.
+        retail={(floor(n),floor(dest)) for n in sources
+                for _,dest,_ in gates(layout[n]) if dest>=65}
+        assert len(where)>=588 and len(retail)>=759
+        # The plate panorama and the aerial approach to the raid have
+        # no visible floor. Join the wall to the tower on foot and land
+        # directly on the first walkable screen of the raid.
+        assert not Mesh(layout[225]).view and not Mesh(layout[731]).view
+        assert retail-routes=={(224,225),(227,225),(732,731)}
+        assert {(224,227),(227,224)}<=routes
+        assert 0 in links(p,732,"raid")
+    assert all((b,a) in routes for a,b in routes)
+
+
 @pytest.mark.skipif(os.getenv('PE_RETAIL')!='1',reason='requires three user-supplied US discs')
 def test_retail(tmp_path):
     paths=identify_inputs(Path('.tmp/pristine').glob('ff7-?.bin'))

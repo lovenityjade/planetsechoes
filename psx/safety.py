@@ -132,7 +132,7 @@ def guarded_exit(program,branch,room,route):
     return branch
 
 def check_room(t,n):
-    from .passages import PANEL,group_for,CLIMB
+    from .passages import BACK,PANEL,group_for,CLIMB
     mesh=t.meshes[n]
     field=mesh.field
     room,x,y,tri,face=t.points[n]
@@ -153,6 +153,9 @@ def check_room(t,n):
     exits=set()
     rows=t.doors[n]
     require(0<len(rows)<=(255 if area else 12),n,"missing or excess exits")
+    key=t.locations.get(n)
+    passage=bool(key and n==t.entry(key) and t.routes[key].back not in ("Highwind",key))
+    require(sum(dst==BACK for dst,_,_ in rows)==int(passage),n,"unexpected decoupled exit count")
     require(all(struct.unpack_from("<H",data,56+24*j+18)[0]==0x7fff for j in range(12)),n,"retired gateway")
     for j,(target,point,radius) in enumerate(rows):
         u,v,z,i=point
@@ -187,7 +190,10 @@ def check_room(t,n):
         elif target==0:
             require(jump(45,0,0,0,0) in branch[:96],n,"missing world exit")
         else:
-            back=t.entry(t.routes[t.locations[n]].back)
+            require(target==BACK and passage,n,"unexpected exit")
+            destination=t.routes[key].back
+            branch=guarded_exit(program,branch,n,t.routes[destination])
+            back=t.entry(destination)
             require(branch.startswith(jump(*t.points[back])),n,"missing decoupled passage")
     rescue=setb(3,st.MENU_RETURN,0)+setb(3,st.PENDING,0)+b"\x33\1\x4a\1"+jump(*t.points[72])
     require(rescue in program,n,"no rescue")

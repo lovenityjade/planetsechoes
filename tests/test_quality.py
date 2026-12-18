@@ -146,7 +146,26 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
                         m.setitem(l[n].scripts,(0,0),bytes(damaged))
                         with pytest.raises(ValueError,match=error):check_room(t,n)
         else:
+            from psx.safety import check_room,routed
+            from psx.passages import BACK
             assert not any(p.target==301 for p in t.floors[300].rows)
+            # A decoupled return must enforce the destination's conditions
+            # while the player can still walk away on the original floor.
+            tested=0
+            for key,route in p.routes.items():
+                if route.back in ("Highwind",key) or not p.routes[route.back].needs:continue
+                n=t.entry(key)
+                i,=[i for i,(dst,_,_) in enumerate(t.doors[n],1) if dst==BACK]
+                program=l[n].scripts[0,0]
+                pos=len(program)-len(routed(program,i,n))
+                for at,error in ((pos+2,"requirement"),(pos+21,"control")):
+                    with monkeypatch.context() as m:
+                        damaged=bytearray(program)
+                        damaged[at]^=1
+                        m.setitem(l[n].scripts,(0,0),bytes(damaged))
+                        with pytest.raises(ValueError,match=error):check_room(t,n)
+                tested+=1
+            assert tested
             for route in p.routes.values():
                 wm=t.foot.get(route.origin)
                 if wm:assert t.foot_exit(t.entry(route.target),route.target)==wm
