@@ -68,6 +68,20 @@ def test_preview_matches_python(tab):
         else:assert preview["tracker"]==expected,name
 
 @browser
+def test_beginner_summary_and_old_settings(tab):
+    p,_=tab
+    p.locator('[data-level="0"]').click()
+    p.locator('[data-duration="0"]').click()
+    readout=p.locator("#readout")
+    assert "Hybrid +5 · 100 % PV" in readout.inner_text()
+    assert "Instant" in readout.inner_text()
+    legacy=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50)
+    p.set_input_files("#import-file",{"name":"original.json","mimeType":"application/json",
+        "buffer":json.dumps(envelope("Highwind 1",legacy)).encode()})
+    p.locator("#hash",has_text="803DEE65").wait_for()
+    assert "Location · 50 % PV" in readout.inner_text()
+
+@browser
 def test_compare_edited_preset_and_import(tab):
     p,_=tab
     count=p.locator("#edited-count")

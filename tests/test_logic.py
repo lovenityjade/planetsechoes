@@ -36,6 +36,23 @@ def test_presets(level,length):
     assert p==generate("Tournoi 17",o)
     prove(p)
 
+@pytest.mark.parametrize("length",LENGTHS)
+def test_beginner_keeps_instant_materia_with_hybrid_bosses(length):
+    o=preset("Débutant",length)
+    assert (o["scaling"],o["scale_bias"],o["boss_hp"])==("Hybrid",5,100)
+    assert (o["materia_level"],o["equipment"],o["bossmizer"])==("Instant","Unrestricted",False)
+    assert o["starting_level"]==16 and o["start_count"]==3
+    assert preset("Facile",length)["scaling"]=="Location"
+
+def test_pre_balance_beginner_export_keeps_original_placements_and_card_id():
+    old=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50)
+    saved=envelope("Highwind 1",old)
+    assert "scaling" not in saved["settings"] and "scale_bias" not in saved["settings"]
+    p=generate(*parse_envelope(saved))
+    assert p.seal=="803DEE65"
+    assert p.o==parse_flags(flags(old))
+    assert generate("Highwind 1",preset("Débutant","Sprint")).seal!=p.seal
+
 @pytest.mark.parametrize("g",list(GOALS))
 def test_single_objectives(g):
     p=generate("Jade",{"goals":[g]})

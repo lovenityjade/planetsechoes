@@ -35,7 +35,10 @@ def preset(difficulty,length):
     settings.update(
         exp=(300,200,150,100,75)[d], ap=(250,200,125,100,75)[d], gil=(250,175,125,100,80)[d],
         drop_rate=(200,150,125,100,90)[d], starting_gil=(4000,2500,1200,600,250)[d],
-        boss_hp=(50,75,100,125,150)[d], enemy_hp=(55,75,100,115,135)[d],
+        # A full party starts Beginner with mastered Ice and Lightning.
+        # Use the real fight settings so exports and custom rules can replay it.
+        scaling="Hybrid" if d==0 else "Location",scale_bias=5 if d==0 else 0,
+        boss_hp=(100,75,100,125,150)[d], enemy_hp=(55,75,100,115,135)[d],
         starting_level=(16,12,9,7,5)[d], start_count=(3,2,1,1,1)[d],
         shared_exp=d<=2, boss_sense=d<=1, free_sense=d<=1, healing_shop=d<=2,
         free_escape=d<=1, materia_level=("Instant","Fast","Vanilla","Vanilla","Slow")[d],

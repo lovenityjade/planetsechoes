@@ -121,9 +121,9 @@ subset("banned_materia","Banned Materia",sorted(MATERIA),"Retire ces matérias d
 group("Combats")
 toggle("bossmizer","Bossmizer","Mélange les boss entre les combats gardiens admissibles.",True)
 toggle("enemizer","Enemizer","Mélange les formations ordinaires et celles des coffres.")
-choice("scaling","Level Scaling","Location|Player|Hybrid|Vanilla","Location utilise la puissance du boss d’origine. Player suit le niveau de l’équipe. Hybrid combine les deux.")
-num("scale_bias","Écart de niveau",-20,30,0,"Ajustement ajouté à la référence de niveau.")
-num("boss_hp","Boss HP Multiplier",5,1000,100,"Ajustement supplémentaire des HP des boss.",5,"%")
+choice("scaling","Level Scaling","Location|Player|Hybrid|Vanilla","Location reprend le boss du lieu. Player suit le niveau moyen des combattants actifs, arrondi vers le bas. Hybrid combine les deux à parts égales et arrondit le niveau vers le haut. Vanilla garde la puissance de chaque ennemi.")
+num("scale_bias","Écart de niveau",-20,30,0,"Ajouté au niveau des boss et des ennemis après le calcul. Le résultat reste entre 1 et 99. Cet écart affecte leurs statistiques de combat.",1)
+num("boss_hp","Boss HP Multiplier",5,1000,100,"Appliqué après le calcul des PV. En Hybrid, 100 % conserve la moyenne des PV de référence du lieu et de ceux calculés selon ton équipe.",5,"%")
 num("enemy_hp","Enemy HP Multiplier",5,1000,100,"Ajustement supplémentaire des HP ordinaires.",5,"%")
 num("stat_variance","Random Enemy Stats",0,80,0,"Marge symétrique de variation par statistique.",5,"%")
 toggles([

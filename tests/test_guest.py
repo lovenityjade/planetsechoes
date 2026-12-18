@@ -421,6 +421,28 @@ def test_scaled_health(mode,expected):
     g.call("entry")
     assert g.get(enemy+44)==g.get(enemy+48)==g.get(0xf5d04,2)==expected
 
+@pytest.mark.parametrize("level,hp,power,scaled_level,scaled_hp",[
+    (12,800,30,20,2045), (15,1200,24,21,2245), (19,2000,40,23,2645),
+])
+def test_beginner_boss_stats_at_party_level_17(level,hp,power,scaled_level,scaled_hp):
+    from engine.settings import preset
+    g=in_formation(**preset("Débutant","Sprint"))
+    # Active slots only. Floor the team average before combining it with
+    # the original location, then apply the level adjustment once.
+    for i,lv in enumerate((16,18,19)):
+        g.write(ACTORS+104*i+8,[i,lv])
+    g.write(EV+218,[1,level])
+    g.set(EV+220,hp)
+    foe=ACTORS+104*4
+    g.write(foe+8,[0,level])
+    g.set(foe+13,power,1)
+    g.set(foe+44,hp)
+    g.set(foe+48,hp)
+    g.call("entry")
+    assert g.get(foe+9,1)==scaled_level
+    assert g.get(foe+13,1)==power*(scaled_level+8)//(level+8)>power
+    assert g.get(foe+44)==g.get(foe+48)==scaled_hp
+
 
 
 def test_lost_fire_materia_still_has_a_spell():

@@ -34,3 +34,19 @@ python tests/traverse.py .tmp/trial/runall completion-01
 - `tests/reboot.py` uses two independent emulator processes and checks the memory card after hearing one rumor, equipping materia, switching Auto Save off and on, and practicing aboard the Highwind. To restart a private playthrough from its most recent file 15, pass `--witness --card .tmp/retro/PROFILE/save/card.mcd` to `tests/traverse.py` in a fresh profile. Only the complete raw memory card is passed to the frontend before boot. The game loads it through Continue.
 
 These are emulator tests. Physical PS1, PS2, PS3 and Vita compatibility still needs hardware testing.
+
+## Beginner balance
+
+All four Beginner presets keep Instant materia, three starting characters at level 16 and unrestricted equipment. The level setting is Hybrid with an adjustment of +5. Average the active team's levels, round down, then average that value with the encounter's reference level, round up and add five. Boss HP uses 100% of the hybrid HP calculation. The level rule also applies to regular enemies, which keep their 55% HP multiplier. Imported tournament rules keep their explicit values.
+
+On PCSX-ReARMed, a level 17 team with the same three members and initial equipment opened the following fights with Ice 3. These were separate controlled runs at level 17 to reproduce a player report. The table shows the first enemy's remaining HP after the spell, including any earlier self-damage.
+
+| Encounter | Previous preset | Revised preset | New starting HP |
+| --- | ---: | ---: | ---: |
+| Guard Scorpion | 0 | 1,418 | 2,045 |
+| Air Buster | 0 | 1,619 | 2,245 |
+| Aps | 0 | 1,417 | 2,545 |
+| CMD. Grand Horn | 0 | 1,472 | 2,645 |
+| Jenova BIRTH | 1,160 | 2,817 | 3,645 |
+
+Stronger weapons, elemental weaknesses and spell combinations can still finish a battle in one hit. There is no minimum turn count.

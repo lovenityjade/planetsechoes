@@ -81,9 +81,12 @@ function readout(data) {
   $("#summary-hash").textContent=active?.hash??digest??"········";
   displaySeal($("#seal"),data?.icons||[]);
   const prop=data?.tracker, isHidden=o.race||o.mystery;
+  const offset=o.scale_bias?" "+(o.scale_bias>0?"+":"")+o.scale_bias:"";
   $("#readout").replaceChildren(
     ...row(msg("Équipe"),isHidden?msg("Mystère"):prop?prop.party.join(", "):o.start),
     ...row(msg("Niveau initial"),isHidden?"?":msg("NV ")+o.starting_level),
+    ...row("Boss",isHidden?"?":o.scaling+offset+" · "+o.boss_hp+" % "+msg("PV")),
+    ...row(msg("Matérias"),isHidden?"?":o.materia_level),
     ...row(msg("Entrées"),isHidden?"?":o.entrances),
     ...row(msg("Logique"),isHidden?"?":o.logic),
     ...row(msg("Checks actifs"),prop?.total??(isHidden?msg("Masqués"):"—")));
