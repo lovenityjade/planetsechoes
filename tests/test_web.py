@@ -215,7 +215,9 @@ def test_player_flow(tab,tmp_path):
     with p.expect_request("**/job/disc/1") as req:
         p.get_by_text("Reprendre et générer",exact=True).click()
     assert not req.value.headers["content-range"].startswith("bytes 0-")
-    p.get_by_text("Télécharger le ZIP",exact=True).wait_for(timeout=180000)
+    # Wall time includes deliberate cooling pauses on private build machines.
+    budget=int(os.getenv("PE_BUILD_TIMEOUT","180"))
+    p.get_by_text("Télécharger le ZIP",exact=True).wait_for(timeout=budget*1000)
     assert seal in p.locator("#modal-title").inner_text()
     href=p.url
     p.reload()
@@ -355,7 +357,11 @@ def test_tracker_pending_room_selection_and_filters(tab):
 @pytest.mark.skipif(os.getenv("PE_DUCK")!="1" or os.getenv("PE_RETAIL")!="1",reason="requires private emulator")
 def test_duckstation_bridge(tab,tmp_path):
     from duck import launch
+    from duck_walk import DuckPad
+    from overland import Walk
+    from engine.settings import parse_envelope
     from psx.build import build
+    from psx.disc import Disc
     from tracker.bridge import Handler,ThreadingHTTPServer
     p,url=tab
     folder=tmp_path/"game"
@@ -376,22 +382,31 @@ def test_duckstation_bridge(tab,tmp_path):
             assert p.locator("#point-panel .group-btn").count()==7
             p.locator("#in").click()
             assert p.locator("#zoom").inner_text()=="1.5×"
-            with launch(next(folder.glob("*.cue")),slug="bridge-qa",speed=6) as step:
+            plan=generate(*parse_envelope(json.loads((folder/"seed.json").read_text())))
+            speed=2
+            with Disc(".tmp/pristine/ff7-3.bin") as disc, launch(
+                    next(folder.glob("*.cue")),slug="bridge-qa",speed=speed) as step:
                 p.locator("#connect").click()
                 p.get_by_text("Compagnon local",exact=True).click()
-                def move(sequence):
-                    for action in sequence.split():step(action)
-                move("6 Start:.04 2.2 Up:.023 .3 Circle:.024 4 Circle:.037 .4 Triangle:.05 .75")
-                move("Up:.023 .15 Up:.023 .3 Circle:.037 1 @echoes")
-                move("Down:.02 "*7+"Circle:.037 .34 @link Start:.054 1.6 @pilot")
-                p.wait_for_function("document.querySelector('#status').textContent==='Compagnon local'",timeout=8000)
+                core=DuckPad(step,bridge.trace.parent,speed)
+                w=Walk(core,plan,disc)
+                w.start()
+                w.steps("120 Triangle 330 Up Up Circle 260 @echoes")
+                w.steps("Down "*7+"Circle 60 @link Start 450 @pilot")
+                # The offline companion enforces a CSP without unsafe-eval.
+                # Use element locators so tests run with the player's policy.
+                p.locator("#status",has_text="Compagnon local").wait_for(timeout=15000)
                 p.locator("#local").click()
                 assert p.locator("#location").inner_text()=="Highwind"
-                move("Circle:.037 .33 Circle:.037 3.4 @fly Square:.065 5 @fountain")
-                p.wait_for_function("document.querySelector('#location').textContent.includes('Kalm')",timeout=12000)
+                w.pilot()
+                w.fly("kalm")
+                p.locator("#location",has_text="Kalm").wait_for(timeout=15000)
                 assert p.locator("#collected").inner_text()=="0 / 270"
-                move("Down+Left:.42 .3 Circle:.037 .98 @shard Circle:.037 .8")
-                p.wait_for_function("document.querySelector('#collected').textContent==='1 / 270'",timeout=8000)
+                w.actor(10)
+                w.g.shot("shard")
+                assert w.checked()==1
+                w.press()
+                p.locator("#collected",has_text="1 / 270").wait_for(timeout=15000)
                 assert p.locator('[data-id="kalm.ground.335"]').get_attribute('aria-pressed')=="true"
                 q=p.locator("[data-area=church]")
                 assert q.get_attribute("data-status")=="locked"

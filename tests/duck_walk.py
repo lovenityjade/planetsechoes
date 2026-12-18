@@ -4,9 +4,9 @@ Use the ordinary keyboard-to-pad bindings. A fresh F1 snapshot gives
 read-only feedback after each command. Nothing is injected or restored.
 The frame numbers here are estimates from the configured speed.
 """
-import argparse,json,re,time
+import argparse,json,re
 from pathlib import Path
-from duck import ROOT,launch
+from duck import ROOT,launch,wait
 from gauntlet import snapshot
 from overland import Walk,shards,survey
 from engine.plan import generate
@@ -26,9 +26,9 @@ class DuckPad:
         return bytes(self.ram[a:a+n])
     def run(self,frames,key=""):
         # A three-frame tap at 4x is shorter than a host frame. Hold
-        # Square long enough for a poll. Field transitions wait for release.
-        if key:self.pad(f"{key}:{max(.080 if key=='Square' else .011,frames/self.fps):.5f}")
-        else:time.sleep(frames/self.fps)
+        # Square and the prompt selector long enough for a controller poll.
+        if key:self.pad(f"{key}:{max(.080 if key in ('Square','R1') else .011,frames/self.fps):.5f}")
+        else:wait(frames/self.fps)
         self.frame+=frames
         self.ram=None
     def press(self,key="Circle",delay=27):

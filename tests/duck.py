@@ -9,6 +9,17 @@ ROOT=Path(__file__).resolve().parents[1]
 KEYS={"Cross":"x","Circle":"z","Square":"a","Triangle":"s","Start":"Return","Select":"v",
       "Up":"Up","Down":"Down","Left":"Left","Right":"Right","L1":"q","L2":"1","R1":"w","R2":"2"}
 
+def wait(seconds):
+    """Ignore external pauses while the test and its emulator are suspended."""
+    stamp=os.environ.get("PE_PAUSE_NS")
+    if not stamp:
+        time.sleep(seconds)
+        return
+    def active():
+        return time.monotonic_ns()-int(Path(stamp).read_text())
+    end=active()+round(seconds*1e9)
+    while (remaining:=end-active())>0:time.sleep(remaining/1e9)
+
 def stop(proc):
     if proc.poll() is None:
         os.killpg(proc.pid, signal.SIGTERM)
@@ -103,7 +114,7 @@ Type = DigitalController
                 pic.save(out/(step[1:]+'.png'))
                 return pic
             if step.replace('.','',1).isdigit():
-                time.sleep(float(step))
+                wait(float(step))
                 return
             for win in root.query_tree().children:
                 if win.get_attributes().map_state==X.IsViewable and win.get_geometry().width>=500:
@@ -114,10 +125,10 @@ Type = DigitalController
             if any(k==0 for k in keys):raise ValueError(step)
             for k in keys:xtest.fake_input(d,X.KeyPress,k)
             d.sync()
-            time.sleep(float(duration or .09))
+            wait(float(duration or .09))
             for k in reversed(keys):xtest.fake_input(d,X.KeyRelease,k)
             d.sync()
-            time.sleep(.14)
+            wait(.14)
         yield execute
 
 if __name__=='__main__':
