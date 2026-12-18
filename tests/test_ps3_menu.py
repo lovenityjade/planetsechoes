@@ -30,6 +30,12 @@ def test_bilingual_navigation(menu):
                 assert menu.view()[5]
                 if FIELDS[key]["kind"] in ("number","choice","bool"):
                     continue
+                for parent, required in FIELDS[key].get("when", {}).items():
+                    if menu.editor.o[parent] != required:
+                        assert menu.locked(key)
+                        menu.press(1)
+                        assert menu.stack[-1][0] == section
+                        menu.editor.assign(parent, required)
                 menu.press(1)
                 assert menu.stack[-1][0] == key
                 assert menu.view()[4]
@@ -281,3 +287,70 @@ def test_direct_gil_entry_and_weight_lookup(menu, fr):
     menu.press(1)
     assert menu.editor.o["weights"]["starting_gil"] == {"1000009": 1}
     assert menu.editor.o["starting_gil"] == 9999999
+
+
+def test_controller_unavailable_and_reduced_quotas(menu):
+    menu.editor.assign("goals", ["checks", "games"])
+    menu.editor.assign("include", ["kalm"])
+    menu.open("targets")
+    assert ">" in menu.view()[4][0][1]
+    menu.press(4)
+    assert menu.editor.o["targets"]["checks"] == menu.editor.caps()["checks"]
+    menu.editor.assign("all_checks", True)
+    assert menu.view()[4][0][1] == "100%"
+    before = menu.editor.config()
+    menu.press(8)
+    menu.press(64)
+    assert menu.view()[4][1][1] == "-"
+    assert "Unavailable" in menu.view()[5]
+    for button in (1, 4, 8, 16, 128):
+        menu.press(button)
+    assert menu.editor.config() == before
+
+
+def test_controller_all_objective_receipts(menu):
+    from engine.goals import GOALS
+    assert len(GOALS) == 25
+    for index, name in enumerate(GOALS):
+        menu.fr = bool(index % 2)
+        menu.editor.apply(2, 1)
+        menu.open("goals")
+        # Heart clears the previous list. A different choice replaces Heart.
+        menu.press(32)
+        menu.press(1)
+        if name != "heart":
+            for _ in range(index + 1):
+                menu.press(64)
+            menu.press(1)
+        menu.press(2)
+        expected = preset(DIFFICULTIES[2], LENGTHS[1])
+        expected.update(goals=[name], goal_count=1, required=1)
+        ref = envelope(menu.editor.seed, expected)
+        assert menu.editor.config() == ref
+        assert compile_patch(menu.editor.config()) == compile_patch(ref)
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_locked_controls_are_inert(menu, fr):
+    menu.fr = fr
+    for parent, setting, controls in [
+        ("goals", ["heart"], ("random_goals", "goal_count", "required", "reward", "hybrid_checks", "all_checks")),
+        ("no_saving", True, ("save_anywhere", "auto_save")),
+        ("ironman", True, ("auto_save",)),
+        ("race", True, ("spoilers", "spoiler_types", "reveal", "playthrough", "spheres")),
+        ("random_limits", False, ("maximum_knowledge",)),
+        ("showdown", False, ("zack_prayer",)),
+    ]:
+        menu.editor.apply(2, 1)
+        menu.editor.assign(parent, setting)
+        before = menu.editor.config()
+        for item in controls:
+            section = next(k for k, rows in SECTIONS.items() if item in rows)
+            menu.open(section)
+            menu.stack[-1][3] = SECTIONS[section].index(item)
+            assert menu.locked(item) and menu.view()[5]
+            for button in (1, 4, 8, 16, 128, 256):
+                menu.press(button)
+                assert menu.stack[-1][0] == section
+                assert menu.editor.config() == before
+            menu.press(2)

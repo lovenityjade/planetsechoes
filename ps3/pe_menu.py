@@ -138,6 +138,25 @@ class Menu:
             return AREAS[value].name
         return str(value if self.fr else self.en["choices"].get(value,value)) or "-"
 
+    def locked(self, item):
+        """Explain controls disabled by the website for this configuration."""
+        o = self.editor.o
+        if o["race"] and item in RACE_PRIVATE:
+            return self.title("privacy"), self.t("Hidden in Race Mode.", "Masqué en mode course.")
+        if o["goals"] == ["heart"] and item in ("required", "reward", "random_goals", "goal_count"):
+            return "-", self.t("Heart of the Crater is exclusive. Find Black Materia and report before the final battle.",
+                               "Cet objectif est exclusif. Trouve la Matéria noire et fais ton rapport avant le combat final.")
+        if o["no_saving"] and item in ("auto_save", "save_anywhere") or o["ironman"] and item == "auto_save":
+            return self.display(False), self.t("Disabled by the save rules.", "Désactivé par les règles de sauvegarde.")
+        if item == "all_checks" and "checks" not in o["goals"] or item.startswith("hybrid_") and "hybrid" not in o["goals"]:
+            goal = "checks" if item == "all_checks" else "hybrid"
+            name = GOALS[goal].fr if self.fr else self.en["goals"][goal][0]
+            return "-", self.t("Select this objective first. ", "Choisis d’abord cet objectif. ") + name
+        dependencies = {"showdown": True} if item == "zack_prayer" else FIELDS[item].get("when", {})
+        for parent, value in dependencies.items():
+            if o[parent] != value:
+                return "-", self.t("Requires ", "Nécessite ") + self.title(parent) + " / " + self.display(value)
+
     def row(self, item):
         key, group, _, pos = self.stack[-1]
         e = self.editor
@@ -191,13 +210,14 @@ class Menu:
         if key == "rules":
             return self.title(item), str(len(SECTIONS[item])), self.title(SECTIONS[item][0])
         if key in SECTIONS:
+            disabled = self.locked(item)
+            if disabled:
+                return self.title(item), *disabled
             f = FIELDS[item]
             tip = f["help"] if self.fr else self.en["fields"][item][1]
             value = self.display(e.o[item])
             if item == "required":
                 value += " / " + str(e.max_reports())
-            if item in RACE_PRIVATE and e.o["race"]:
-                value = "Race Mode"
             if f["kind"]=="number":
                 choices = e.limits(item)
                 tip = f"{choices[0]} – {choices[-1]} {f.get('unit','')}   "+tip
@@ -220,6 +240,16 @@ class Menu:
         if key in ("goals","targets"):
             g = GOALS[item]
             name, tip = (g.fr,g.desc) if self.fr else self.en["goals"][item]
+            if key == "targets":
+                cap = e.caps()[item]
+                if item == "checks" and e.o["all_checks"]:
+                    return name, "100%", g.npc + " / " + tip
+                if not cap:
+                    return name, "-", self.t("Unavailable with the current rules. Change the rules or remove this objective.",
+                                             "Indisponible avec ces règles. Change les règles ou retire cet objectif.")
+                tip = (self.t("Maximum ", "Maximum ") + str(cap) + ". " + tip)
+                if value > cap:
+                    value = str(value) + " > " + str(cap)
             return name, self.display(value), g.npc+" / "+tip
         name = self.display(item)
         if "." in name:
@@ -254,6 +284,8 @@ class Menu:
             return "text"
         if key in ("gil_amount", "gil_find"):
             return "digits"
+        if key in SECTIONS and self.locked(item):
+            return "browse"
         if key in SECTIONS and item == "starting_gil":
             return "gil"
         if key == "weights" and group == "starting_gil":
@@ -264,6 +296,8 @@ class Menu:
             return "check"
         if key in SECTIONS and FIELDS[item]["kind"] in ("number", "bool", "choice"):
             choices = self.editor.limits(item)
+        elif key == "targets" and (not self.editor.caps()[item] or item == "checks" and self.editor.o["all_checks"]):
+            return "browse"
         elif key in FIELDS and (group is not None or key not in ("weights", "plando")):
             choices = self.editor.steps(key, item, group)
         else:
@@ -387,11 +421,13 @@ class Menu:
             self.stack.pop()
             self.message = self.t("Saved.","Sauvegardé.") if key=="save" else self.t("Loaded.","Chargé.")
         elif key in SECTIONS:
+            if self.locked(item):
+                return
             if item == "race" and e.o["race"]:
                 self.open("race_exit")
                 return
             if FIELDS[item]["kind"] not in ("number","bool","choice"):
-                if confirm and not (e.o["race"] and item in RACE_PRIVATE):
+                if confirm:
                     self.open(item)
                 return
             choices = e.limits(item)
@@ -401,6 +437,8 @@ class Menu:
                 self.open(key,item)
         elif key in FIELDS:
             choices = e.steps(key,item,group)
+            if not choices or key == "targets" and item == "checks" and e.o["all_checks"]:
+                return
             current = e.read(key,item,group)
             new = self.cycle(choices,current,b,d)
             if key == "weights" and new == 0:
@@ -416,5 +454,7 @@ class Menu:
         delta = -100 if b&128 else 100 if b&16 else d or 1
         if len(choices)<=100:
             delta = d or 1
+        if isinstance(choices, range) and value not in choices:
+            return choices[-1] if value > choices[-1] else choices[0]
         i = choices.index(value) if value in choices else 0
         return choices[(i+delta)%len(choices)]
