@@ -81,9 +81,16 @@ class Walk:
         self.trace.append(log)
         print(json.dumps(log),flush=True)
     def steps(self,s):self.g.steps(s.split())
+    def wait_prompt(self,*,welcome=False):
+        # The PE seal is already present while the field is still loading.
+        # Never send an extra confirmation before the intended window opens.
+        for _ in range(60):
+            if self.window()==6 and (not welcome or self.read(EV+st.WELCOME)):return
+            self.g.run(48)
+        raise RuntimeError(f"Field prompt did not open in room {self.room()}")
     def pilot(self):
         self.press()
-        assert self.window()==6
+        self.wait_prompt()
         self.g.shot("helm")
         self.press(delay=880)
         self.event("flight")
@@ -92,8 +99,10 @@ class Walk:
         if self.plan.o["opening"]:self.steps("d1 920")
         assert self.g.memory(EV+208,6)==b"PE"+bytes.fromhex(self.plan.seal)
         if self.plan.start=="Highwind":
-            self.steps("@intro Circle 80 @deck")
-            assert self.room()==72
+            self.wait_prompt(welcome=True)
+            self.steps("@intro Circle 80")
+            if self.room()!=72 or self.window() or self.read(0x9ac26):self.wait_for(72)
+            self.g.shot("deck")
         self.event("start",seal=self.plan.seal)
     def fly(self,k):
         x,z=self.ports[self.plan.routes[k].origin]

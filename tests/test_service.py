@@ -181,7 +181,7 @@ def test_real_network_job(tmp_path):
                         r = c.put(JOB+f"/disc/{n}",headers=h,content=src)
                         assert r.status_code==200,r.text
                 assert c.post(JOB+"/start",headers=h).status_code == 202
-                data = wait(c,h,"ready",timeout=180)
+                data = wait(c,h,"ready",timeout=int(os.getenv("PE_BUILD_TIMEOUT","180")))
                 assert data["report"]["sectors"] <= LIMIT
                 assert sorted(p.name for p in path.iterdir()) == ["download.zip","job.json"]
                 target=tmp_path/"user.zip"

@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import socket
 import threading
 import time
@@ -36,7 +37,7 @@ def tab(tmp_path):
             with sync_playwright() as pw:
                 browser=pw.chromium.launch(headless=True)
                 p=browser.new_page(viewport={"width":1440,"height":960},accept_downloads=True)
-                p.set_default_timeout(7000)
+                p.set_default_timeout(int(os.getenv("PE_WEB_TIMEOUT","7"))*1000)
                 p.on("pageerror",lambda e:errors.append(str(e)))
                 p.add_init_script("delete window.showSaveFilePicker")
                 p.goto(url)
@@ -378,7 +379,9 @@ def test_duckstation_bridge(tab,tmp_path):
         "opening":False,"targets":{"shards":1},"monster_box":0,
         "plando":{"items":{"kalm.ground.335":"Planet Shard","kalm.chest.330":"Ultima Weapon"}}})
     with ThreadingHTTPServer(("127.0.0.1",0),Handler) as bridge:
-        bridge.trace=Path(".tmp/duck/bridge-qa/run.log")
+        # Never use a previous log, memory card or F1 state as live evidence.
+        slug="bridge-qa-"+secrets.token_hex(6)
+        bridge.trace=Path(".tmp/duck")/slug/"run.log"
         thread=threading.Thread(target=bridge.serve_forever,daemon=True)
         thread.start()
         try:
@@ -392,9 +395,9 @@ def test_duckstation_bridge(tab,tmp_path):
             p.locator("#in").click()
             assert p.locator("#zoom").inner_text()=="1.5×"
             plan=generate(*parse_envelope(json.loads((folder/"seed.json").read_text())))
-            speed=2
+            speed=1.15
             with Disc(".tmp/pristine/ff7-3.bin") as disc, launch(
-                    next(folder.glob("*.cue")),slug="bridge-qa",speed=speed) as step:
+                    next(folder.glob("*.cue")),slug=slug,speed=speed) as step:
                 p.locator("#connect").click()
                 p.get_by_text("Compagnon local",exact=True).click()
                 core=DuckPad(step,bridge.trace.parent,speed)

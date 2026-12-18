@@ -2,6 +2,8 @@
 
 These private tests boot the generated CUE using a North American PS1 BIOS. The test driver chooses buttons using the seed, the original walkmesh and read-only game state. The player must reach actual entrances, face each actor, collect rewards, and report to the correct NPC. The driver can lose a fight. A successful build or solver result alone cannot produce a passing gameplay result.
 
+The browser and HTTP integration tests use loopback servers with private work directories. On a machine with a restricted CPU budget, set `PE_BUILD_TIMEOUT` in seconds for both real three-disc tests and `PE_WEB_TIMEOUT` for ordinary browser actions. The defaults are 180 and 7 seconds respectively. Neither variable changes the public service timeouts.
+
 ## Preparation
 
 Keep the three personal tracks under `.tmp/pristine/ff7-1.bin` through `ff7-3.bin`. Provide a personal BIOS at `.tmp/duck/scph5501.bin` or set `PS1_BIOS`. Use the project virtual environment. For PCSX-ReARMed, place the corresponding libretro C header at `.tmp/libretro/libretro.h` and set `PE_CORE` to the installed software core. DuckStation uses `DUCKSTATION` or `.tmp/duck/DuckStation.AppImage`, Xvfb and a fresh profile. Each run needs a new name. Disc data, screenshots, logs, BIOS files and cards stay private.
