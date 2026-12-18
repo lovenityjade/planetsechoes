@@ -15,7 +15,7 @@ planetsechoes.com {
 }
 
 ff7pe.com {
-    @not_readonly not method GET HEAD
-    respond @not_readonly 405
-    redir https://planetsechoes.com{uri} 302
+    @page method GET HEAD
+    redir @page https://planetsechoes.com{uri} 302
+    respond 405
 }
