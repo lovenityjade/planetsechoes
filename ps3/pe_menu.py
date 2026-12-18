@@ -14,6 +14,9 @@ ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz .@+'#
 HOME = ("seed", "preset", "rules", "save", "load", "language", "build")
 TITLES = {
     "home": ("Seed desk", "Configuration"),
+    "privacy": ("Race Mode", "Mode course"),
+    "hide": ("Keep hidden", "Garder masqué"),
+    "show": ("Show and edit", "Afficher et modifier"),
     "seed": ("Seed name", "Nom de la seed"),
     "preset": ("Presets", "Préréglages"),
     "rules": ("Game rules", "Règles du jeu"),
@@ -62,6 +65,8 @@ class Menu:
             rows = ["level", "length", "apply"]
         elif key == "home":
             rows = HOME
+        elif key == "privacy":
+            rows = ["hide", "show"]
         elif key == "rules":
             rows = list(SECTIONS)
         elif key in SECTIONS:
@@ -94,7 +99,7 @@ class Menu:
             saved = Editor("Preview")
             saved.load(path)
             if saved.o["race"]:
-                return "Race Mode"
+                return self.title("privacy")
             return saved.seed
         except (Invalid, OSError, ValueError):
             return self.t("Unreadable", "Illisible")
@@ -122,7 +127,7 @@ class Menu:
         if key == "home":
             name = self.title(item)
             level, length, hours = self.preset_text(e.level, e.length)
-            values = {"seed":e.seed, "language":"Français" if self.fr else "English",
+            values = {"seed":self.title("privacy") if e.o["race"] else e.seed, "language":"Français" if self.fr else "English",
                       "preset":self.t("Custom","Personnalisé") if e.custom else level+" / "+length,
                       "rules":str(len(SECTIONS)), "build":"BIN + CUE"}
             tips = {
@@ -138,7 +143,14 @@ class Menu:
                 "language":"English / Français",
                 "build":self.t("Use three US BINs in PSXISO. Only the seed and settings go online.",
                                "Place les trois BIN US dans PSXISO. Seuls la seed et les réglages sont envoyés.")}
+            if item == "seed" and e.o["race"]:
+                tips[item] = self.t("The race seed is hidden. Select to review privacy options.",
+                                    "Le nom est masqué. Sélectionne pour gérer son affichage.")
             return name, values.get(item,""), tips[item]
+        if key == "privacy":
+            return self.title(item), "", self.t(
+                "Editing reveals the seed on screen. Hide your stream before continuing.",
+                "La modification révèle la seed à l’écran. Masque ta diffusion avant de continuer.")
         if key == "preset":
             level, length, hours = self.preset_text(self.level, self.length)
             return self.title(item), {"level":level, "length":length, "apply":hours}[item], self.t(
@@ -181,7 +193,16 @@ class Menu:
         if "." in name:
             area, _, rest = name.partition(".")
             if area in AREAS:
-                name = AREAS[area].name+" / "+rest
+                region = AREAS[area].name
+                kind, _, number = rest.partition(".")
+                names = {"ground": ("Ground", "Sol"), "npc": ("NPC", "PNJ"),
+                         "chest": ("Chest", "Coffre"), "boss": ("Boss", "Boss"),
+                         "game": ("Game", "Jeu"), "recruit": ("Recruit", "Recrue")}
+                if kind in names and number.isdigit():
+                    detail = self.t(*names[kind]) + " " + number
+                    short = "Temple" if region == "Temple of the Ancients" else region
+                    return short + " / " + detail, self.display(value), region + " / " + detail
+                name = region + " / " + rest
         tip = self.title(group or key)
         if key == "weights" and value == -1:
             return name, "-", tip
@@ -245,7 +266,13 @@ class Menu:
             return
         if not (confirm or d or b&144):
             return
-        if key == "home" and item == "language":
+        if key == "privacy" and confirm:
+            self.stack.pop()
+            if item == "show":
+                self.open("seed")
+        elif key == "home" and item == "seed" and confirm and e.o["race"]:
+            self.open("privacy")
+        elif key == "home" and item == "language":
             self.fr = not self.fr
         elif key in ("home","rules"):
             if confirm:

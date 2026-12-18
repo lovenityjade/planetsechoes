@@ -60,3 +60,23 @@ def test_contracts():
     assert e.o["weights"]["enemizer"] == {"true": 7}
     e.set_entry("weights", "true", -1, "enemizer")
     assert e.o["weights"] == {}
+
+
+def test_failed_save_can_retry(tmp_path, monkeypatch):
+    from ps3 import pe_settings
+    editor = Editor("Replay me")
+    slot = tmp_path / "slot-01.json"
+    previous = slot.with_suffix(".new")
+    previous.write_bytes(b"old interrupted save")
+    def full(*args):
+        raise OSError("full")
+    with monkeypatch.context() as ctx:
+        ctx.setattr(pe_settings.os, "rename", full)
+        with pytest.raises(OSError, match="full"):
+            editor.save(slot)
+    assert list(tmp_path.iterdir()) == [previous]
+    editor.save(slot)
+    restored = Editor("Other")
+    restored.load(slot)
+    assert restored.config() == editor.config()
+    assert previous.read_bytes() == b"old interrupted save"

@@ -1,6 +1,7 @@
 """Controller editor state. All persisted values keep their original PE2 IDs."""
 from pathlib import Path
 import os
+from time import time_ns
 
 from engine.catalog import FIELDS
 from engine.data import AREAS, BOSSES, HEROES, KEYS, MATERIA, VEHICLES
@@ -35,15 +36,24 @@ class Editor:
         path = Path(path)
         data = canonical(self.config()).encode("utf-8")
         require(len(data) <= MAX_CONFIG, "Configuration trop grande.")
-        tmp = path.with_suffix(".new")
+        # A power cut must not reserve a slot forever. Never reuse a work
+        # file from a different invocation, even if the slot still looks free.
+        tmp = path.with_suffix(f".{time_ns()}.new")
         if path.exists():
             raise FileExistsError("Occupied slot")
-        with tmp.open("xb") as f:
-            if f.write(data) != len(data):
-                raise OSError("Short write")
-        if tmp.read_bytes() != data:
-            raise OSError("Readback failed")
-        os.rename(tmp, path)
+        stream = tmp.open("xb")
+        try:
+            with stream as f:
+                if f.write(data) != len(data):
+                    raise OSError("Short write")
+            if tmp.read_bytes() != data:
+                raise OSError("Readback failed")
+            if path.exists():
+                raise FileExistsError("Occupied slot")
+            os.rename(tmp, path)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
 
     def assign(self, key, value):
         if self.o["race"] and key in RACE_PRIVATE:

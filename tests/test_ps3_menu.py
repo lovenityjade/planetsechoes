@@ -112,3 +112,49 @@ def test_verify_list(menu, tmp_path):
     assert menu.view()[2] == 1
     assert menu.view()[4][0][0] == "00000000"
     assert menu.press(1) == "inspect"
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_race_seed_hidden_after_loading(menu, fr):
+    menu.fr = fr
+    secret = "Private tournament"
+    menu.editor.seed = secret
+    menu.editor.assign("race", True)
+    menu.editor.save(menu.slot(1))
+    menu.editor.seed = "Other"
+    menu.open("load")
+    for key in (1, 1, 1, 1, 64):
+        menu.press(key)
+        assert secret not in str(menu.view())
+    assert menu.stack[-1][0] == "privacy"
+    assert menu.editor.seed == secret
+    menu.press(1)
+    assert secret in str(menu.view())
+    menu.press(2)
+    assert secret not in str(menu.view())
+
+
+def test_bilingual_location_rows_fit(menu):
+    """Use the same pixel advances as the controller renderer at 720p."""
+    from PIL import ImageFont
+    font = ImageFont.truetype("web/assets/fonts/BarlowSemiCondensed-Medium.ttf", 25)
+    widths = {chr(i):round(font.getlength(chr(i))) for i in range(32,256) if chr(i).isprintable()}
+    for fr in (False, True):
+        menu.fr = fr
+        for key, field in FIELDS.items():
+            if not field.get("dynamic"):
+                continue
+            menu.open(key)
+            entries = menu.stack[-1][2]
+            assert "kalm.ground.335" in entries
+            names = set()
+            for item in entries:
+                label, value, tip = menu.row(item)
+                assert label not in names
+                names.add(label)
+                assert sum(widths.get(c, widths["?"]) for c in label) <= 354, label
+                if item == "kalm.ground.335":
+                    assert label == ("Kalm / Sol 335" if fr else "Kalm / Ground 335")
+                if label.startswith("Temple /"):
+                    assert "Temple of the Ancients" in tip
+            menu.press(2)

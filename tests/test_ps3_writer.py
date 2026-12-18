@@ -145,7 +145,7 @@ def test_process_exit_and_retry(job, monkeypatch, point):
         monkeypatch.setattr(writer, "merge", lambda *args: pytest.fail("unnecessary merge"))
     if point == "cancel":
         def cancel(step, _):
-            if step == "recover":
+            if step == "recover" and _ > .09:
                 raise InterruptedError
         with pytest.raises(InterruptedError):
             run(cancel)

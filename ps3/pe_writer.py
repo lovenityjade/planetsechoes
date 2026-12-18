@@ -107,7 +107,9 @@ def check_space():
 def interrupted(stage, marker, track, final, progress):
     """Single-instance console app. Never remove files outside its own stage."""
     entries = set(stage.iterdir())
-    if hasattr(os, "lstat") and (stage.is_symlink() or any(p.is_symlink() for p in entries)):
+    # The PPU libc exports a stub lstat that raises NotImplementedError.
+    # The PS3 HDD has no symlink API. Check links on hosts that support them.
+    if sys.platform != "ps3" and (stage.is_symlink() or any(p.is_symlink() for p in entries)):
         raise FileExistsError("Unexpected link")
     if not entries:
         stage.rmdir()
@@ -165,6 +167,7 @@ def generate(config, receipt, sources, work, destination, progress):
     progress("identify", .01)
     ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
     if stage.exists():
+        progress("recover", .09)
         recovered = interrupted(stage, marker, track, final, progress)
         if recovered:
             return plan.seal, *recovered
