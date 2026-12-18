@@ -214,6 +214,24 @@ __attribute__((section(".entry"))) int entry(void) {
         steps();
         if(EV[234]&1)((void (*)(void))0x800ded80u)();
     }
+    if(op==12){
+        /* Keep the active line-up while Cloud fights alone. SPTYE uses
+           FE for an empty slot. FF can pull someone from the old party. */
+        for(unsigned i=0;i<3;i++)
+            EV[248+i]=MEMBER(i)==255?254:MEMBER(i);
+        EV[251]=HEROES[0].hp==0;
+    }
+    if(op==13){
+        unsigned count=0;
+        for(unsigned i=0;i<3;i++){
+            unsigned id=EV[248+i];
+            MEMBER(i)=id<9?id:255;
+            count+=id<9;
+            EV[248+i]=0;
+        }
+        EV[180]=count;
+        EV[251]=0;
+    }
     if(op==3){
         restore_members();
         recruit(RECIPIENT);

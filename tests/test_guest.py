@@ -876,3 +876,26 @@ def test_repeated_recruit_is_a_permanent_bonus_only(rule):
         assert g.get(EV+232,2)==0x100
         assert g.get(EV+180,1)==1
         assert g.get(PARTY,3)==0xffff00
+
+@pytest.mark.parametrize("team",[[2,5,3],[0,8,255],[4,255,255]])
+def test_final_showdown_preserves_the_expedition_party(team):
+    g=on_field(showdown=True,permadeath=True)
+    g.write(PARTY,team)
+    g.set(EV+180,sum(h!=255 for h in team),1)
+    g.set(EV+236,12,1)
+    g.call("entry")
+    assert g.get(EV+251,1)==1 # do not enter solo battle at zero HP
+    g.set(SAVES+44,3600,2)
+    g.set(EV+236,12,1)
+    g.call("entry")
+    assert g.get(EV+251,1)==0
+    assert [g.get(EV+248+i,1) for i in range(3)]==[254 if h==255 else h for h in team]
+    g.write(PARTY,[0,255,255])
+    g.set(EV+180,1,1)
+    g.set(SAVES+44,200,2)
+    g.set(EV+236,13,1)
+    g.call("entry")
+    assert g.get(EV+248,4)==0
+    assert g.get(SAVES+44,2)==200
+    assert g.get(EV+180,1)==sum(h!=255 for h in team)
+    assert [g.get(PARTY+i,1) for i in range(3)]==team

@@ -79,9 +79,16 @@ def ending(s,p,t):
     if o["showdown"]:gate(s,["Cloud"],"return")
     s.ask(["Fight Sephiroth","Return to Highwind"],title=heading("Heart of the Crater"))
     with s.when(5,240,1,1):s.goto("return")
-    if o["showdown"]:s.emit(party([0]))
-    fight(s,p,924,"return")
+    if o["showdown"]:
+        s.emit(st.invoke(12))
+        with s.when(3,251,0,1):
+            s.message("Revive Cloud before the duel.").goto("return")
+        s.emit(party([0]),setb(3,st.PARTY_COUNT,1))
+    fight(s,p,924,"restore" if o["showdown"] else "return")
     s.emit(bit(*st.OPTION["victory"]))
+    if o["showdown"]:
+        s.label("restore").emit(0x0a,0x33,0x30,248,249,250,st.invoke(13))
+        with s.test(st.OPTION["victory"],False):s.goto("return")
     total=len(p.checks)
     s.label("credits")
     with s.test(st.OPTION["credits"],False):
