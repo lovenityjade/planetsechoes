@@ -290,3 +290,72 @@ def test_local_disc_audio_requires_consent(tab):
         }""")
         assert meta[:3]==[16,14,372] and 0.001<meta[-1]<1
 
+
+@browser
+def test_public_route_verification_without_a_server(tab):
+    """Run the public workflow, including rejected plans and mystery draws."""
+    from engine.settings import Invalid
+    from engine.data import AREAS
+    p,url=tab
+    p.route("**/ff7pe/api/**",lambda route:route.fulfill(status=404))
+    p.goto(url)
+    p.wait_for_selector("#validation.good")
+    assert "local" in p.locator("#validation").inner_text()
+    assert not p.locator("#create").is_disabled()
+    cases=[
+        {"plando":{"items":{"temple.ground.600":"Keystone"}}},
+        {"plando":{"items":{"kalm.ground.335":"Restore"}},"banned_materia":["Restore"]},
+        {"plando":{"items":{"kalm.ground.335":"Ultima Weapon"}}},
+        {"plando":{"bosses":{"reactor.boss.324":"Rufus","reactor.boss.364":"Rufus"}}},
+        {"character_shops":True,"restricted_characters":["Vincent"],"plando":{"characters":{"kalm.shop.0":"Vincent"}}},
+        {"goals":["shards"],"targets":{"shards":60},"include":["kalm","cosmo"]},
+        {"exclude":["weapons"],"goals":["bosses"],"targets":{"bosses":39}},
+        {"goals":["weapons","jenova"],"all_weapons":True,"bossmizer":True,"required":2},
+        {"goals":["checks"],"targets":{"checks":500}},
+        {"goals":["summons"],"no_summons":True},
+        {"goals":["materia"],"no_materia":True},
+        {"goals":["hybrid"],"hybrid_roster":9,"excluded_characters":["Cid"]},
+        {"goals":["roster"],"targets":{"roster":9},"excluded_characters":["Barret"]},
+        {"goals":["roster"],"recruitment":"Locations","duplicates":"Recruit copies"},
+        {"goals":["rumors"],"targets":{"rumors":41},"exclude":["farm"]},
+        {"goals":["heart"],"reward":"Black Materia","showdown":True,"zack_prayer":True,"exclude":["church"]},
+        {"random_goals":True,"goals":["heart","visits"],"goal_count":1},
+        {"pacifist":True,"goals":["chests"],"targets":{"chests":81}},
+        {"pacifist":True,"goals":["checks"],"targets":{"checks":269}},
+        {"safe":True,"exclude":["nibel"]},
+        {"goals":["keys"],"keycards":"Separate","targets":{"keys":20}},
+        {"goals":["visits"],"targets":{"visits":2},"turks":True,"sephiroth":True,
+         "exclude":[a for a in list(AREAS) if AREAS[a].shop is not None and a not in ("kalm","farm")]},
+        {"mystery":True,"weights":{"character_gating":{"true":1},"permadeath":{"true":1}}},
+        {"mystery":True,"weights":{"goals":{"shards":1}}},
+        {"recruitment":"Chests","avalanche":True,"character_gating":True,"key_shops":True,
+         "restricted_characters":["Barret","Tifa","Yuffie"],"duplicates":"Recruit copies"},
+    ]
+    jobs=[]
+    for i,opts in enumerate(cases):
+        for race in [True,False]:
+            jobs.append([f"QA {i}",opts|{"race":race}])
+    for i in range(64):
+        jobs.append([f"Aléatoire {i}",dict(race=bool(i%2),progressive_vehicles=True,
+            random_goals=True,goal_count=3,required=2,goals=["visits","bosses","roster","shards","hybrid"],
+            targets={"roster":9,"visits":41,"shards":26},excluded_characters=["Barret"],
+            mystery=True,random_start=True,entrances="Decoupled",keycards="Separate",
+            plando={"bosses":{"reactor.boss.324":"Rufus"}})])
+    preview=p.evaluate("""async jobs=>{
+        const {simulate}=await import("./seed.js");
+        const outcomes=[];
+        for(const [seed,o] of jobs){
+            try{
+                const r=await simulate(seed,o);
+                if(r.race&&Object.keys(r).some(k=>!["hash","icons","race","version","configuration"].includes(k))) throw Error("race leak");
+                outcomes.push(r.hash);
+            }catch(e){outcomes.push("!"+e.message);}
+        }
+        return outcomes;
+    }""",jobs)
+    for (seed,opts),outcome in zip(jobs,preview,strict=True):
+        try:plan=generate(seed,opts)
+        except Invalid:
+            assert outcome.startswith("!") and "race leak" not in outcome,(seed,opts,outcome)
+        else:assert plan.seal==outcome,(seed,opts,outcome)
+    assert any(x.startswith("!") for x in preview) and any(not x.startswith("!") for x in preview)

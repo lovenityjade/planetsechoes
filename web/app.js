@@ -87,12 +87,13 @@ function update() {
   readout(null);
   let cfg;
   try{cfg=preview();}catch(e){validation("bad",e.message);return;}
-  const notes=issues(state.o);
+  // Weighted rules and a subset of objectives are only known after the draw.
+  const notes=state.o.mystery||state.o.random_goals?[]:issues(state.o);
   if(notes.length){
     validation("bad",notes[0][1],notes[0][0]);
     return;
   }
-  validation("checking","Calcul du hash…");
+  validation("checking","Vérification des accès…");
   timer=setTimeout(async()=>{
     try{
       const data=service ? await api("preview",{method:"POST",body:{configuration:cfg}}) :
@@ -100,7 +101,7 @@ function update() {
       if(round!==revision)return;
       verified=data;snapshot=canonical(cfg);
       readout(data);
-      validation("good",service?"Progression vérifiée":"Simulation locale");
+      validation("good",service?"Progression vérifiée":"Accès vérifiés en local");
       $("#create").disabled=false;
     }catch(e){
       if(round!==revision)return;

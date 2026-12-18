@@ -1,6 +1,7 @@
-// Local editing and tracker simulation. The private generator alone places
-// rewards, proves progression and builds a disc. Keep in sync with engine/.
+// Local editing, reachability checks and tracker simulation. Only the private
+// generator builds the game. Keep the deterministic draws in sync with engine/.
 import { C } from "./catalog.js";
+import { validateWorld } from "./progression.js";
 
 export const clone = structuredClone;
 const entries = Object.entries, keys = Object.keys, build = Object.fromEntries;
@@ -188,13 +189,17 @@ export function issues(settings) {
   add(o.include.some(k=>o.exclude.includes(k))||!areas.length,"Exploration","Vérifie les inclusions et exclusions de régions.");
   add(!o.random_start&&o.start_area!=="Highwind"&&!areas.includes(o.start_area),"Exploration","La région de départ est exclue.");
   add(o.reward==="Black Materia"&&!areas.includes("crater")||goals.some(k=>!areas.includes(C.goals[k].area)),"Exploration","Un lieu de validation ou la région finale est exclu.");
+  const events={safe:"nibel",piano:"nibel",dig:"bone",password:"tower",rocket_code:"rocket",date:"saucer",battle_square:"saucer",fort_rewards:"fort"};
+  for(const [name,area] of entries(events)) add(o[name]&&!areas.includes(area),"Exploration","La région de "+C.fields[name].label+" est exclue.");
+  add(o.zack_prayer&&(!areas.includes("mount")||!o.legends&&(!areas.includes("altar")||!areas.includes("church"))),"Victoire","Prière de Zack sans les lieux requis.");
+  add(o.zack_prayer&&!o.legends&&o.excluded_characters.includes("Aerith"),"Équipe","La prière commune nécessite Aerith.");
   add(o.exclude_checks.some(k=>!activeChecks(o,true).some(c=>c.id===k)),"Exploration","Un check exclu est déjà désactivé par tes réglages.");
   return warnings;
 }
 
 
 // MT19937 with integer array seeding and the same bit sampling as the Python
-// generator. This is only used for the public, spoiler-free travel preview.
+// generator. The local preview retains no location rewards.
 async function sha(text) {
   return new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)));
 }
@@ -269,6 +274,8 @@ async function resolve(seed,o) {
       o[k]=unbox(k,keys(w[k]).sort().find(name=>(draw-=w[k][name])<0));
     }
   }
+  assert(o.boss_box+o.monster_box<=100,"La somme des pièges dépasse 100 % des coffres.");
+  assert(!o.goals.includes("heart")||o.goals.length===1&&!o.random_goals,"Heart of the Crater est un objectif exclusif.");
   derive(o);
   if(o.random_goals) {
     assert(o.goal_count<=o.goals.length,"Pas assez d’objectifs pour le tirage.");
@@ -336,7 +343,6 @@ export async function simulate(seed,settings) {
   let big=BigInt("0x"+digest);
   for(let i=0;i<5;i++,big/=12n) icons.push(Number(big%12n));
   const result={hash,icons,version:C.version,race:o.race,configuration:input};
-  if(o.race) return result;
   const heroes=pool(o),rng=await stream(digest,"start"),lead=o.start==="Random"?rng.choice(heroes):o.start;
   const party=[lead,...rng.sample(heroes.filter(k=>k!==lead),o.start_count-1)];
   const checks=activeChecks(o), routes=await routeMap(o,digest);
@@ -349,6 +355,8 @@ export async function simulate(seed,settings) {
   const goals=build(o.goals.map(g=>[g,g==="hybrid"?
     build(["roster","checks","bosses"].filter(k=>o["hybrid_"+k]).map(k=>[k,o["hybrid_"+k]])):
     {[g]:g==="checks"&&o.all_checks?total:(o.targets[g]??C.goals[g].target)}]));
+  await validateWorld(o,routes,checks,owned,party,goals,key=>stream(digest,key));
+  if(o.race) return result;
   result.tracker={hash,icons,version:C.version,race:o.race,total,logic:o.logic,required:o.required,
     reward:o.reward,goals,start,party,inventory:o.inventory,excluded:o.excluded_characters,routes,checks,
     trackers:build(["map_tracker","character_tracker","boss_tracker","minimap"].map(k=>[k,o[k]]))};

@@ -5,7 +5,7 @@ from dataclasses import asdict
 
 from .catalog import FIELDS, SECTIONS, DEFAULTS
 from .data import (AREAS, BOSSES, HEROES, SUPPORTS, KEYS, MATERIA, VEHICLES, RELICS,
-                   SUMMONS, VERSION, ALL_ITEMS)
+                   SUMMONS, VERSION, ALL_ITEMS, WEAPONS, JENOVA, PAGODA, HUGE, CARDS)
 from .goals import GOALS
 from .logic import checks_for
 from .settings import (FORMAT, DIFFICULTIES, LENGTHS, HOURS, INVENTORY, RACE_PRIVATE,
@@ -21,6 +21,7 @@ def catalogue():
         areas={k:asdict(a) for k,a in AREAS.items()},goals={k:asdict(g) for k,g in GOALS.items()},
         checks=checks,bosses=BOSSES,heroes=HEROES,supports=SUPPORTS,keys=list(KEYS),
         materia=list(MATERIA),vehicles=VEHICLES,relics=RELICS,summons=SUMMONS,
+        weapons=WEAPONS,jenova=JENOVA,pagoda=PAGODA,huge=HUGE,cards=CARDS,
         inventory=INVENTORY,items=list(ALL_ITEMS),racePrivate=RACE_PRIVATE,
         nonGameplay=(*COSMETIC,*DISPLAY,*RACE_PRIVATE,"race","mystery","weights"),
         levels=DIFFICULTIES,lengths=LENGTHS,hours=HOURS,
