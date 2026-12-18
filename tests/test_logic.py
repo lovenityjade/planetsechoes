@@ -45,8 +45,9 @@ def test_beginner_keeps_instant_materia_with_hybrid_bosses(length):
     assert preset("Facile",length)["scaling"]=="Location"
 
 def test_pre_balance_beginner_export_keeps_original_placements_and_card_id():
-    old=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50)
+    old=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact")
     saved=envelope("Highwind 1",old)
+    del saved["settings"]["dungeon_layout"]
     assert "scaling" not in saved["settings"] and "scale_bias" not in saved["settings"]
     p=generate(*parse_envelope(saved))
     assert p.seal=="803DEE65"

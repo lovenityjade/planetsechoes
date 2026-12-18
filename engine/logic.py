@@ -1,6 +1,7 @@
 """The same graph is used to generate the world, field conditions and companion manifest."""
 from dataclasses import dataclass,asdict
 from .data import *
+from .rooms import original,title
 from .settings import active_areas, require, stream
 
 @dataclass(frozen=True)
@@ -120,7 +121,7 @@ def checks_for(o,*,unfiltered=False):
             if key=="tower" and o["keycards"]=="Separate" and i>1:extra=(CARDS[min(i-1,4)],)
             if o["character_gating"] and i==2 and a.recruit and a.recruit not in o["excluded_characters"]:
                 extra=extra+(a.recruit,)
-            add(kind,TREASURE_IDS.get(room,room),room,text,needs=extra)
+            add(kind,TREASURE_IDS.get(room,room),room,title(room,o) if original(o) else text,needs=extra)
         add("npc",0,a.entry,"Help "+a.npc)
         for i,n in enumerate(a.bosses):
             # Logical boss slot follows the local room. A shuffled boss retains its own identity.

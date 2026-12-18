@@ -70,7 +70,7 @@ def main():
     ap.add_argument("profile")
     ap.add_argument("--speed",type=float,default=2)
     ap.add_argument("--renderer",choices=("Software","Vulkan"),default="Software")
-    ap.add_argument("--visit",choices=("kalm","cosmo","gongaga","mine"))
+    ap.add_argument("--visit",choices=("kalm","cosmo","gongaga","mine","fort","crater","tower"))
     opt=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",opt.profile):ap.error("Invalid profile")
     base=opt.folder.resolve()

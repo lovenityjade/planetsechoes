@@ -81,7 +81,7 @@ def check_room(t,n):
         elif target==0:
             require(jump(45,0,0,0,0) in branch[:96],n,"missing world exit")
         else:
-            back=AREAS[t.routes[t.locations[n]].back].entry
+            back=t.entry(t.routes[t.locations[n]].back)
             require(branch.startswith(jump(*t.points[back])),n,"missing decoupled passage")
     rescue=setb(3,st.MENU_RETURN,0)+setb(3,st.PENDING,0)+b"\x33\1\x4a\1"+jump(*t.points[72])
     require(rescue in program,n,"no rescue")
@@ -91,15 +91,15 @@ def audit(t,p):
     result=verify(p)
     require(set(t.doors)==set(t.locations)|{72,74}==set(t.actors),0,"uncompiled room")
     graph={n:check_room(t,n) for n in t.doors}
-    graph[0]=[AREAS[k].entry for k in p.routes]
+    graph[0]=[t.entry(k) for k in p.routes]
     require(closure(0,graph)==set(t.locations)|{0},0,"unreachable room")
     require(graph[72]==[74] and graph[74]==[72] and "pilot" in t.actors[72],72,"crew or pilot missing")
     for k in p.routes:
-        room=AREAS[k].entry
+        room=t.entry(k)
         require(0 in graph[room],room,"no world return")
-        require("contact" in t.actors[menus.contact(k)],room,"missing local contact")
+        require("contact" in t.actors[menus.contact(k,p.o)],room,"missing local contact")
     for g in p.o["goals"]:
-        contact=menus.contact(GOALS[g].area)
+        contact=menus.contact(GOALS[g].area,p.o)
         require(bit(*st.VALIDATED[g]) in t.meshes[contact].field.scripts[0,0],contact,"missing NPC report")
     require(set(t.markers)==set(p.rewards),0,"missing tracker reference")
     for index,c in enumerate(p.checks):

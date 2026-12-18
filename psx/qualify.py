@@ -16,7 +16,7 @@ def tests(seed,extended=False,landings=False):
             yield level+" / "+length,preset(level,length)
     if extended:
         for k in GOALS:yield "objective "+k,dict(goals=[k])
-        yield "iron",dict(permadeath=True,last_standing=True,ironman=True,no_saving=True)
+        yield "iron",dict(dungeon_layout="Compact",permadeath=True,last_standing=True,ironman=True,no_saving=True)
         yield "limits",dict(random_limits=True,maximum_knowledge=True,character_stats=True,exp=0,ap=0,gil=0)
         yield "chaos",dict(stat_variance=60,enemy_hp=500,boss_hp=500,weaknesses=True,
              resistances=True,status_immunities=True,drops=True,steals=True,morphs=True,

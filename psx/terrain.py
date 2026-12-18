@@ -2,6 +2,8 @@
 import struct,math
 from collections import defaultdict
 from engine.data import AREAS,TREASURE_IDS
+from engine.rooms import locations,entry,original
+from engine.dungeons import COPIES
 from .vm import u16,place
 from . import atlas
 
@@ -76,7 +78,7 @@ class Mesh:
             inside=(round((a+x)/2),round((b+y)/2),i,d)
             if self.visible(inside):return inside
             return a,b,i,d
-        i=max(sorted(self.biggest&self.view or self.biggest),key=lambda k:(min(3,len(self.adj[k])),self.area[k]))
+        i=max(sorted(self.view or self.biggest),key=lambda k:(len(self.components[k]),min(3,len(self.adj[k])),self.area[k],-k))
         return (*self.centers[i][:2],i,64)
 
     def target(self,landing,occupied,scale,near=False,*,preferred=None):
@@ -102,6 +104,8 @@ class Mesh:
             separation=min(delta/34,1)+min(abs(u-cx)/22,1)*.55
             return (min(ideal*.7,sep)*2-abs(distance-ideal)+min(math.sqrt(self.area[k]),ideal)*.36
                     +scale*(separation*.52-outside*.048))
+        available={k for k in allowed if self.centers[k][:2] not in {p[:2] for p in occupied}}
+        if available:allowed=available
         best=preferred if preferred in allowed else max(sorted(allowed),key=score)
         a,b,_=self.centers[best]
         facing=round(math.atan2(x-a,b-y)*128/math.pi)%256
@@ -143,10 +147,13 @@ def origin_fields():
     return original
 
 class Terrain:
-    def __init__(self,layout,routes):
+    def __init__(self,layout,routes,options):
         self.layout=layout
+        self.options=options
+        layout.expanded=original(options)
+        if layout.expanded:layout.copies=COPIES
         self.routes=routes
-        self.locations={room:key for key in routes for room,_ in AREAS[key].rooms}
+        self.locations=locations(routes,options)
         self.points={}
         self.meshes={}
         self.world=[]
@@ -176,6 +183,9 @@ class Terrain:
                 self.points[room]=(room,*mesh.landing(incoming[room]))
         self.points[72]=DECK
 
+    def entry(self,key):
+        return entry(key,self.options)
+
     def gates(self,room,routes):
         area=self.locations[room]
         inside={j for j,_ in AREAS[area].rooms}
@@ -185,11 +195,11 @@ class Terrain:
             if target<65:
                 # Every physical exit can return to a safe, known landing.
                 back=routes[area].back
-                exit_links[target]=DECK if back=="Highwind" else self.points[AREAS[back].entry]
+                exit_links[target]=DECK if back=="Highwind" else self.points[self.entry(back)]
             elif target in self.locations:
                 candidate=self.locations[target]
                 dest=by_source[candidate]
-                exit_links[target]=self.points[AREAS[dest].entry]
+                exit_links[target]=self.points[self.entry(dest)]
         connect(self.layout[room],inside,exit_links)
 
     def world_table(self,routes):
@@ -200,7 +210,7 @@ class Terrain:
             if not dest:dest=self.world[k^1]
             origin=original.get(dest)
             target=source_to_target.get(origin)
-            number,x,y,t,face=DECK if target is None else self.points[AREAS[target].entry]
+            number,x,y,t,face=DECK if target is None else self.points[self.entry(target)]
             out.extend(struct.pack("<hhhH4B",x,y,t,number,face,face,face,face))
         return bytes(out)
 

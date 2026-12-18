@@ -59,7 +59,7 @@ def preset(difficulty,length):
     return typed(settings)
 
 def as_sparse(options):
-    return {k:v for k,v in options.items() if k in DEFAULTS and (k=="auto_save" or v!=DEFAULTS[k])}
+    return {k:v for k,v in options.items() if k in DEFAULTS and (k in ("auto_save","dungeon_layout") or v!=DEFAULTS[k])}
 
 def seed_id(seed):
     require(isinstance(seed,str) and IDENTIFIER.fullmatch(seed) and seed==seed.strip(),"Numéro de seed invalide. Utilise 1 à 64 caractères.")
@@ -89,6 +89,8 @@ def imported(settings):
     # rules and identifying hash while new exports carry the explicit bit.
     result=typed(settings)
     if "auto_save" not in settings:result["auto_save"]=False
+    # Every PE2 seed written before the layout selector used short routes.
+    if "dungeon_layout" not in settings:result["dungeon_layout"]="Compact"
     return result
 
 def parse_envelope(obj):
@@ -236,5 +238,6 @@ def resolve(seed,raw):
 
 def fingerprint(seed,options):
     rules={k:v for k,v in options.items() if k not in (*COSMETIC,*RACE_PRIVATE,*DISPLAY,"race","mystery","weights")}
+    if rules.get("dungeon_layout")=="Compact":del rules["dungeon_layout"]
     return hashlib.sha256(canonical([VERSION,seed,rules]).encode()).hexdigest()
 

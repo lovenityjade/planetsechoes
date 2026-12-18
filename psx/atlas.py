@@ -60,7 +60,7 @@ def overworld(disc):
     # CLUT 0x7a8f, tpage 0x1b, as selected by the US world overlay.
     return decode(y[490,240:256][px])
 
-def tiles(data):
+def tiles(data,layers=None):
     a,b,c,e=struct.unpack_from("<4I",data)
     if not 16<=a<=b<=c<=e<=len(data):raise ValueError("Invalid background sprites")
     ends=[]
@@ -78,16 +78,20 @@ def tiles(data):
     # Preserve the static foreground, using the first state for animated tiles.
     extra=struct.iter_unpack("<hhBBHHHBB",data[c:e])
     for x,y,u,v,pal,page,depth,param,state in sorted(extra,key=lambda v:-v[6]):
-        if abs(x)<4096 and abs(y)<4096 and (not param&127 or state in (0,1)):
+        group=param&127
+        show=state in (0,1) if layers is None else bool(state&layers.get(group,0))
+        if abs(x)<4096 and abs(y)<4096 and (not group or show):
             yield x,y,u,v,pal,page
 
 def background(field):
     grid=vram(unpack(field.disc.read("FIELD/"+field.name+".MIM")))
-    ops=list(tiles(field.map.sections[2]))
+    # Keep the camera frame even when an animated curtain is hidden.
+    # Drawing the first tile of every pose would cover both Junon lifts.
+    layers=getattr(field,"layers",None)
+    ops=list(tiles(field.map.sections[2],layers))
     if not ops:raise ValueError("No visible background in "+field.name)
     x,y,u,v,pal,tpage=np.asarray(ops,dtype=np.int32).T
-    xmin,ymin=int(x.min()),int(y.min())
-    w,h=int(x.max())-xmin+16,int(y.max())-ymin+16
+    xmin,ymin,w,h=bounds(field)
     if w*h>5000000:raise ValueError("Unexpected bounds in "+field.name)
     canvas=np.zeros((h,w),"<u2")
     # Each batch shares its pixel depth. Gather from each GPU page, then
@@ -108,6 +112,7 @@ def background(field):
             result[mask]=grid[(clut>>6)&511,((clut&63)*16+ids)%1024]
     for i,(dx,dy,*_) in enumerate(ops):
         sx,sy=dx-xmin,dy-ymin
+        if not (0<=sx<=w-16 and 0<=sy<=h-16):continue
         layer=result[i]
         np.copyto(canvas[sy:sy+16,sx:sx+16],layer,where=layer!=0)
     return decode(canvas),(xmin,ymin,w,h)
@@ -130,14 +135,14 @@ def project(field,point,bounds):
     return (m[14]*u/depth-x0)/w,(m[14]*v/depth-y0)/h
 
 
-def thumb(image):
+def thumb(image,colors=256):
     """Nine sectors per background including a 256-color PlayStation CLUT."""
     ratio=min(WIDTH/image.width,HEIGHT/image.height)
     size=tuple(max(1,min(k,round(i*ratio))) for i,k in zip(image.size,(WIDTH,HEIGHT)))
     left,top=(WIDTH-size[0])//2,(HEIGHT-size[1])//2
     canvas=Image.new("RGB",(WIDTH,HEIGHT))
     canvas.paste(image.resize(size,Image.Resampling.LANCZOS),(left,top))
-    reduced=canvas.quantize(256,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
+    reduced=canvas.quantize(colors,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
     pal=np.array(reduced.getpalette(),dtype="<u2").reshape(-1,3)>>3
     clut=np.array((pal[:,0]|(pal[:,1]<<5)|(pal[:,2]<<10)|0x8000),dtype="<u2")
     raw=reduced.tobytes()+clut.tobytes().ljust(512,b"\0")
@@ -160,12 +165,21 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
     charts={}
     catalog={"format":"planets-echoes/maps/1","hash":plan.seal,"maps":{}}
     def add(key,image,markers,view=None):
-        raw,point,fit=thumb(image)
-        lba,size=append_sectors(d,raw)
-        charts[key]=(lba,{k:point(*v) for k,v in markers.items()})
+        # Original can have hundreds of cameras. A field page uses the
+        # first 232 palette entries and carries its own 48-byte camera
+        # in the unused tail. The guest reads it only while viewing it.
+        stream=bool(view and layout.expanded)
+        raw,point,fit=thumb(image,232 if stream else 256)
         if view:
             m=layout[key].map.sections[3]
-            charts["camera",key]=bytes(m[:32])+struct.pack("<5h4Bxx",struct.unpack_from("<h",m,36)[0],*view,*fit)
+            camera=bytes(m[:32])+struct.pack("<5h4Bxx",struct.unpack_from("<h",m,36)[0],*view,*fit)
+            if stream:
+                if max(raw[:WIDTH*HEIGHT])>=232:raise ValueError("Atlas camera overlaps a color")
+                raw=raw[:-48]+camera
+                charts["camera",key]=None
+            else:charts["camera",key]=camera
+        lba,size=append_sectors(d,raw)
+        charts[key]=(lba,{k:point(*v) for k,v in markers.items()})
         if export:
             catalog["maps"][str(key)]={"image":png(image),"markers":{
                 k:[round(max(0,min(1,axis)),5) for axis in v] for k,v in markers.items()}}

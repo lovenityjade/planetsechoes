@@ -75,6 +75,9 @@ class Layout:
         names={e.lba:k[7:-4] for k,e in d.files.items() if k.startswith("/FIELD/") and k.endswith(".DAT")}
         self.names={i:names[lba] for i,lba in enumerate(self.index[::6]) if lba in names}
         self.fields={}
+        self.expanded=False
+        self.copies={}
+        self.pending={}
         self.growth={}
         self.model_banks={}
         self.shared=0
@@ -82,7 +85,9 @@ class Layout:
         if self.names[72]!="FSHIP_25" or self.names[116]!="MD1STIN":raise ValueError("Unexpected region table")
 
     def __getitem__(self,number):
-        if number not in self.fields:self.fields[number]=Field(self.d,self.names[number])
+        if number not in self.fields:
+            source=self.copies.get(number,number)
+            self.fields[number]=Field(self.d,self.names[source])
         return self.fields[number]
 
     def install(self,number,part="DAT",data=None):
@@ -101,6 +106,14 @@ class Layout:
         offset=0x3a5b8+number*24+slot*8
         values=struct.unpack_from("<II",self.overlay.data,offset)
         if values!=(old.lba,old.size):raise ValueError(f"Field index mismatch for {name}.{part} at {values}")
+        if self.expanded:
+            # No later script or costume may accidentally read a rewritten
+            # source bank. Commit the field area as one operation after all
+            # graphics and model references have been resolved.
+            self.pending[number,part]=bytes(data)
+            if len(data)>old.size:self.growth[old.name]=len(data)-old.size
+            self.total+=1
+            return len(data)
         # Several rooms use identical actors, scale, clips and textures.
         # Share a fully written immutable BSX when an expansion would be
         # necessary, keeping room scripts and geometry at separate addresses.
@@ -120,16 +133,95 @@ class Layout:
         self.total+=1
         return len(data)
 
+    def pack(self,locations):
+        """Repack only the US field area on a new scratch track.
+
+        Keep the boot, ending and Highwind. World slots 0..64 remain byte
+        identical. Retired story files point to the DUMMY field so the ISO
+        never exposes part of a new room as an unrelated file. The in-game
+        directory separately redirects out-of-logic IDs to the bridge.
+        """
+        if not self.expanded:return
+        if not self.d.scratch or hasattr(self.d,"field_space"):
+            raise ValueError("Expected a fresh private field area")
+        d=self.d
+        parts=("DAT","MIM","BSX")
+        room_ids=[116,72,74,768,*locations]
+        if len(set(room_ids))!=len(room_ids) or min(room_ids)<65 or max(room_ids)>=787:
+            raise ValueError("Unexpected room IDs in pack")
+        files={(i,p):d["FIELD/"+self.names[i]+"."+p] for i in range(787) for p in parts}
+        # Fail closed on a different layout, a gap, an overlapping extent or
+        # a non-field file in the middle. Include the last sector of ZTRUCK.
+        start=self.index[6*65]
+        end=start
+        for i in range(65,787):
+            for j,part in enumerate(parts):
+                e=files[i,part]
+                pos=i*6+2*j
+                if (e.lba,e.size)!=self.index[pos:pos+2] or e.lba!=end:raise ValueError("Unexpected field extent")
+                end+=e.n
+        names={e.name for e in files.values()}
+        if (start,end)!=(55266,126841) or any(e.name not in names and e.lba<end and e.lba+e.n>start
+                                             for e in d.files.values()) or any(start<=n<end for n in d.dirs):
+            raise ValueError("Unsafe field archive boundaries")
+        # Snapshot all active files before writing anything. Multiple
+        # independent rooms may share a source background or lift.
+        blobs={}
+        for i in room_ids:
+            source=self.copies.get(i,i)
+            for part in parts:
+                key=i,part
+                raw=self.pending.get(key)
+                if raw is None:raw=d.read(files[source,part].name)
+                if not raw:raise ValueError(f"Empty field component {key}")
+                blobs[key]=raw
+        if self.pending.keys()-blobs.keys():raise ValueError("Field omitted from disc")
+        used=sum((len(v)+BLOCK-1)//BLOCK for v in blobs.values())
+        if used>end-start:raise ValueError("Original rooms exceed private field space")
+        def point(i,j,lba,size):
+            old=files[i,parts[j]]
+            d.change(old.record+2,both(lba)+both(size))
+            d.files[old.name]=Extent(old.name,lba,size,old.record)
+            struct.pack_into("<II",self.overlay.data,0x3a5b8+i*24+j*8,lba,size)
+        for i in set(range(65,787))-set(room_ids):
+            for j,part in enumerate(parts):
+                dummy=files[0,part]
+                point(i,j,dummy.lba,dummy.size)
+        cursor=start
+        for i in room_ids:
+            for j,part in enumerate(parts):
+                data=blobs[i,part]
+                point(i,j,cursor,len(data))
+                cursor=write_blocks(d,cursor,data)
+                if d.read(files[i,part].name)!=data:raise ValueError(f"Room {i} readback failed")
+            self[i].name=self.names[i]
+        if cursor!=start+used:raise ValueError("Field allocation mismatch")
+        self.pending.clear()
+        d.field_space=cursor,end
+
     def finish(self):
+        if self.pending:raise ValueError("Uncommitted field area")
         self.overlay.write()
         return {"files":self.total,"expanded":len(self.growth),"shared_sectors":self.shared,
                 "sectors":self.d.count,"margin":LIMIT-self.d.count}
 
 
+def write_blocks(d,lba,data):
+    """Replace Form 1 data on private sectors, retaining the physical XA header."""
+    for offset in range(0,len(data),BLOCK):
+        d.change(lba*RAW+24,data[offset:offset+BLOCK].ljust(BLOCK,b"\0"))
+        lba+=1
+    return lba
+
 def append_sectors(d,data):
-    """Reserve private CD sectors addressed by the guest module, outside ISO files."""
+    """Reserve guest data in the repacked area before growing the track."""
     if not d.scratch or not data:raise ValueError("Expected scratch track and nonempty payload")
     blocks=(len(data)+BLOCK-1)//BLOCK
+    if hasattr(d,"field_space"):
+        cursor,end=d.field_space
+        if cursor+blocks<=end:
+            d.field_space=write_blocks(d,cursor,data),end
+            return cursor,blocks*BLOCK
     if d.count+blocks>LIMIT:raise ValueError("This seed would exceed one CD")
     lba=d.count
     d.count+=blocks

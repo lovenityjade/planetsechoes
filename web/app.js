@@ -87,6 +87,7 @@ function readout(data) {
     ...row(msg("Niveau initial"),isHidden?"?":msg("NV ")+o.starting_level),
     ...row("Boss",isHidden?"?":o.scaling+offset+" · "+o.boss_hp+" % "+msg("PV")),
     ...row(msg("Matérias"),isHidden?"?":o.materia_level),
+    ...row(msg("Donjons"),isHidden?"?":o.dungeon_layout),
     ...row(msg("Entrées"),isHidden?"?":o.entrances),
     ...row(msg("Logique"),isHidden?"?":o.logic),
     ...row(msg("Checks actifs"),prop?.total??(isHidden?msg("Masqués"):"—")));

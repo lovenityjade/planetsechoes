@@ -7,15 +7,15 @@ typedef struct {
     u16 areas,rooms,checks,tokens,bosses,goals,seal,required;
     u32 world,options;
 } Header;
-typedef struct {u16 name,origin;u8 x,y,room,nr;u16 first;u8 nc,glitch,needs[6];} Area;
+typedef struct {u16 name,origin;u8 x,y;u16 room,first;u8 nr,nc,glitch,pad,needs[6];} Area;
 typedef struct {u32 atlas;u16 name,id,first;u8 nc,area,x,y;u16 camera;} Room;
 typedef struct {s16 m[10];int tr[3];s16 zoom,x,y,w,h;u8 left,top,width,height;} Camera;
 _Static_assert(sizeof(Camera)==48,"camera ABI");
-typedef struct {u16 name,bit;u8 x,y,kind,room,needs[4];} Check;
+typedef struct {u16 name,bit;u8 x,y,kind,area,needs[4];} Check;
 typedef struct {u16 name,bit,icon,pad;} Token;
 typedef struct {u16 name,bit;} Boss;
 typedef struct {u16 name,area,bit,npc,source[3],target[3];} Goal;
-_Static_assert(sizeof(Header)==40 && sizeof(Area)==18 && sizeof(Room)==16 && sizeof(Check)==12,"tracker ABI");
+_Static_assert(sizeof(Header)==40 && sizeof(Area)==20 && sizeof(Room)==16 && sizeof(Check)==12,"tracker ABI");
 enum {MAP,ITEMS,CREW,BOSSES,GOALS,HELP,TABS};
 enum {CLOSED,OPEN,PARTIAL,TRICK,FIGHT,SHOP,DONE,SEEN,UNDISCOVERED};
 typedef struct {
@@ -69,7 +69,7 @@ static int status(int n){
     const Check *c=&C[n];
     if(readflag(c->bit))return DONE;
     if(missing(c->needs,4)>=0)return CLOSED;
-    const Area *a=&A[RM[c->room].area];
+    const Area *a=&A[c->area];
     if(missing(a->needs,6)>=0)return (a->glitch&1)?TRICK:CLOSED;
     if(S.seen[n>>3]&(1<<(n&7)))return SEEN;
     if(c->kind==2||c->kind==8)return FIGHT;
@@ -159,7 +159,9 @@ static void locate(void) {
     const Room *r=&RM[S.here];
     S.px=r->x; S.py=r->y;
     if(!r->camera)return;
-    const Camera *a=(const Camera*)(BASE+r->camera);
+    const Camera *a=r->camera==0xffff?
+        (const Camera*)(SAVED_VRAM+2*MAP_BYTES-sizeof(Camera)):
+        (const Camera*)(BASE+r->camera);
     int view[3];
     for(int i=0;i<3;i++){
         int t=0;
@@ -178,17 +180,18 @@ static void chart(void) {
     int selected=r->first+S.filter;
     int has=S.depth && r->nc;
     int here=S.depth&&MINI&&!S.world&&r==RM+S.here;
-    int x=!S.depth?a->x:has?C[selected].x:here?S.px:r->x;
-    int y=!S.depth?a->y:has?C[selected].y:here?S.py:r->y;
-    int w=160>>S.zoom,h=112>>S.zoom;
-    int u=clamp(x-(w>>1),160-w),v=clamp(y-(h>>1),112-h);
     u32 lba=S.depth?r->atlas:H.world;
     if(!lba)return;
     if(lba!=S.current){
         if(!S.current)transfer_texture(SAVED_VRAM,1);
         read_texture(lba);
         S.current=lba;
+        if(here)locate();
     }
+    int x=!S.depth?a->x:has?C[selected].x:here?S.px:r->x;
+    int y=!S.depth?a->y:has?C[selected].y:here?S.py:r->y;
+    int w=160>>S.zoom,h=112>>S.zoom;
+    int u=clamp(x-(w>>1),160-w),v=clamp(y-(h>>1),112-h);
     int valid=has||!S.depth;
     if(here && S.px>=u && S.py>=v && S.px<u+w && S.py<v+h) {
         int hx=localx(S.px,u,w),hy=localy(S.py,v,h);
@@ -423,7 +426,6 @@ static void init(void) {
     for(int i=0;i<(int)sizeof(Session);i++)((volatile u8*)&S)[i]=0;
     sync_items();
     for(int i=0;i<H.nr;i++) if(RM[i].id==VAL(0xca4+184))S.here=i;
-    locate();
     if(RM[S.here].area!=255)S.row[MAP]=RM[S.here].area;
     if(!ALLMAPS&&MINI)here();
     while(!enabled(S.tab))S.tab++;

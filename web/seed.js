@@ -19,7 +19,7 @@ export function canonical(o) {
 }
 
 export const different = (k,v) => canonical(v)!==canonical(defaults[k]);
-export const sparse = o => build(entries(o).filter(([k,v])=>k==="auto_save" || different(k,v)));
+export const sparse = o => build(entries(o).filter(([k,v])=>k==="auto_save" || k==="dungeon_layout" || different(k,v)));
 export const inventoryLimit = k => C.keys.includes(k)||C.vehicles.includes(k) ? 1 : C.materia.includes(k) ? 5 : 99;
 
 function normalize(key,value) {
@@ -91,6 +91,7 @@ function imported(settings) {
   const o=typed(settings);
   // Omitted in early PE2 exports where the default was Off.
   if(!Object.hasOwn(settings,"auto_save"))o.auto_save=false;
+  if(!Object.hasOwn(settings,"dungeon_layout"))o.dungeon_layout="Compact";
   return o;
 }
 export function parseTournament(file) {
@@ -147,6 +148,7 @@ export function activeChecks(o,all=false) {
       if(c.area==="tower"&&o.keycards==="Separate"&&i>1) needs.push(["Keycard 60","Keycard 62","Keycard 65","Keycard 66","Keycard 68"][Math.min(i-1,4)]);
       if(o.character_gating&&i===2&&a.recruit&&!o.excluded_characters.includes(a.recruit)) needs.push(a.recruit);
     }
+    if(o.dungeon_layout==="Compact"&&["chest","ground"].includes(c.kind))return {...c,label:a.rooms[i][1],needs};
     return {...c,needs};
   });
 }
@@ -383,6 +385,7 @@ async function routeMap(o,digest) {
 export async function simulate(seed,settings) {
   const input=tournament(seed,settings),o=await resolve(seed,full(input.settings));
   const rules=build(entries(o).filter(([k])=>!C.nonGameplay.includes(k)));
+  if(rules.dungeon_layout==="Compact")delete rules.dungeon_layout;
   const digest=Array.from(await sha(canonical([C.version,seed,rules])),n=>n.toString(16).padStart(2,"0")).join("");
   const hash=digest.slice(0,8).toUpperCase(), icons=[];
   let big=BigInt("0x"+digest);
@@ -402,7 +405,7 @@ export async function simulate(seed,settings) {
     {[g]:g==="checks"&&o.all_checks?total:(o.targets[g]??C.goals[g].target)}]));
   await validateWorld(o,routes,checks,owned,party,goals,key=>stream(digest,key));
   if(o.race) return result;
-  result.tracker={hash,icons,version:C.version,race:o.race,total,logic:o.logic,required:o.required,
+  result.tracker={hash,icons,version:C.version,dungeon_layout:o.dungeon_layout,race:o.race,total,logic:o.logic,required:o.required,
     reward:o.reward,goals,start,party,inventory:o.inventory,excluded:o.excluded_characters,routes,checks,
     trackers:build(["map_tracker","character_tracker","boss_tracker","minimap"].map(k=>[k,o[k]]))};
   return result;

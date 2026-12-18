@@ -60,10 +60,10 @@ def test_terrain():
     from psx.models import Cast,CHEST,ORB,POTION
     from psx.compress import compress,unpack
     from psx.travel import edit_script
-    p=generate("Map coverage")
+    p=generate("Map coverage",{"dungeon_layout":"Compact"})
     with Disc(".tmp/pristine/ff7-3.bin") as d:
         layout=Layout(d)
-        terrain=Terrain(layout,p.routes)
+        terrain=Terrain(layout,p.routes,p.o)
         assert len(terrain.meshes)==sum(len(a.rooms) for a in AREAS.values())==175
         for i,mesh in terrain.meshes.items():
             mim=unpack(d.read("FIELD/"+layout[i].name+".MIM"))
@@ -368,7 +368,7 @@ def test_physical_highwind_approaches():
     from psx.ff7.ff7text import encode
     p=generate("Landmarks")
     with Disc(".tmp/pristine/ff7-3.bin") as d:
-        t=Terrain(Layout(d),p.routes)
+        t=Terrain(Layout(d),p.routes,p.o)
         assert d.read("WORLD/FIELD.TBL")[-12:]==bytes(12)
         raw=approach.data(d,p,t)[approach.MODULES["approach"][1]:]
         assert raw[0]==len(AREAS)==41
@@ -379,4 +379,4 @@ def test_physical_highwind_approaches():
             assert all((x-dx)**2+(z-dz)**2>250**2 for dx,dz in locations)
             locations.add((x,z))
             assert raw[text:].startswith(encode("☐  "+AREAS[r.origin].name,True,False))
-            assert (room,u,v,tri,face)==t.points[AREAS[r.target].entry]
+            assert (room,u,v,tri,face)==t.points[t.entry(r.target)]

@@ -38,6 +38,19 @@ class Field:
                 pos+=n
         return bytes(out)
 
+    def initial_layers(self):
+        """Mirror the BGCLR/BGON/BGOFF group masks used by the field renderer."""
+        script=self.background()
+        states={}
+        pos=0
+        while pos<len(script):
+            opcode,_,group=script[pos:pos+3]
+            if opcode==0xe4:states[group]=0
+            elif opcode==0xe0:states[group]=states.get(group,0)|(1<<script[pos+3])
+            elif opcode==0xe1:states[group]=states.get(group,0)&~(1<<script[pos+3])
+            pos+=instructionSize(script,pos)
+        return states
+
     def set(self,i,slot,content):
         self.scripts[(i,slot)]=bytes(content)+b'\0'
 

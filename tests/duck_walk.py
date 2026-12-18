@@ -25,7 +25,9 @@ class DuckPad:
             self.ram=snapshot(self.pad,self.path)
         return bytes(self.ram[a:a+n])
     def run(self,frames,key=""):
-        if key:self.pad(f"{key}:{max(.011,frames/self.fps):.5f}")
+        # A three-frame tap at 4x is shorter than a host frame. Hold
+        # Square long enough for a poll. Field transitions wait for release.
+        if key:self.pad(f"{key}:{max(.080 if key=='Square' else .011,frames/self.fps):.5f}")
         else:time.sleep(frames/self.fps)
         self.frame+=frames
         self.ram=None

@@ -8,7 +8,7 @@ from collections import Counter
 
 from .data import AREAS,BOSSES
 from .goals import GOALS
-from .rooms import TITLES,contact,walk
+from .rooms import contact,entry,title,walk
 from .logic import grant,reachable
 
 
@@ -23,7 +23,7 @@ def origin(plan,key):
 def pickup(plan,check):
     reward=plan.rewards[check.id]
     detail=dict(id=check.id,room=check.room,
-                location=dict(AREAS[check.area].rooms)[check.room],action=check.label,
+                location=title(check.room,plan.o),action=check.label,
                 category=check.kind,needs=list(check.needs),reward=reward.label())
     if check.kind=="boss":detail["boss"]=BOSSES[plan.bosses[check.id]]
     if check.kind=="arena":detail["formation"]=plan.arena[int(check.id.rsplit(".",1)[1])-1]
@@ -90,16 +90,16 @@ def walkthrough(plan):
     visited=set()
     if plan.start in plan.routes:visited.add(plan.start)
     current=plan.start
-    room=AREAS[current].entry if current in AREAS else 72
+    room=entry(current,plan.o) if current in AREAS else 72
     def step(action,area,**values):
         nonlocal current,room
         destination=values["check"]["room"] if action=="collect" else values["room"]
         departure=[]
         if current!=area:
-            if current in AREAS:departure=walk(current,room,AREAS[current].entry)+[0]
-            room=AREAS[area].entry
-        directions=dict(departure=[TITLES[n] for n in departure],fly=current!=area,
-                        exits=[TITLES[n] for n in walk(area,room,destination)])
+            if current in AREAS:departure=walk(current,room,entry(current,plan.o),plan.o)+[0]
+            room=entry(area,plan.o)
+        directions=dict(departure=[title(n,plan.o) for n in departure],fly=current!=area,
+                        exits=[title(n,plan.o) for n in walk(area,room,destination,plan.o)])
         actions.append(dict(step=len(actions)+1,action=action,**origin(plan,area),**directions,**values))
         visited.add(area)
         current,room=area,destination
@@ -118,7 +118,7 @@ def walkthrough(plan):
     def by_cost(k):
         return (k not in visited,k not in {GOALS[g].area for g in goals},AREAS[k].level,k)
     def visit(k,kind):
-        room=contact(k) if kind=="rumor" else AREAS[k].entry
+        room=contact(k,plan.o) if kind=="rumor" else entry(k,plan.o)
         step(kind,k,room=room,npc=AREAS[k].npc if kind=="rumor" else None)
     northern=[k for k in sorted(accessible,key=by_cost) if AREAS[k].group=="North"]
     for k in northern[:quotas["northern"]]:
@@ -131,12 +131,12 @@ def walkthrough(plan):
         last=i==len(goals)-1
         reward="Final battle" if g=="heart" else plan.o["reward"]
         step("report",goal.area,goal=g,name=goal.name,requirements=plan.targets(g),
-             room=contact(goal.area),
+             room=contact(goal.area,plan.o),
              npc=goal.npc,number=i+1,reward=reward if last else None)
     if plan.o["reward"]=="Black Materia" or goals==["heart"]:
-        step("final", "crater",npc=AREAS["crater"].npc,room=AREAS["crater"].entry,
+        step("final", "crater",npc=AREAS["crater"].npc,room=contact("crater",plan.o),
              boss="Safer-Sephiroth",solo=plan.o["showdown"],immediate=goals==["heart"])
-    return dict(start=plan.start,party=plan.party,inventory=plan.o["inventory"],goals=goals,
+    return dict(start=plan.start,dungeon_layout=plan.o["dungeon_layout"],party=plan.party,inventory=plan.o["inventory"],goals=goals,
                 required=plan.o["required"],actions=actions)
 
 
@@ -184,7 +184,7 @@ def readable_route(log):
             text=describe(a["check"])
             if a["check"]["reward"]=="Vehicle":text+=" ("+a["obtained"]+")"
         else:
-            room=dict(AREAS[key].rooms)[a["room"]]
+            room=title(a["room"],route)
             if a["action"]=="visit":text="Entrer dans la région."
             elif a["action"]=="rumor":text=room+" · Écouter la rumeur de "+a["npc"]+"."
             elif a["action"]=="report":

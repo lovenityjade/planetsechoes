@@ -59,7 +59,7 @@ def flight(s,p,t):
             route=by_origin[source]
             s.label(slot)
             gate(s,route.needs,key,route.trick if route.shortcut else "")
-            s.emit(jump(*t.points[AREAS[route.target].entry])).goto("resume")
+            s.emit(jump(*t.points[t.entry(route.target)])).goto("resume")
     s.label("world").emit(board()).goto("resume")
 
 def contracts(s,p,back):
@@ -204,7 +204,7 @@ def local_menu(s,p,t,room,area,ix):
     a=AREAS[area]
     here=[(i,p.checks[i]) for i in ix if p.checks[i].room==room]
     rows=[("Inspect this room","inspect"),("Explore "+a.name,"routes")]
-    if room==contact(area):rows.append(("Talk to "+a.npc,"contact"))
+    if room==contact(area,o):rows.append(("Talk to "+a.npc,"contact"))
     if room==a.entry and a.shop is not None and not o["no_shops"]:rows.append(("Shop","shop"))
     rows.append(("Tracker","ledger"))
     if o["phs_anywhere"] and not o["permanent_party"]:rows.append(("Party","party"))
@@ -226,7 +226,7 @@ def local_menu(s,p,t,room,area,ix):
         prefix={"ground":"Pick up", "chest":"Open chest","recruit":"Meet a traveler","boss":c.label,
                 "npc":"Local mission","shop":"Special stock"}.get(c.kind,c.label)
         actions.append((prefix,c.id))
-    if room==contact(area):actions.append((a.npc,"contact"))
+    if room==contact(area,o):actions.append((a.npc,"contact"))
     if room==226 and o["bike"]:actions.append(("Motorcycle escape","motorcycle"))
     if room==648 and not o["legends"]:actions.append(("The forgotten prayer","fate"))
     if room==489 and o["date"]:actions.append(("Gondola","date"))
@@ -263,7 +263,7 @@ def contact_menu(s,p,t,key):
     if key in ("bone","tower","nibel","rocket") and p.puzzles:rows.append(("Notice board","clues"))
     if not opts["no_inns"] and a.shop is not None:rows.append(("Rest here","sleep"))
     if key=="highway" and opts["bike"]:rows.append(("Motorcycle escape","motorcycle"))
-    if key!="cosmo" and any(c.id==key+".npc.0" for c in p.checks):rows.append(("Local mission",key+".npc.0"))
+    if contact(key,opts)==a.entry and any(c.id==key+".npc.0" for c in p.checks):rows.append(("Local mission",key+".npc.0"))
     choose(s,a.npc,rows,"resume")
     for goal in opts["goals"]:
         if GOALS[goal].area==key:

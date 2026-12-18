@@ -7,6 +7,8 @@ directions and verify the rendered door/field state after each transition.
 import argparse,heapq,json,math,struct
 from pathlib import Path
 from engine.data import AREAS
+from engine.rooms import locations,entry,original,walk,neighbors
+from engine.dungeons import COPIES
 from engine.plan import generate
 from engine.settings import parse_envelope
 from psx import paths, state as st
@@ -45,10 +47,11 @@ class Walk:
         self.g=core
         self.plan=plan
         self.layout=Layout(source)
+        if original(plan.o):self.layout.copies=COPIES
         self.ports=coordinates(source)
         self.verbose=verbose
         self.meshes={}
-        self.rooms={r:k for k in plan.routes for r,_ in AREAS[k].rooms}
+        self.rooms=locations(plan.routes,plan.o)
         self.trace=[]
     def read(self,addr,fmt="B"):
         result=struct.unpack("<"+fmt,self.g.memory(addr,struct.calcsize("<"+fmt)))
@@ -98,7 +101,7 @@ class Walk:
         self.g.shot("arrival-"+k)
         self.event("approach",area=k,distance=round(distance),x=a,z=b)
         self.press("Square",860)
-        self.wait_for(AREAS[k].entry)
+        self.wait_for(entry(k,self.plan.o))
     def wait_for(self,room):
         for _ in range(90):
             if self.room()==room and not self.window() and not self.read(0x9ac26):
@@ -218,7 +221,9 @@ def survey(g,areas,actors):
     g.start()
     g.pilot()
     missed=[]
-    def visit(k,room,parent=None):
+    seen=set()
+    def visit(k,room):
+        seen.add(room)
         g.g.shot("area-"+str(room))
         if actors:
             count=g.read(0x9abf4+0x28,"H")
@@ -230,14 +235,15 @@ def survey(g,areas,actors):
                     missed.append((room,i))
                     g.event("miss",actor=i,error=str(e))
                     g.g.shot(f"miss-{room}-{i}")
-        for n in paths.neighbors(k)[room]:
-            if n==parent:continue
+        for n in neighbors(k,g.plan.o)[room]:
+            if n in seen:continue
             g.door(n)
-            visit(k,n,room)
+            visit(k,n)
             g.door(room)
     for k in areas:
         g.fly(k)
-        visit(k,AREAS[k].entry)
+        visit(k,entry(k,g.plan.o))
+        assert set(neighbors(k,g.plan.o))<=seen
         g.door(0)
     g.event("complete",missed=missed,areas=len(areas),fields=len({v["room"] for v in g.trace if v["action"]=="enter"}),
             interactions=sum(v["action"]=="nearby" for v in g.trace))
@@ -256,8 +262,7 @@ def shards(g,*,rescue=True):
         g.pilot()
     else:g.door(0)
     g.fly("cosmo")
-    g.door(527)
-    g.door(541)
+    for dest in walk("cosmo",g.room(),541,g.plan.o):g.door(dest)
     g.actor(9)
     g.g.shot("contact")
     g.press()

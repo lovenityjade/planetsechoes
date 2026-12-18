@@ -38,6 +38,7 @@ toggle("showdown","Final Showdown","Cloud seul contre Sephiroth. Chaque allié r
 toggle("zack_prayer","The Promised Prayer","Rencontre Zack. Sa rare prière change selon Legends Never Die et le fantôme de l’église.")
 
 group("Exploration")
+choice("dungeon_layout","Donjons","Original|Compact","Original conserve les salles, embranchements et détours des donjons avec les mécanismes déjà ouverts. Compact raccourcit les trajets entre les checks. Les objets clés de la seed restent nécessaires aux entrées.")
 choice("logic","Logique","Glitchless|Glitch","Les raccourcis autorisés modifient le placement et la couleur des points du tracker.")
 subset("tricks","Raccourcis autorisés",[a.glitch for a in AREAS.values() if a.glitch],"Chaque technique active peut entrer dans la solution de la seed.",[a.glitch for a in AREAS.values() if a.glitch],when={"logic":"Glitch"})
 choice("entrances","Entrance Shuffle","Vanilla|Towns|Dungeons|Regional|By type|All|Decoupled","Mélange les liaisons du Highwind. En mode découplé, la liaison de retour est tirée séparément.")

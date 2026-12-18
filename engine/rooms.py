@@ -1,8 +1,9 @@
 """Player-visible room names and the walkable graph shared with the PS1 fields."""
 from collections import deque
 from .data import AREAS
+from .dungeons import ENTRIES, RENAMED, TRANSIT, TRAILS
 
-# Each room after the first has the indicated parent, by room index.
+# Compact layout only. Each room after the first has the indicated parent.
 # Dungeons use successive passages by default. Towns branch from the
 # square. Explicit branches replace doors whose cutscenes were retired.
 PARENTS={
@@ -19,7 +20,39 @@ PARENTS={
 TITLES={room:title for area in AREAS.values() for room,title in area.rooms}
 TITLES.update({431:"Priscilla's",72:"Bridge",74:"Crew quarters",0:"World map",-1:"Passage"})
 
-def neighbors(key):
+TITLES.update(TRANSIT)
+
+def original(options):
+    return options["dungeon_layout"]=="Original"
+
+def entry(key,options):
+    if original(options) and key in ENTRIES:return ENTRIES[key]
+    return AREAS[key].entry
+
+def title(room,options):
+    return RENAMED.get(room,TITLES[room]) if original(options) else TITLES[room]
+
+def fields(key,options):
+    if not original(options) or key not in TRAILS:return AREAS[key].rooms
+    # Keep the entry first and list shared junctions only once.
+    ids=dict.fromkeys([entry(key,options),*(n for path in TRAILS[key] for n in path)])
+    return tuple((n,title(n,options)) for n in ids)
+
+def locations(routes,options):
+    return {room:key for key in routes for room,_ in fields(key,options)}
+
+def neighbors(key,options):
+    if original(options) and key in TRAILS:
+        graph={n:[] for n,_ in fields(key,options)}
+        for path in TRAILS[key]:
+            for u,v in zip(path,path[1:]):
+                if v in graph[u]:continue
+                graph[u].append(v)
+                graph[v].append(u)
+        return graph
+    return compact(key)
+
+def compact(key):
     a=AREAS[key]
     ids=[i for i,_ in a.rooms]
     graph={n:[] for n in ids}
@@ -31,13 +64,14 @@ def neighbors(key):
     if len(parents)!=len(ids)-1:raise ValueError("Missing walk connection in "+key)
     return graph
 
-def contact(key):
+def contact(key,options=None):
+    if key=="crater" and options and original(options):return 767
     # Bugenhagen takes reports in the observatory, never at a distance.
     return 541 if key=="cosmo" else AREAS[key].entry
 
-def walk(key,start,destination):
+def walk(key,start,destination,options):
     """List the successive exit prompts, excluding the current room."""
-    graph=neighbors(key)
+    graph=neighbors(key,options)
     if start not in graph or destination not in graph:
         raise ValueError(f"Room outside {key}: {start} to {destination}")
     queue=deque([(start,[])])

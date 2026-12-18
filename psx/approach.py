@@ -31,7 +31,7 @@ def data(d,p,t):
     world=coordinates(d)
     for i,route in enumerate(p.routes.values()):
         x,z=world[route.origin]
-        room,u,v,tri,face=t.points[AREAS[route.target].entry]
+        room,u,v,tri,face=t.points[t.entry(route.target)]
         struct.pack_into("<4H2h2H",config,4+16*i,round(x/8),round(z/8),len(config),face,u,v,tri,room)
         # Always the local name. Even in a shuffled race, approach labels
         # cannot reveal which destination will open behind the entrance.

@@ -54,12 +54,12 @@ def test_physical_safety_is_independent_of_rescue(monkeypatch):
     from psx.models import Cast
     from psx.terrain import Terrain
     from psx.vm import bit,jump
-    p=generate("Escape",{"goals":["shards"],"race":True})
+    p=generate("Escape",{"goals":["shards"],"race":True,"dungeon_layout":"Compact"})
     with Disc(".tmp/pristine/ff7-3.bin") as disc:
         layout=Layout(disc)
         layout.walking=True
         monkeypatch.setattr(layout,"install",lambda *a,**kw:None)
-        t=Terrain(layout,p.routes)
+        t=Terrain(layout,p.routes,p.o)
         cast=Cast(layout)
         songs=[world.theme(layout[335])]
         world.crew(layout,t,p,cast,songs)

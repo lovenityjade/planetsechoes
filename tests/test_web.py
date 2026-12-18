@@ -75,11 +75,15 @@ def test_beginner_summary_and_old_settings(tab):
     readout=p.locator("#readout")
     assert "Hybrid +5 · 100 % PV" in readout.inner_text()
     assert "Instant" in readout.inner_text()
-    legacy=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50)
+    legacy=preset("Débutant","Sprint")|dict(scaling="Location",scale_bias=0,boss_hp=50,dungeon_layout="Compact")
+    assert "Original" in readout.inner_text()
+    old=envelope("Highwind 1",legacy)
+    del old["settings"]["dungeon_layout"]
     p.set_input_files("#import-file",{"name":"original.json","mimeType":"application/json",
-        "buffer":json.dumps(envelope("Highwind 1",legacy)).encode()})
+        "buffer":json.dumps(old).encode()})
     p.locator("#hash",has_text="803DEE65").wait_for()
     assert "Location · 50 % PV" in readout.inner_text()
+    assert "Compact" in readout.inner_text()
 
 @browser
 def test_compare_edited_preset_and_import(tab):
@@ -590,7 +594,7 @@ def test_english_catalogue(tab):
         return [Object.values(C.fields).filter(f=>f.help && !/[éèàê]/.test(f.help)).length,
                 Object.values(C.goals).filter(g=>g.name===g.fr && g.desc).length];
     }""")
-    assert stats==[195,25]
+    assert stats==[196,25]
 
 @browser
 def test_visible_numeric_limits(tab):

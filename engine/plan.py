@@ -48,7 +48,7 @@ class Plan:
         if self.race_routes:
             routes=[r|dict(target=r["origin"],back=None) for r in routes]
         return dict(version=VERSION,hash=self.seal,icons=[int(self.digest,16)//12**i%12 for i in range(5)],
-            total=len(self.checks),logic=opt["logic"],required=opt["required"],reward=opt["reward"],
+            dungeon_layout=opt["dungeon_layout"],total=len(self.checks),logic=opt["logic"],required=opt["required"],reward=opt["reward"],
             goals={k:self.targets(k) for k in opt["goals"]},
             start=self.start,party=self.party,inventory=opt["inventory"],race=opt["race"],
             trackers={k:opt[k] for k in ("map_tracker","character_tracker","boss_tracker","minimap")},

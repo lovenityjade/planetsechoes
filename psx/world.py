@@ -3,6 +3,7 @@ from collections import defaultdict
 import struct
 from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
+from engine.rooms import title as room_title
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
 from . import state as st,travel,menus,events,actions,atlas,ledger,legends,paths
@@ -117,7 +118,7 @@ def opening(layout,t,plan):
     s.emit(wait(5))
     actions.start_party(s,plan)
     if plan.o["opening"]:events.optional_movie(s,53,"Opening","open")
-    dest=DECK if plan.start=="Highwind" else t.points[AREAS[plan.start].entry]
+    dest=DECK if plan.start=="Highwind" else t.points[t.entry(plan.start)]
     s.emit(jump(*dest))
     field.actor(0,start,s.build())
     field.actor(1,bytes.fromhex("a100a000a50000470e286b36011900b30080"))
@@ -269,7 +270,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         refs.append(model)
         objects.append((point,opened,chest))
         commands.append(action)
-    if room==menus.contact(key):
+    if room==menus.contact(key,p.o):
         add_actor(CONTACTS.get(key,(72,8)),"contact",near=True)
     for i in slots:
         c=p.checks[i]
@@ -296,7 +297,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
             for c in checks:t.markers[c.id]=objects[-1][0]
         if room==a.entry and a.shop is not None and not p.o["no_shops"]:
             station((335,8),"vendor","Merchant",by_kind["shop"],[("Buy and sell","shop")])
-        if room==a.entry and key=="cosmo":
+        if room==a.entry and room!=menus.contact(key,p.o):
             station((335,7),"canyon","Local mission",by_kind["npc"])
         station((335,9),"guardians","Guardians",by_kind["boss"])
         station((497,9),"arena","Battle Square",by_kind["arena"])
@@ -318,7 +319,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
                 add_actor(model,"hidden/"+name)
     if layout.walking:
         targets=paths.links(p,room,key)
-        t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets)
+        t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets,p.o)
         t.actors[room]=dict(zip(commands,(row[0] for row in objects),strict=True))
     cast.assign(room,refs)
     player(field,p)
@@ -332,9 +333,10 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
             field.set(j+10,2,bytes([0xa4,0]))
             field.set(j+10,3,bytes([0xa4,1]))
     s=Script(field.text)
-    title=next(n for i,n in a.rooms if i==room)
+    title=room_title(room,p.o)
     level=(8,10,22,36,52,65)[a.level]
-    init=(field.background()+controller(s,a.name if room==a.entry else title,p.o,allow_gates=not layout.walking)
+    if layout.expanded:field.layers=field.initial_layers()
+    init=(field.background()+controller(s,a.name if room==t.entry(key) else title,p.o,allow_gates=not layout.walking)
           +setb(3,219,level)+setb(3,225,level))
     if room==489 and p.o["date"]:init+=st.invoke(11)
     s.emit(wait(5))
@@ -350,7 +352,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         if c.kind=="game":
             with s.when(3,st.PENDING,0,1+actions.GAMES[c.label]):s.goto("finish/"+c.id)
     if layout.walking:
-        if room==a.entry:menus.safe_stop(s,p.o,room)
+        if room==t.entry(key):menus.safe_stop(s,p.o,room)
         if room==489 and p.o["date"]:
             with s.test(st.OPTION["date"],False):s.goto("date")
         loop(s,commands,room,p,targets=targets)
@@ -364,7 +366,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     else:
         loop(s,commands,room,p)
         menus.local_menu(s,p,t,room,key,all_checks)
-    if room==menus.contact(key):menus.contact_menu(s,p,t,key)
+    if room==menus.contact(key,p.o):menus.contact_menu(s,p,t,key)
     events.extras(s,p,t,room,key)
     for i in slots:actions.check(s,p,i,landing,"resume")
     field.actor(0,init,s.build())
@@ -377,7 +379,7 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     if plan.o["outfits"]:
         from . import outfits
         outfits.field(layout)
-    t=Terrain(layout,plan.routes)
+    t=Terrain(layout,plan.routes,plan.o)
     if 489 in t.points and plan.o["date"]:
         t.points[489]=(489,-5175,-7000,4,128)
     for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
@@ -398,6 +400,7 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     if layout.walking:
         from .safety import audit
         quality=audit(t,plan)
+    layout.pack(t.locations)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)
     ledger.apply(disc,plan,charts)

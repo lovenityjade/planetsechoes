@@ -3,6 +3,7 @@ from collections import defaultdict
 import struct
 from engine.data import AREAS, HEROES, SUPPORTS, VEHICLES, KEYS, RELICS, SUMMONS, BOSSES
 from engine.goals import GOALS
+from engine.rooms import fields
 from . import state as st
 from .ff7.ff7text import encode
 from .native import MODULES,payload,symbol
@@ -52,22 +53,24 @@ def index(p,charts):
     def add_room(room,desc,area):
         lba,markers=charts.get(room,(0,{}))
         a,b=markers.get("@entry",(80,56))
-        camera=block(charts["camera",room]) if ("camera",room) in charts else 0
+        raw=charts.get(("camera",room),b"")
+        camera=0xffff if raw is None else block(raw) if raw else 0
         rooms.extend(struct.pack("<I3H4BH",lba,name(desc),room,len(checks)//12,len(grouped[room]),area,a,b,camera))
         for i,c in grouped[room]:
             x,y=markers.get(c.id,(80,56))
             text=TITLES.get(c.kind,c.label)
-            checks.extend(struct.pack("<HH4B4s",name(text),flag(st.done(i)),x,y,KINDS.index(c.kind),len(rooms)//16-1,needs(c.needs,4)))
+            checks.extend(struct.pack("<HH4B4s",name(text),flag(st.done(i)),x,y,KINDS.index(c.kind),area,needs(c.needs,4)))
     for ai,(k,r) in enumerate(p.routes.items()):
         a=AREAS[k]
         n0=len(checks)//12
         r0=len(rooms)//16
         x,y=positions.get(k,(80,56))
-        for room,desc in a.rooms:add_room(room,desc,ai)
+        local=fields(k,o)
+        for room,desc in local:add_room(room,desc,ai)
         access=int(r.shortcut)
         if p.race_routes:access|=(1+list(AREAS).index(k))<<1
-        areas.extend(struct.pack("<HH4BHBB6s",name(a.name),name(AREAS[r.origin].name),x,y,r0,len(a.rooms),
-                                 n0,len(checks)//12-n0,access,needs(r.needs,6)))
+        areas.extend(struct.pack("<HH2BHH3Bx6s",name(a.name),name(AREAS[r.origin].name),x,y,r0,n0,
+                                 len(local),len(checks)//12-n0,access,needs(r.needs,6)))
     for i,desc in [(72,"Highwind"),(74,"Crew quarters")]:add_room(i,desc,255)
     for k in tokens:
         icon=HEROES.index(k) if k in HEROES else 255

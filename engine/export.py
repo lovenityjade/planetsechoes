@@ -8,6 +8,7 @@ from .data import (AREAS, BOSSES, HEROES, SUPPORTS, KEYS, MATERIA, VEHICLES, REL
                    SUMMONS, VERSION, ALL_ITEMS, WEAPONS, JENOVA, PAGODA, HUGE, CARDS)
 from .goals import GOALS
 from .logic import checks_for
+from .rooms import fields
 from .settings import (FORMAT, DIFFICULTIES, LENGTHS, HOURS, INVENTORY, RACE_PRIVATE,
                        COSMETIC, DISPLAY, preset, as_sparse)
 
@@ -19,6 +20,7 @@ def catalogue():
     checks = [asdict(c) for c in checks_for(opts)]
     return dict(version=VERSION,format=FORMAT,sections=SECTIONS,fields=FIELDS,
         areas={k:asdict(a) for k,a in AREAS.items()},goals={k:asdict(g) for k,g in GOALS.items()},
+        originalRooms={k:fields(k,opts) for k in AREAS},
         checks=checks,bosses=BOSSES,heroes=HEROES,supports=SUPPORTS,keys=list(KEYS),
         materia=list(MATERIA),vehicles=VEHICLES,relics=RELICS,summons=SUMMONS,
         weapons=WEAPONS,jenova=JENOVA,pagoda=PAGODA,huge=HUGE,cards=CARDS,

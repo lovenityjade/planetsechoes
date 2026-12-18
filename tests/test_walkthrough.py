@@ -135,27 +135,27 @@ def test_private_text_exports(route,spheres):
 
 @pytest.mark.parametrize("start",["Highwind","cosmo","kalm"])
 def test_player_instructions_follow_installed_doors(start):
-    from engine.rooms import TITLES
+    from engine.rooms import title as title_of,entry
     from engine.walkthrough import readable_route
     from psx.paths import links
     p=generate("Doorways",dict(start_area=start,playthrough=True,entrances="Decoupled",
         fixed_entrances=["cosmo","kalm"],goals=["shards","checks"],required=2,all_checks=True))
     log=p.spoiler()
     text=readable_route(log)
-    assert "Take the helm" in text and "Fire circle → Observatory" in text
+    assert "Take the helm" in text and "Lookout → Star lift → Observatory" in text
     assert "Inspect this room" not in text and "Explore change" not in text
     area=start
-    room=72 if area=="Highwind" else AREAS[area].entry
+    room=72 if area=="Highwind" else entry(area,p.o)
     for step in log["playthrough"]["actions"]:
         for title in step["departure"]:
-            room,=[n for n in links(p,room,area) if TITLES[n]==title]
+            room,=[n for n in links(p,room,area) if title_of(n,p.o)==title]
         assert step["fly"]==(step["area"]!=area)
         if step["fly"]:
             assert room in (0,72)
             area=step["area"]
             assert p.routes[area].origin==step["entrance"]
-            room=AREAS[area].entry
+            room=entry(area,p.o)
         for title in step["exits"]:
-            room,=[n for n in links(p,room,area) if TITLES[n]==title]
+            room,=[n for n in links(p,room,area) if title_of(n,p.o)==title]
         assert room==step.get("check",step)["room"]
         if step["action"]=="report" and step["goal"]=="shards":assert room==541

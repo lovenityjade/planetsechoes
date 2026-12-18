@@ -22,8 +22,11 @@ let scrolled=false;
 let live=false;
 dialogInit();
 
+function roomsFor(m,key) {
+  return m.dungeon_layout==="Original"?C.originalRooms[key]:C.areas[key].rooms;
+}
 function verifyManifest(data) {
-  const valid=data?.version===C.version&&/^[0-9A-F]{8}$/.test(data.hash)&&
+  const valid=data?.version===C.version&&[undefined,"Compact","Original"].includes(data.dungeon_layout)&&/^[0-9A-F]{8}$/.test(data.hash)&&
     Array.isArray(data.icons)&&data.icons.length===5&&data.icons.every(x=>Number.isInteger(x)&&x>=0&&x<=11)&&
     Array.isArray(data.checks)&&data.total===data.checks.length&&data.total>0&&data.total<=512&&
     new Set(data.checks.map(x=>x.id)).size===data.total&&data.checks.every(c=>c&&!c.hidden&&
@@ -39,7 +42,7 @@ function verifyManifest(data) {
 }
 function verifyMaps(data,m) {
   assert(m&&data?.format==="planets-echoes/maps/1"&&data.hash===m.hash&&data.maps,msg("Les cartes et la seed doivent porter le même hash."));
-  const allowed=new Set(["world",...keys(extraRooms),...m.routes.flatMap(r=>C.areas[r.target].rooms.map(([id])=>String(id)))]);
+  const allowed=new Set(["world",...keys(extraRooms),...m.routes.flatMap(r=>roomsFor(m,r.target).map(([id])=>String(id)))]);
   const ids=new Set(m.checks.map(c=>c.id));
   const regions=new Set(m.routes.map(r=>r.target));
   for(const [id,chart] of entries(data.maps)) {
@@ -56,7 +59,7 @@ function verifyMaps(data,m) {
   return data.maps;
 }
 function initial(m) {
-  return {...defaults(),room:m.start==="Highwind"?72:C.areas[m.start].rooms[0][0],
+  return {...defaults(),room:m.start==="Highwind"?72:roomsFor(m,m.start)[0][0],
     party:m.party,owned:new Set([...m.party,...keys(m.inventory)]),counters:{},fallen:new Set(),visited:new Set()};
 }
 function init(m,origin="Simulation") {
@@ -67,7 +70,7 @@ function init(m,origin="Simulation") {
   $(".statusline").hidden=false;
   roomNames={...extraRooms};roomAreas={};
   for(const {target:k} of doc.routes) {
-    for(const [id,title] of C.areas[k].rooms){roomNames[id]=title;roomAreas[id]=k;}
+    for(const [id,title] of roomsFor(doc,k)){roomNames[id]=title;roomAreas[id]=k;}
   }
   $("#id").textContent=doc.hash;$("#logic").textContent=doc.logic;
   displaySeal($("#seal"),doc.icons);
@@ -281,7 +284,7 @@ function selectArea(key) {
   const choices=byArea.get(key)||[];
   const check=choices.find(c=>isVisible(c)&&status(c)!=="done")||choices.find(isVisible)||choices[0];
   area=key;
-  selectRoom(String(check?.room??(key==="ship"?72:C.areas[key].rooms[0][0])));
+  selectRoom(String(check?.room??(key==="ship"?72:roomsFor(doc,key)[0][0])));
 }
 function selectRoom(value,ids=[]) {
   room=value;
@@ -318,7 +321,7 @@ function paintMap(){
   $("#areas").value=area;
   $("#rooms").hidden=!area||!doc.trackers.map_tracker;
   if(area) {
-    const choices=area==="ship"?entries(extraRooms):C.areas[area].rooms;
+    const choices=area==="ship"?entries(extraRooms):roomsFor(doc,area);
     $("#rooms").replaceChildren(...choices.map(([k,s])=>new Option(s,k)));
     $("#rooms").value=room;
   }
@@ -385,7 +388,7 @@ function paintMap(){
     visible.forEach(c=>panel.append(checkRow(c)));
     if(area!=="ship"&&doc.trackers.map_tracker) {
       const places=el("div","area-rooms");
-      for(const [id,name] of C.areas[area].rooms){
+      for(const [id,name] of roomsFor(doc,area)){
         const checks=byArea.get(area).filter(c=>c.room===id&&isVisible(c));
         const b=groupButton(name,checks,()=>selectRoom(String(id)),String(id)===room?"chosen":"");
         places.append(b);
@@ -478,7 +481,7 @@ $("#source").onchange=run(async event=>{
   assert(files.length<=2,msg("Choisis tracker.json et maps.json."));
   let tracker=null,atlas=null;
   for(const f of files) {
-    const data=await fileJSON(f,100*1024*1024);
+    const data=await fileJSON(f,192*1024*1024);
     if(data.format==="planets-echoes/maps/1")atlas=data;
     else tracker=verifyManifest(data);
   }

@@ -8,7 +8,7 @@ cannot trap a player in a map-load loop.
 import math
 import struct
 from engine.data import AREAS
-from engine.rooms import TITLES,neighbors
+from engine.rooms import TITLES,entry,neighbors,title
 from . import atlas, state as st, travel
 from .ff7.ff7text import encode
 from .terrain import gates,dist
@@ -19,8 +19,8 @@ REQUEST=237
 def links(p,room,key):
     if room==72:return [74]
     if room==74:return [72]
-    targets=neighbors(key)[room]
-    if room==AREAS[key].entry:
+    targets=neighbors(key,p.o)[room]
+    if room==entry(key,p.o):
         targets=[0]+targets
         if p.routes[key].back not in ("Highwind",key):targets.append(-1)
     return targets
@@ -80,7 +80,7 @@ def locations(mesh,start,actors,targets):
         points=[v for v in points if v[:2]!=q[:2]]
     return [(n,chosen[n],radius) for n in targets]
 
-def install(mesh,start,actors,targets):
+def install(mesh,start,actors,targets,options=None):
     rows=locations(mesh,start,actors,targets)
     data=bytearray(mesh.field.map.sections[4])
     # No vanilla arrow should point toward a retired story event.
@@ -88,8 +88,9 @@ def install(mesh,start,actors,targets):
     for i in range(12):
         struct.pack_into("<18sH4x",data,56+i*24,b"",0x7fff)
     for i,(n,(x,y,z,tri),radius) in enumerate(rows):
-        name=encode("☐ "+TITLES[n],True,False)
-        if len(name)>18:raise ValueError("Door label too long "+TITLES[n])
+        label=title(n,options) if options else TITLES[n]
+        name=encode("☐ "+label,True,False)
+        if len(name)>18:raise ValueError("Door label too long "+label)
         struct.pack_into("<18s3H",data,56+24*i,name,0x7fff,radius,0x4550)
         struct.pack_into("<4i",data,548+16*i,x,y,z,2 if n<=0 else 1)
     mesh.field.map.sections[4]=data
@@ -104,7 +105,7 @@ def follow(s,t,p,room,key,targets):
         s.label("exit/"+str(n)).emit(0x33,1,0x4a,1)
         if n==0:s.goto("home")
         else:
-            dest=n if n>0 else AREAS[p.routes[key].back].entry
+            dest=n if n>0 else entry(p.routes[key].back,p.o)
             s.emit(jump(*t.points[dest])).goto("resume")
     if key is None:return
     s.label("home").emit(0x33,1,0x4a,1)

@@ -5,13 +5,14 @@ cursors, a combat-ready party and no manual renaming. There is no access
 to the debug flight deck, save states, or writes to emulated memory.
 """
 import argparse,json
-from collections import defaultdict,deque
+from collections import defaultdict
 from pathlib import Path
 from engine.data import AREAS
+from engine.rooms import entry,walk
 from engine.goals import GOALS
 from engine.plan import generate
 from engine.settings import parse_envelope
-from psx import state as st,paths
+from psx import state as st
 from psx.actions import puzzle_steps
 from psx.disc import Disc
 from psx.menus import contact
@@ -51,24 +52,13 @@ class Journey(Walk):
             self.pilot()
             self.fly(k)
         elif self.rooms[self.room()]!=k:
-            self.walk_to(AREAS[self.rooms[self.room()]].entry)
+            self.walk_to(entry(self.rooms[self.room()],self.plan.o))
             self.door(0)
             self.fly(k)
         self.walk_to(room)
     def walk_to(self,room):
         if self.room()==room:return
-        graph=paths.neighbors(self.rooms[room])
-        queue=deque([(self.room(),[])])
-        seen=set()
-        while queue:
-            node,path=queue.popleft()
-            if node==room:
-                for target in path:self.door(target)
-                return
-            if node in seen:continue
-            seen.add(node)
-            queue.extend((n,path+[n]) for n in graph[node])
-        raise RuntimeError(f"No exit to room {room}")
+        for target in walk(self.rooms[room],self.room(),room,self.plan.o):self.door(target)
 
     def options(self,k):
         o=self.plan.o
@@ -84,8 +74,8 @@ class Journey(Walk):
         c=self.plan.checks[i]
         k=c.area
         room=c.room
-        if c.kind=="npc" and k!="cosmo":return 9,self.options(k).index(c.id)
-        actor=9+int(room==contact(k))
+        if c.kind=="npc" and room==contact(k,self.plan.o):return 9,self.options(k).index(c.id)
+        actor=9+int(room==contact(k,self.plan.o))
         group=defaultdict(list)
         for j in self.rows[room]:
             token=self.plan.checks[j].kind
@@ -96,13 +86,13 @@ class Journey(Walk):
         for token in ("shop","npc","boss","arena","game","puzzle"):
             shift=int(token=="shop" and room==AREAS[k].entry and AREAS[k].shop is not None
                       and not self.plan.o["no_shops"])
-            pile=group[token] if token!="npc" or k=="cosmo" else []
+            pile=group[token] if token!="npc" or room!=contact(k,self.plan.o) else []
             if i in pile:return actor,shift+pile.index(i) if len(pile)+shift>1 else None
             if pile or shift:actor+=1
         raise ValueError(c)
 
     def speak(self,k,option):
-        self.travel(contact(k))
+        self.travel(contact(k,self.plan.o))
         self.actor(9)
         self.pick(self.options(k).index(option))
 
@@ -202,7 +192,7 @@ class Journey(Walk):
     def deck(self):
         if self.room()==72:return
         if self.room()!=74:
-            self.walk_to(AREAS[self.rooms[self.room()]].entry)
+            self.walk_to(entry(self.rooms[self.room()],self.plan.o))
             self.door(0)
             self.press("Triangle",900)
             self.wait_for(72)
@@ -321,7 +311,7 @@ class Journey(Walk):
             self.collect(i)
             if limit and self.checked()>=limit:return
             k=p.checks[i].area
-            if p.o["rumors"] and self.room()==contact(k) and not self.flag(st.HEARD[k]):self.rumor(k)
+            if p.o["rumors"] and self.room()==contact(k,p.o) and not self.flag(st.HEARD[k]):self.rumor(k)
         if p.o["rumors"]:
             for k in p.routes:
                 if not self.flag(st.HEARD[k]):self.rumor(k)
