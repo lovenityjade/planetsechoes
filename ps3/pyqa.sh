@@ -23,7 +23,7 @@ ppu-gcc $extra -I"$D" -std=gnu11 -O2 -ffunction-sections -fdata-sections -mcpu=c
     -I. -I../Python-3.14.6/Include -I"$PS3DEV/ppu/include" -I"$PS3DEV/portlibs/ppu/include" \
     -DNDEBUG -I"$src" "$root/ps3/pyqa.c" "$D/imaging.o" "$root/ps3/codecs.c" "$root/psx/sector.c" \
     "$root/psx/lz.c" "$root/wasm/codecs.c" "$src"/*.c $objects -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
-    -Wl,--gc-sections libpython3.14.a -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnet -lsysmodule $libs -lrt -llv2 -lm -o ../pyqa.elf
+    -Wl,--gc-sections libpython3.14.a -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnet -lsysmodule $libs -lrt -lsysfs -llv2 -lm -o ../pyqa.elf
 cd "$D"
 ppu-strip pyqa.elf
 sprxlinker pyqa.elf

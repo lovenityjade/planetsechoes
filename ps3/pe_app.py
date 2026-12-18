@@ -1,6 +1,7 @@
 """Installed controller workflow. No QA fixture or private layout is read."""
 from pathlib import Path
 import os
+import errno
 
 from _pedisplay import render, buttons
 from pe_menu import Menu
@@ -11,6 +12,7 @@ from engine.settings import Invalid, resolve
 HOME = Path("/dev_hdd0/PECHOES")
 TRACKS = Path("/dev_hdd0/PSXISO")
 STAGES = {
+    "recover": ("Verifying interrupted build", "Vérification du disque interrompu"),
     "network": ("Requesting seed", "Demande de seed"),
     "identify": ("Checking discs", "Vérification des CD"),
     "merge": ("Combining discs", "Fusion des disques"),
@@ -75,6 +77,8 @@ def create(menu):
         return str(exc) if menu.fr else menu.en["errors"].get(str(exc), "Invalid rules. Review objectives and incompatible settings.")
     except OSError as exc:
         diagnosis(exc, last)
+        if exc.errno == errno.ENOSPC:
+            return t("Free at least 1 GB on the PS3 and retry.", "Libère au moins 1 Go sur la PS3 et réessaie.")
         return t("Storage error. Check free space.", "Erreur de stockage. Vérifie l’espace libre.")
     except Exception as exc:
         code = diagnosis(exc, last)

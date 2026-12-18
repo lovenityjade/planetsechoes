@@ -3,6 +3,8 @@ from pathlib import Path
 import os
 import hashlib
 import re
+import sys
+import errno
 
 from engine.patch import _compile
 from engine.settings import canonical, envelope, parse_envelope, require
@@ -23,6 +25,10 @@ def inspect_disc(folder, seal, progress):
     with path.with_suffix(".cue").open("rb") as sheet:
         if sheet.read(len(expected)+1) != expected:
             raise ValueError("CUE mismatch")
+    return track_digest(path, progress)
+
+
+def track_digest(path, progress):
     length = os.path.getsize(path)
     if length <= 0 or length > RAW*LIMIT or length % RAW:
         raise ValueError("Incorrect track size")
@@ -89,28 +95,100 @@ def publish(track, destination):
         raise
 
 
+def check_space():
+    if sys.platform == "ps3":
+        from _petransport import free_bytes
+        # Allow for the maximum track, temporary field snapshot and metadata.
+        available = free_bytes()
+        if available is not None and available < RAW * LIMIT + 128 * 1024**2:
+            raise OSError(errno.ENOSPC, "Insufficient PS3 storage")
+
+
+def interrupted(stage, marker, track, final, progress):
+    """Single-instance console app. Never remove files outside its own stage."""
+    entries = set(stage.iterdir())
+    if hasattr(os, "lstat") and (stage.is_symlink() or any(p.is_symlink() for p in entries)):
+        raise FileExistsError("Unexpected link")
+    if not entries:
+        stage.rmdir()
+        return
+    ready = stage / "verified.sha256"
+    allowed = {marker, ready, track, track.with_suffix(".cue"), track.with_suffix(".fields.part")}
+    if marker not in entries or entries - allowed or not all(p.is_file() for p in entries):
+        raise FileExistsError("Unrecognized stage")
+    sheet = final.with_suffix(".cue")
+    result = None
+    if final.exists():
+        # The only legitimate final BIN here has already passed sector checks.
+        # A reset can happen between either rename or immediately after both.
+        if track in entries or ready not in entries:
+            raise FileExistsError("Unexpected disc")
+        with ready.open("rb") as f:
+            expected = f.read(65)
+        if not re.fullmatch(b"[a-f0-9]{64}", expected):
+            raise FileExistsError("Missing checksum")
+        def report(x):
+            progress("recover", .09 + .89*x)
+        digest = track_digest(final, report)
+        if digest.encode("ascii") != expected:
+            raise FileExistsError("Disc mismatch")
+        if not sheet.exists():
+            cue = make_cue(track)
+            if sheet.exists():
+                raise FileExistsError("CUE already exists")
+            os.rename(cue, sheet)
+        else:
+            with sheet.open("rb") as f:
+                if f.read(128) != make_cue(track).read_bytes():
+                    raise FileExistsError("CUE mismatch")
+        result = os.path.getsize(final)//RAW, digest
+    elif sheet.exists():
+        raise FileExistsError("Unexpected CUE")
+    for path in allowed - {marker}:
+        if path.exists():
+            path.unlink()
+    marker.unlink()
+    stage.rmdir()
+    return result
+
+
 def generate(config, receipt, sources, work, destination, progress):
     plan = confirm(config, receipt)
     filename = f"Planets-Echoes-{plan.seal}.bin"
     work, destination = Path(work), Path(destination)
     final = destination / filename
+    stage = work / ("stage-" + plan.seal)
+    marker = stage / ("job-" + hashlib.sha256(receipt).hexdigest())
+    track = stage / filename
+    if not stage.exists() and (final.exists() or final.with_suffix(".cue").exists()):
+        raise FileExistsError("Seed already exists")
+    progress("identify", .01)
+    ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
+    if stage.exists():
+        recovered = interrupted(stage, marker, track, final, progress)
+        if recovered:
+            return plan.seal, *recovered
     if final.exists() or final.with_suffix(".cue").exists():
         raise FileExistsError("Seed already exists")
-    # Reserve a brand new directory before touching any scratch file.
-    # An interrupted transaction stays isolated from the player's tracks.
-    stage = work / ("stage-" + plan.seal)
+    check_space()
     stage.mkdir()
-    track = stage / filename
+    ready = stage / "verified.sha256"
     try:
-        progress("identify", .01)
-        ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
+        with marker.open("xb"):
+            pass
         merge(ordered, track, lambda x: progress("merge", .09+.14*x))
         count, digest = customize(track, plan, progress)
+        with ready.open("xb") as f:
+            if f.write(digest.encode("ascii")) != len(digest):
+                raise OSError("Short checksum write")
         progress("publish", .99)
         publish(track, destination)
         return plan.seal, count, digest
     finally:
-        for path in (track, track.with_suffix(".cue"), track.with_suffix(".fields.part")):
-            if path.exists():
-                path.unlink()
-        stage.rmdir()
+        # Preserve the recovery proof if the second rename and rollback failed.
+        if not (ready.exists() and final.exists() and not track.exists()
+                and not final.with_suffix(".cue").exists()):
+            for path in (track, track.with_suffix(".cue"), track.with_suffix(".fields.part"), ready, marker):
+                if path.exists():
+                    path.unlink()
+            stage.rmdir()

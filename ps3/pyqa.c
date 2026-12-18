@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <unistd.h>
 #include <lv2/systime.h>
+#include <lv2/sysfs.h>
 
 #define BASE "/dev_hdd0/PECHOES/"
 #ifdef STUDIO
@@ -37,7 +38,15 @@ static PyObject *fetch_recipe(PyObject *self, PyObject *config){
     memset(reply,0,sizeof reply);
     return result;
 }
+static PyObject *free_bytes(PyObject *self, PyObject *unused){
+    u32 size=0;
+    u64 blocks=0;
+    if(sysFsGetFreeSize("/dev_hdd0",&size,&blocks)!=0 || !size)
+        Py_RETURN_NONE;
+    return PyLong_FromUnsignedLongLong(blocks*size);
+}
 static PyMethodDef transport_methods[]={
+    {"free_bytes",free_bytes,METH_NOARGS,NULL},
     {"fetch",fetch_recipe,METH_O,NULL},
     {NULL,NULL,0,NULL}
 };
