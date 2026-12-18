@@ -398,5 +398,8 @@ def generate(seed,settings=None):
     costs=prices(o,checks,digest)
     secrets,rumors,puzzles=events(o,digest,routes,placements,checks)
     arena=stream(digest,"arena").sample(BATTLE_LOBBY,8) if o["battle_square"] else [95,100,107,310,331,367,426,512]
-    return Plan(seed,digest,o,start,party,routes,checks,placements,bosses,traps,costs,spheres,rumors,secrets,puzzles,arena,maxima)
+    plan=Plan(seed,digest,o,start,party,routes,checks,placements,bosses,traps,costs,spheres,rumors,secrets,puzzles,arena,maxima)
+    from .quality import verify
+    verify(plan)
+    return plan
 

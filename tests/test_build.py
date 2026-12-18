@@ -39,6 +39,9 @@ def test_generate_and_package(tmp_path):
     assert report["sectors"]<=LIMIT
     assert report["sha256"]==sha(next(output.glob("*.bin")))
     assert report["hash"]==generate("Jade",o).seal
+    assert "debug_navigation" not in report
+    assert report["quality"]["physical_exits"] and report["quality"]["rescue"]
+    assert report["quality"]["checks"]==report["checks"]
     from psx.archive import Kernel,Scenes
     from psx.legends import SAPPHIRE,ARMY,SPELL,SUPERNOVA
     from psx.ff7.ff7text import decodeField

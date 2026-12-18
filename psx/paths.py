@@ -29,7 +29,7 @@ PARENTS={
 }
 TITLES={room:title for area in AREAS.values() for room,title in area.rooms}
 TITLES.update({431:"Priscilla's",72:"Bridge",74:"Crew quarters",0:"World map",-1:"Passage"})
-NEAR=238
+REQUEST=237
 
 def neighbors(key):
     a=AREAS[key]
@@ -95,7 +95,12 @@ def locations(mesh,start,actors,targets):
             return (min(1,gap/32)*2+min(1,separate/.78)*2+min(1,d/.58)
                     +room*.6-len(mesh.adj[q[3]])*.08-old/scale*(1.3 if dest in doors else 0)
                     -max(0,d-2.4)*.64)
-        q=max(points,key=score)
+        # In COSMO the original entrance sits behind the campfire. Its
+        # two narrow triangles admit the mesh search but repel the player.
+        # Keep the exit on the same side of the fire as the arrival.
+        if field.name=="COSMO" and dest in (525,541):
+            q=next(p for p in points if p[3]=={525:232,541:137}[dest])
+        else:q=max(points,key=score)
         chosen[dest]=q
         used.append(q)
         projected.append(view[q])
@@ -118,9 +123,8 @@ def install(mesh,start,actors,targets):
     return rows
 
 def listen(s,targets):
-    with s.key(128,held=True):
-        for i,n in enumerate(targets,1):
-            with s.when(5,NEAR,0,i):s.goto("exit/"+str(n))
+    for i,n in enumerate(targets,1):
+        with s.when(5,REQUEST,0,i):s.goto("exit/"+str(n))
 
 def follow(s,t,p,room,key,targets):
     for n in targets:

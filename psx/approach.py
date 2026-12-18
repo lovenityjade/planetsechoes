@@ -55,6 +55,18 @@ def inject(buf,base,length,block):
     # WEAPON encounters are now ordinary, seeded guardian checks. Leave
     # every exported entry callable with an immediate script return.
     ev=dict(struct.iter_unpack("<HH",buf[base:base+0x400]))
+    # Actor 3's update calls function 0x14 whenever it approaches the
+    # northern barrier before story step 1580 (0x218 = 0x204 + 0x14).
+    # It pushes the player away and opens Cid's old message in a loop.
+    # Skip that story block only, keeping the preceding distance update.
+    # The standalone EV has an extra four words at the head of the event.
+    barrier=ev[0x4300]-82
+    where=base+0x400+2*barrier
+    if (barrier-ev[0x4302] not in (10,14) or
+        struct.unpack_from("<7H",buf,where-2)!=(0x30d,0x100,0x11c,0,0x110,1580,0x60) or
+        struct.unpack_from("<4H",buf,where+34)!=(0x100,0x110,3,0x218)):
+        raise ValueError("Unexpected US Highwind barrier")
+    struct.pack_into("<H",buf,where,0x203)
     lo,hi=ev[0x4b02],ev[0x4002]
     retired={i-lo for key,i in ev.items() if lo<=i<hi}
     if hi-lo!=0x5e1 or retired!={0,0x25d,0x3ac,0x43e,0x52d,0x5b5}:

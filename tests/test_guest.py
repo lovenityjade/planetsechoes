@@ -1161,7 +1161,10 @@ def test_field_arrow_caption_and_nearest_exit_is_not_persistent():
     assert not render(-2100,120,25)
     assert not render(10,24,400)
     assert render(10,24,54)==2 and windows[-1]==(doors+24,1,0x800fc27c,1)
-    assert render(-40,70,56)==1
+    g.set(0x9ac74,128)
+    assert render(-40,70,56)==1 and g.get(pos-1,1)==1
+    g.set(0x9ac74,0)
+    assert render(-2100,120,25)==0 and g.get(pos-1,1)==1
     for a in (0x9ac26,0x832a0):
         g.set(a,1,1)
         assert not render(-40,70,56)

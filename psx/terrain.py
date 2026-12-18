@@ -145,6 +145,7 @@ def origin_fields():
 class Terrain:
     def __init__(self,layout,routes):
         self.layout=layout
+        self.routes=routes
         self.locations={room:key for key in routes for room,_ in AREAS[key].rooms}
         self.points={}
         self.meshes={}

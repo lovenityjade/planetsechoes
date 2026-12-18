@@ -1,0 +1,293 @@
+"""Black-box traversal with the retail BIOS, pad commands and read-only RAM.
+
+No field-test menu, state restore, RAM write or patched-in input. Load the
+unmodified walkmesh from a local US disc, steer with the eight digital D-pad
+directions and verify the rendered door/field state after each transition.
+"""
+import argparse,heapq,json,math,struct
+from pathlib import Path
+from engine.data import AREAS
+from engine.plan import generate
+from engine.settings import parse_envelope
+from psx import paths, state as st
+from psx.approach import coordinates
+from psx.disc import Disc
+from psx.layout import Layout
+from psx.terrain import Mesh,dist
+from retro import Probe,ROOT
+
+EV=0x9d388
+DIR=("Up","Up+Left","Left","Down+Left","Down","Down+Right","Right","Up+Right")
+
+def route(mesh,start,dest):
+    """Shortest path over original PSX walk triangles."""
+    parent={start:None}
+    cost={start:0}
+    queue=[(0,start)]
+    while queue:
+        weight,tri=heapq.heappop(queue)
+        if tri==dest:break
+        if weight!=cost[tri]:continue
+        for n in mesh.adj[tri]:
+            w=weight+math.dist(mesh.centers[tri],mesh.centers[n])
+            if w>=cost.get(n,math.inf):continue
+            cost[n]=w
+            parent[n]=tri
+            heapq.heappush(queue,(w,n))
+    path=[]
+    while dest!=start:
+        path.append(dest)
+        dest=parent[dest]
+    return path[::-1]
+
+class Walk:
+    def __init__(self,core,plan,source,verbose=False):
+        self.g=core
+        self.plan=plan
+        self.layout=Layout(source)
+        self.ports=coordinates(source)
+        self.verbose=verbose
+        self.meshes={}
+        self.rooms={r:k for k in plan.routes for r,_ in AREAS[k].rooms}
+        self.trace=[]
+    def read(self,addr,fmt="B"):
+        result=struct.unpack("<"+fmt,self.g.memory(addr,struct.calcsize("<"+fmt)))
+        return result[0] if len(result)==1 else result
+    def room(self):return self.read(EV+st.LAST_ROOM,"H")
+    def window(self):return self.read(0x832a0,"H")
+    def checked(self):return self.read(EV+st.COUNTS["checks"],"H")
+    def press(self,key="Circle",delay=64):self.g.press(key,delay)
+    def event(self,name,**fields):
+        log=dict(action=name,room=self.room(),checks=self.checked(),reports=self.read(EV+178),
+                 frame=self.g.frame,**fields)
+        self.trace.append(log)
+        print(json.dumps(log),flush=True)
+    def steps(self,s):self.g.steps(s.split())
+    def pilot(self):
+        self.press()
+        assert self.window()==6
+        self.g.shot("helm")
+        self.press(delay=880)
+        self.event("flight")
+    def start(self):
+        self.steps("1200 Start 500 Start 720 Start 620 @title Up Circle 1080")
+        if self.plan.o["opening"]:self.steps("d1 920")
+        assert self.g.memory(EV+208,6)==b"PE"+bytes.fromhex(self.plan.seal)
+        if self.plan.start=="Highwind":
+            self.steps("@intro Circle 80 @deck")
+            assert self.room()==72
+        self.event("start",seal=self.plan.seal)
+    def fly(self,k):
+        x,z=self.ports[self.plan.routes[k].origin]
+        move=int(self.plan.o["highwind_speed"][0])*120
+        for attempt in range(96):
+            pc=self.read(0x10ad40,"I")&0x1fffff
+            assert self.read(pc+80)==3
+            a,_,b=self.read(pc+12,"3i")
+            bearing=self.read(pc+0x40,"h")
+            dx=x-a;dz=z-b
+            distance=math.hypot(dx,dz)
+            delta=(round(math.atan2(dx,dz)*2048/math.pi)-bearing+2048)%4096-2048
+            if distance<900:break
+            if abs(delta)>27:
+                self.g.run(max(2,round(abs(delta)/16)),"Left" if delta>0 else "Right")
+                self.g.run(3)
+            else:self.g.run(max(2,min(330,round(distance/move*.91))),"Circle")
+        else:raise RuntimeError(f"Missed approach {k}, {(a,b,bearing,x,z)}")
+        self.g.run(36)
+        self.g.shot("arrival-"+k)
+        self.event("approach",area=k,distance=round(distance),x=a,z=b)
+        self.press("Square",860)
+        self.wait_for(AREAS[k].entry)
+    def wait_for(self,room):
+        for _ in range(90):
+            if self.room()==room and not self.window() and not self.read(0x9ac26):
+                self.g.run(44)
+                self.event("enter")
+                return
+            if self.window()==6:self.press()
+            else:self.g.run(32)
+        raise RuntimeError(f"Missed room {room}, in {self.room()}")
+    def entity(self,i):
+        b=0x74ea4+i*132
+        return tuple(v>>12 for v in self.read(b+12,"3i"))+(self.read(b+0x72,"H"),)
+    def player(self):return self.read(0x965e0,"H")
+    def triggers(self):return self.read(0x716c4,"I")&0x1fffff
+    def mesh(self):
+        n=self.room()
+        if n not in self.meshes:self.meshes[n]=Mesh(self.layout[n])
+        return self.meshes[n]
+    def move(self,point,stop,*,face=False):
+        m=self.mesh()
+        scale=m.field.ev.scale
+        ref=self.triggers()
+        me=self.player()
+        direction=self.read(ref+9)
+        xyz=point[:3]
+        recent=[]
+        history=[]
+        for j in range(560):
+            here=self.entity(me)
+            gap=math.dist(here[:3],xyz)
+            if stop():
+                self.g.run(8)
+                return
+            path=route(m,here[3],point[3])
+            goal=xyz
+            if len(path)>1:
+                goal=m.centers[path[0]]
+                if dist(here,goal)<max(11,scale*.035):goal=m.centers[path[1]]
+            # At a narrow triangle two centroid headings may alternate.
+            # Aim past its shared edge, then resume following the corridor.
+            history.append(here)
+            if len(path)>2 and len(history)>=9 and max(dist(here,v) for v in history[-9:])<scale*.16:
+                goal=m.centers[path[min(len(path)-1,2+j//8%3)]]
+            if len(history)>=15 and max(dist(here,v) for v in history[-15:])<scale*.16 and len(path)>1:
+                tri=path[0]
+                # Aim perpendicular to the edge when a narrow passage
+                # repeatedly corrects the heading against its side walls.
+                joining=set(m.polys[here[3]])&set(m.polys[tri])
+                if joining:
+                    e,f=(sum(p[i] for p in joining)/len(joining) for i in (0,1))
+                    goal=((e*3+m.centers[tri][0])/4,(f*3+m.centers[tri][1])/4,here[2])
+            if gap<scale*.32 and abs(here[2]-point[2])<100:goal=xyz
+            dx,dy=goal[0]-here[0],goal[1]-here[1]
+            angle=math.atan2(dx,-dy)*128/math.pi
+            index=round((angle-direction)/32)%8
+            repeats=recent.count((here,index))
+            if repeats:
+                index=(index+(1,-1,2,-2,3,-3,4)[(repeats-1)%7])%8
+            recent.append((here,round((angle-direction)/32)%8))
+            recent=recent[-18:]
+            # Walk precisely when approaching an edge, run on long stretches.
+            rem=math.hypot(dx,dy)
+            fast=rem>scale*.42
+            ticks=max(2,min(28,round(rem/scale*(58 if fast else 196))))
+            key=DIR[index]+("+Cross" if fast!=self.plan.o["always_run"] else "")
+            if self.verbose and (j<4 or j%30==0):
+                print("move",j,here,"toward",point,"via",goal,"pad",key,ticks,"left",len(path),flush=True)
+            self.g.run(ticks,key)
+        raise RuntimeError(f"Unable to approach {point} from {here} in {self.room()}")
+    def door(self,target):
+        n=self.room()
+        i=paths.links(self.plan,n,self.rooms.get(n)).index(target)
+        m=self.mesh()
+        xyz=self.read(self.triggers()+548+16*i,"3i")
+        t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
+        self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
+        self.g.shot("door-"+str(n)+"-"+str(target))
+        self.g.run(3,"Square")
+        self.g.run(510)
+        if target>0:self.wait_for(target)
+        else:
+            self.g.run(380)
+            assert self.read(0xa0000,"I")==0x2057454e
+            self.event("depart",area=self.rooms[n])
+    def actor(self,i,*,approach_only=False):
+        me=self.player()
+        npc=self.entity(i)
+        base=0x74ea4+132*i
+        radius=self.read(base+0x6e,"H")+self.read(0x74ea4+132*me+0x6c,"H")
+        assert not self.read(base+0x5b)
+        def close():
+            p=self.entity(me)
+            if dist(p,npc)>=radius-8 or abs(p[2]-npc[2])>=240:return False
+            angle=math.atan2(npc[0]-p[0],p[1]-npc[1])*128/math.pi
+            return abs((angle-self.read(0x74ea4+132*me+0x38)+128)%256-128)<26
+        self.move(npc,close,face=True)
+        if not approach_only:self.press()
+        self.event("nearby" if approach_only else "interact",actor=i)
+    def rescue(self):
+        self.steps("Triangle 160 Up Up Circle 210 @echoes Up Circle 44 @rescue Circle 1040")
+        self.wait_for(72)
+
+def survey(g,areas,actors):
+    g.start()
+    g.pilot()
+    missed=[]
+    def visit(k,room,parent=None):
+        g.g.shot("area-"+str(room))
+        if actors:
+            count=g.read(0x9abf4+0x28,"H")
+            if g.plan.o["sephiroth"]:count-=1
+            assert 9<=count<=16,(room,count)
+            for i in range(9,count):
+                try:g.actor(i,approach_only=True)
+                except RuntimeError as e:
+                    missed.append((room,i))
+                    g.event("miss",actor=i,error=str(e))
+                    g.g.shot(f"miss-{room}-{i}")
+        for n in paths.neighbors(k)[room]:
+            if n==parent:continue
+            g.door(n)
+            visit(k,n,room)
+            g.door(room)
+    for k in areas:
+        g.fly(k)
+        visit(k,AREAS[k].entry)
+        g.door(0)
+    g.event("complete",missed=missed,areas=len(areas),fields=len({v["room"] for v in g.trace if v["action"]=="enter"}),
+            interactions=sum(v["action"]=="nearby" for v in g.trace))
+    assert not missed
+
+def shards(g,*,rescue=True):
+    g.start()
+    g.pilot()
+    g.fly("kalm")
+    g.actor(10)
+    g.g.shot("pickup")
+    assert g.checked()==1 and g.read(EV+st.SHARDS,"H")==1
+    g.press()
+    if rescue:
+        g.rescue()
+        g.pilot()
+    else:g.door(0)
+    g.fly("cosmo")
+    g.door(527)
+    g.door(541)
+    g.actor(9)
+    g.g.shot("contact")
+    g.press()
+    g.g.shot("report")
+    g.press()
+    g.g.shot("approval")
+    g.press(delay=800)
+    for j in range(40):
+        if not g.read(EV+176)&64:g.g.run(60)
+        elif g.window()==6:break
+    assert g.read(EV+176)&64 and g.read(EV+178)==1
+    for j in range(24):
+        if not g.window():break
+        g.g.shot("credits"+str(j))
+        # Down selects Skip on the optional ending. Ordinary text ignores it.
+        g.press("Down",10)
+        g.press(delay=90)
+    g.g.run(620)
+    g.wait_for(72)
+    assert g.checked()==1
+    g.event("complete",seal=g.plan.seal)
+
+def main():
+    a=argparse.ArgumentParser()
+    a.add_argument("folder",type=Path)
+    a.add_argument("profile")
+    a.add_argument("--verbose",action="store_true")
+    a.add_argument("--survey",help="all or comma-separated area keys")
+    a.add_argument("--approach",action="store_true")
+    a.add_argument("--walk-out",action="store_true")
+    args=a.parse_args()
+    base=args.folder.resolve()
+    plan=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
+    if json.loads((base/"disc.json").read_text()).get("debug_navigation"):
+        raise ValueError("Use a player build")
+    with Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:
+        core=Probe(base,args.profile)
+        try:
+            w=Walk(core,plan,disc,args.verbose)
+            if args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach)
+            else:shards(w,rescue=not args.walk_out)
+        except Exception:
+            core.shot("stopped")
+            raise
+        finally:core.close()
+if __name__=="__main__":main()

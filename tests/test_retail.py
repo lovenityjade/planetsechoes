@@ -85,7 +85,16 @@ def test_terrain():
                 raw=unpack(src)
                 start,end=struct.unpack_from("<II",raw,20)
                 edit_script(raw,start+4,end-start-4,p.o)
+                from psx.approach import inject
+                inject(raw,start+4,end-start-4,b"")
+                ev=dict(struct.iter_unpack("<HH",raw[start+4:start+1028]))
+                step=start+1028+2*ev[0x4302]
+                assert struct.unpack_from("<HH",raw,step+18)==(0x30d,0x203)
                 assert len(compress(raw))<=len(src)
+        wm=bytearray(d.read("WORLD/WM0.EV"))
+        inject(wm,0,len(wm),b"")
+        ev=dict(struct.iter_unpack("<HH",wm[:1024]))
+        assert struct.unpack_from("<HH",wm,1024+2*ev[0x4302]+26)==(0x30d,0x203)
 
 
 

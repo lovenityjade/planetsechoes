@@ -12,6 +12,8 @@ typedef struct {
     u16 state,fixed;
 } Window;
 _Static_assert(sizeof(Door)==24 && sizeof(Window)==48,"US field layout");
+#define REQUEST (*(volatile u8*)0x80075f11) /* volatile field bank 5, byte 237 */
+#define PRESSED (*(volatile u32*)0x8009ac74)
 #define NEAR (*(volatile u8*)0x80075f12) /* volatile field bank 5, byte 238 */
 #define LOCK (*(volatile u8*)0x8009ac26)
 #define BUFFER (*(volatile u8*)0x8009abf4)
@@ -37,6 +39,9 @@ void entry(u8 *render,void *camera,const Door *doors){
     }
     if(pick<0)return;
     NEAR=pick+1;
+    /* Keep even a one-frame press until the next VM cycle. A held key
+       must never take the next exit after a room load. */
+    if(PRESSED&128)REQUEST=pick+1;
     const u8 *name=doors[pick].text;
     int n=0;
     while(n<18&&name[n]!=255)n++;

@@ -70,7 +70,7 @@ def loop(s,commands,room,p,*,targets=None):
     # stationary actor by the landing point.
     for key in (128,8,32):
         with s.key(key,held=True):s.goto("release")
-    s.emit(setb(5,239,0))
+    s.emit(setb(5,239,0),setb(5,paths.REQUEST,0))
     s.label("idle").emit(wait(1))
     with s.when(3,st.MENU_RETURN,1,0):
         with s.test((3,st.MENU_RETURN,4)):
@@ -395,12 +395,16 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
         try:destination(layout,t,plan,room,key,index[key],cast,songs)
         except Exception as exc:raise ValueError(f"Field {room} {key}: {exc}") from exc
         progress(.08+.34*(j+1)/len(t.locations))
+    if layout.walking:
+        from .safety import audit
+        quality=audit(t,plan)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)
     ledger.apply(disc,plan,charts)
     if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
     patch_field(layout,t.locations,plan)
     stats=layout.finish()
+    if layout.walking:stats["quality"]=quality
     progress(1)
     return stats
 

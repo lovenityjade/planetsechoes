@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,json,shutil,sys,tempfile,time
 from engine.plan import generate
-from engine.settings import DIFFICULTIES,LENGTHS,DEFAULTS,preset,canonical,as_sparse,typed
+from engine.settings import DIFFICULTIES,LENGTHS,DEFAULTS,preset,canonical,typed
 from engine.catalog import FIELDS
 from engine.data import AREAS,HEROES
 from engine.goals import GOALS
@@ -49,7 +49,7 @@ def tests(seed,extended=False,landings=False):
              plando={"items":{"kalm.ground.335":"Ultima Weapon"}},exclude_checks=["kalm.chest.330"])
         yield "recruit copies",dict(recruitment="Chests",duplicates="Recruit copies",starting_equipment="Random",
              recruitment_level="Highest",restricted_characters=["Yuffie","Cid"],empty_chests=True,gil_chests=True,
-             healing_items=True,progressive_items=True,exclude=["cliff"],no_escape=True,tonberries=True,
+             healing_items=True,progressive_items=True,auto_save=False,exclude=["cliff"],no_escape=True,tonberries=True,
              monster_box=50,boss_box=50,scaling="Hybrid",scale_bias=5)
         yield "combat kit",dict(enemy_skills=True,skill_locations=True,summons=True,banned_materia=["Exit"],
              no_duplication=True,progressive_materia=True,materia_level="Very Slow",random_limits=True,
@@ -84,7 +84,7 @@ def coverage(configurations):
     selections=set()
     for raw in configurations:
         options=typed(raw)
-        controls.update(as_sparse(options))
+        controls.update(key for key,value in options.items() if value!=DEFAULTS[key])
         selections.update((k,v) for k,v in options.items() if FIELDS[k]["kind"]=="choice")
     values={(key,item) for key,f in FIELDS.items() if f["kind"]=="choice" for item in f["options"]}
     return dict(controls=len(controls),total_controls=len(DEFAULTS),choices=len(selections),total_choices=len(values),
