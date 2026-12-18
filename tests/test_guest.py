@@ -434,6 +434,28 @@ def test_prayer_damage(effect,target,value,expected):
     assert bool(g.get(ACTORS+target*104)&8)==(expected==9999)
 
 
+def test_battle_entry_restores_bss_and_replaces_stale_summon_data():
+    """Run the actual entry shim twice, stopping at the retail continuation."""
+    from unicorn.mips_const import UC_MIPS_REG_S0
+    from psx.title import jump
+
+    g = Guest("battle")
+    g.write(0x800a1158, words(jump(symbol("battle", "entry")), 0x27bdffc8))
+    src, dst, size = 0xf38ac, 0x1f4000, 0x4000
+    stack = 0x801fffe0
+    for pattern in (0x55, 0xaa):
+        block = payload("formation").ljust(0x3c00, b"\0") + bytes([pattern])*0x400
+        for address, data in ((src, block), (dst, bytes([pattern ^ 255])*size)):
+            g.write(address-4, b"LEFT" + data + b"STOP")
+        g.uc.reg_write(UC_MIPS_REG_SP, stack)
+        g.uc.reg_write(UC_MIPS_REG_S0, 0x12345678)
+        g.uc.emu_start(0x800a1158, 0x800a1160, count=30000)
+        assert g.uc.reg_read(UC_MIPS_REG_PC) == 0x800a1160
+        assert g.uc.reg_read(UC_MIPS_REG_SP) == stack - 56
+        assert g.get(stack - 56 + 16) == 0x12345678
+        assert g.uc.mem_read(src-4, size+8) == b"LEFT" + bytes(size) + b"STOP"
+        assert g.uc.mem_read(dst-4, size+8) == b"LEFT" + block + b"STOP"
+
 
 def in_formation(**options):
     from psx.battle import config
