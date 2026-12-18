@@ -1,9 +1,9 @@
-"""Private cold-boot checks for the Easy Sprint preset, Highwind 2.
+"""Private cold-boot checks for Auto Save and Rescue.
 
 Use separate emulator processes for play and verification. The only
 shared game state is a real raw card created by the first run.
 """
-import argparse,json,subprocess,sys
+import argparse,hashlib,json,subprocess,sys
 from pathlib import Path
 from engine.plan import generate
 from engine.settings import parse_envelope,preset,DIFFICULTIES,LENGTHS
@@ -13,6 +13,55 @@ from psx.disc import Disc
 from retro import Probe,ROOT
 from traverse import Journey,EV
 from tactics import socket
+
+def progress(g):
+    # Active party, equipment, HP/MP and XP, stock, materia and gil.
+    # Exclude the clock, position and other fields that change on travel.
+    items=g.g.memory(0x9cbe0,640+800)
+    heroes=[0x9c738+132*h for h in g.party if h<9]
+    gear=b"".join(g.g.memory(base+28,3)+g.g.memory(base+64,64) for base in heroes)
+    return dict(seal=g.plan.seal,bits=hex(g.done),shards=g.read(EV+st.SHARDS,"H"),
+                gil=g.read(0x9d260,"I"),stock=hashlib.sha256(items).hexdigest(),
+                gear=hashlib.sha256(gear).hexdigest(),party=g.party,
+                stats=[list(g.read(base+44,"4HI2HI")) for base in heroes])
+
+def recover(g,locations,new):
+    """Cancel Rescue, accept it, then revisit each pickup after a cold boot."""
+    indices={c.id:i for i,c in enumerate(g.plan.checks)}
+    order=[indices[n] for n in locations]
+    assert len(set(order))==len(order)
+    for i in order:
+        c=g.plan.checks[i]
+        assert c.kind in ("chest","ground") and c.id not in g.plan.traps
+    if new:
+        g.start()
+        for i in order:
+            g.collect(i)
+            g.idle()
+        g.g.shot("last-pickup")
+        saved=progress(g)
+        origin=g.room(),g.entity(g.player())
+        g.steps("Triangle 160 Up Up Circle 210 Up Circle 44 @cancel Cross 60 Start 360")
+        assert (g.room(),g.entity(g.player()))==origin and not g.window() and not g.read(0x9ac26)
+        assert progress(g)==saved
+        g.event("cancelled")
+        g.rescue()
+        assert progress(g)==saved
+        g.g.shot("rescued")
+    else:g.resume()
+    assert g.room()==72 and g.flag(st.AUTOSAVE)
+    assert not g.flag(st.SAVE_ERROR) and not g.flag(st.DIRTY)
+    assert g.done==sum(1<<i for i in order) and g.checked()==len(order)
+    g.event("verified",**progress(g))
+    if not new:
+        saved=progress(g)
+        for i in order:
+            g.travel(g.plan.checks[i].room)
+            actor,_=g.host(i)
+            assert g.read(0x74ea4+132*actor+0x5b),"Claimed reward is still interactive"
+            g.g.shot("revisit-"+str(g.room()))
+            assert progress(g)==saved
+            g.event("revisited",location=g.plan.checks[i].id)
 
 def check(g):
     assert g.room()==72 and not g.checked()
@@ -73,15 +122,19 @@ def main():
     ap.add_argument("folder",type=Path)
     ap.add_argument("profile")
     ap.add_argument("--card",type=Path)
+    ap.add_argument("--recover",nargs="+",metavar="CHECK",help="Visit untrapped pickups before testing Rescue")
     opt=ap.parse_args()
     base=opt.folder.resolve()
     p=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
-    assert p.seal==generate("Highwind 2",preset(DIFFICULTIES[1],LENGTHS[0])).seal
+    if opt.recover:
+        assert p.start=="Highwind" and p.o["auto_save"] and not p.o["remember_cursor"]
+    else:assert p.seal==generate("Highwind 2",preset(DIFFICULTIES[1],LENGTHS[0])).seal
     assert not json.loads((base/"disc.json").read_text()).get("debug_navigation")
     if not opt.card:
         records=[]
         for suffix in ("play","boot"):
             args=[sys.executable,str(Path(__file__).resolve()),str(base),opt.profile+"-"+suffix]
+            if opt.recover:args.extend(["--recover",*opt.recover])
             if suffix=="boot":
                 args.extend(["--card",str(ROOT/".tmp"/"retro"/(opt.profile+"-play")/"save/card.mcd")])
             else:args.extend(["--card","new"])
@@ -98,7 +151,8 @@ def main():
         core=Probe(base,opt.profile,None if new else opt.card)
         try:
             g=Journey(core,p,disc)
-            if new:play(g)
+            if opt.recover:recover(g,opt.recover,new)
+            elif new:play(g)
             else:
                 g.resume()
                 check(g)

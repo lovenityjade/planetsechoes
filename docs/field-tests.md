@@ -47,6 +47,7 @@ python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,
 python tests/trials.py alt returns shortreturns
 python tests/overland.py .tmp/trial/altreturns long-way --returns
 python tests/overland.py .tmp/trial/altshortreturns short-way --returns
+python tests/reboot.py .tmp/trial/pathsexplore cave --recover crater.chest.748 crater.chest.767
 ```
 
 The ship test walks from the bridge to the crew quarters and through each active cabin, checks the Operations briefing and chocobo dialogue where present, and returns to the bridge without earning a check. The VRAM test also opens all of these maps from the bridge. Each must load a distinct texture, and Square must restore the current cabin.
@@ -58,6 +59,8 @@ To exercise different field models, build `leader0` through `leader8` in the sam
 With `--menus`, the PCSX driver opens the native tracker at each first visit. It compares both the world page and the current field page with their nine sectors on the player CD. It zooms, exits with Start in even-numbered rooms or Cross in odd ones, and compares all 18,432 bytes of the two borrowed VRAM rectangles against the state before Triangle. A change of room, position, check count or input lock also fails the test. Use the standard cursor and enable Map Tracker and Minimap. This read-only test locates VRAM by matching the full world map upload in a transient core snapshot. It never restores a state.
 
 With `--returns`, the controller visits every initially accessible Decoupled entrance with a separate Passage exit. For an unlocked passage, it verifies the destination room, walks to its exit and returns to the world. A locked passage must keep the player on the exact same spot without increasing the visit count. The test requires at least one passage of each kind.
+
+With `--recover`, the controller collects the specified untrapped checks, cancels Rescue and checks the exact player position. It then accepts Rescue and compares the check bits, shards, inventory, equipment, gil and active party before and after the return to the bridge. A second emulator boots from the resulting memory card, selects Continue and walks back to each pickup to verify that it cannot be collected twice. Use a start on the Highwind with Auto Save on and Remember Cursor off.
 
 The refusal test presses Square at an inter-area gate, dismisses the missing-key message, checks the player's unchanged position and walks out. The separate field script audit removes all inter-area doors before verifying local connectivity in both directions. A direct flight or Rescue cannot hide a missing return route.
 
