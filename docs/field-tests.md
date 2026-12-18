@@ -21,6 +21,17 @@ python tests/traverse.py .tmp/trial/runall completion-01
 
 `tests/trials.py` creates a new folder for each requested case. Two-digit cases use the difficulty index from 0 to 4 followed by the length index from 0 to 3, in website order. The `presets` argument builds all twenty fixed examples and takes about 17 GB of local storage. The `heart` and `all` cases are deliberately accelerated functional tests with high starting levels and reduced enemy HP. They test the exclusive Heart of the Crater and all 24 compatible objectives respectively.
 
+## Playing every preset
+
+```sh
+python -u tests/preset_runs.py league
+python -u tests/preset_runs.py replay 00 10 --existing league
+```
+
+The first command builds and plays all twenty examples, one disc at a time, beginning with the five Sprints. With case numbers it only plays the requested combinations. The second command boots the first two Sprints from the previous batch in new profiles. Keep about 20 GB free for a fresh batch, plus room for captures. Each case logs controller events to `.tmp/logs/<prefix><case>.out` and emulator errors to the adjacent `.err` file.
+
+The runner checks the configuration, sector count, CUE and SHA-256 of the track before booting. It prints a JSON result for each case. A pass requires a clean exit, one fresh start, the right seal, distinct pickups and NPC approvals, a verified credits result with matching counters and the return to the bridge. Read the training count along with the timer. The controller uses normal crew practice and may lose battles. The runner keeps testing the other cases after a failure and exits with a failure status if any case failed.
+
 ## Dungeon traversal
 
 Build an Original layout with all region keys in the initial inventory, then run the pad survey. The `00` preset has locked doors for the refusal test.

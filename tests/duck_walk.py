@@ -8,7 +8,8 @@ import argparse,json,re
 from pathlib import Path
 from duck import ROOT,launch,wait
 from gauntlet import snapshot
-from overland import Walk,shards,survey,ship
+from overland import EV,Walk,shards,survey,ship
+from psx.state import SEAL
 from engine.plan import generate
 from engine.settings import parse_envelope
 from psx.disc import Disc
@@ -38,11 +39,13 @@ class DuckPad:
     def start_game(self):
         # Shader compilation and CD reads can substantially delay boot.
         # Wait for the seed seal and the white glove on the 640x480 output.
+        def title_visible(pic):
+            seal=pic.crop((28,424,160,451)).get_flattened_data()
+            return sum(g>120 and b>120 and r<90 for r,g,b in seal)>28
         self.run(1300)
         for _ in range(36):
             pic=self.pad("@title")
-            seal=pic.crop((28,424,160,451)).get_flattened_data()
-            if sum(g>120 and b>120 and r<90 for r,g,b in seal)>28:break
+            if title_visible(pic):break
             self.press("Start",330)
         else:raise RuntimeError("Title seal did not appear")
         for _ in range(8):
@@ -51,7 +54,19 @@ class DuckPad:
             self.press("Up",56)
             pic=self.pad("@title")
         else:raise RuntimeError("Could not select New Game")
-        self.press("Circle",1650)
+        # On a busy host the title can be visible before the first
+        # controller poll. Never repeat Circle once the title fades
+        # (it would select Play instead of Skip at the movie prompt).
+        for _ in range(6):
+            self.run(14,"Circle")
+            self.run(250)
+            if not title_visible(self.pad("@starting")):break
+        else:raise RuntimeError("New Game did not respond")
+        self.run(1120)
+        for _ in range(32):
+            if self.memory(EV+SEAL,2)==b"PE":break
+            self.run(90)
+        else:raise RuntimeError("New Game never initialized the seed")
 
     def steps(self,seq):
         if seq[0]=="1200":
