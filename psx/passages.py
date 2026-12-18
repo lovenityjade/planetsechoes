@@ -60,13 +60,15 @@ class Port:
             body.extend(self.segment(start,end,face,anim))
             start=end
         return bytes(body)
-    @staticmethod
-    def segment(start,end,face,anim):
+    def segment(self,start,end,face,anim):
         x,y,z,i=end
         if face is not None:
             return (b"\xc2\0\0"+u16(x)+u16(y)+u16(z)+u16(i)
                     +bytes((int(z>start[2]),anim,face,1)))
         steps=max(10,min(22,round(math.dist(start[:3],end[:3])/40)+8))
+        # Perspective on the coal train makes the generic long jump
+        # leave the camera. Keep the trolley's retail 17-frame arc.
+        if self.target==728:steps=17
         direction=round(math.atan2(x-start[0],start[1]-y)*128/math.pi)%256
         return bytes((0xb3,0,direction,0xc0,0,0))+u16(x)+u16(y)+u16(i)+u16(steps)
 

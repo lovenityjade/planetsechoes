@@ -20,7 +20,7 @@ LANDINGS={
 
 # Walkable floor sometimes lies underneath an opaque foreground layer
 # (bar furniture, the wall around an exit or an overhanging rock).
-OCCLUDED={330:{2},336:{16}}
+OCCLUDED={330:{2},336:{16},402:{9,10,11,45,87,88}}
 # In these views the automatic point either lies behind a foreground
 # sprite or below the camera. Each override is a walkable triangle.
 TREASURES={205:10,322:14,344:8,546:44,557:22,589:116,604:89,660:0,752:28,761:277}

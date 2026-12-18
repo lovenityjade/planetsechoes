@@ -6,13 +6,12 @@ different origins on PSX, so rebuild both tables instead of concatenating files.
 from dataclasses import dataclass
 import struct
 from .compress import compress,unpack
+from .ladder import extra_clips
 
 # IDs in the BCX model bank differ from the battle and party order.
 PARTY_BCX=(0,2,3,1,4,6,7,8,5)
 # Slot 438 contains all nine stock field models with only their built-in animations.
 BASE_MODELS=438
-# The Bone Village BSX has just one extra clip for each normal story leader.
-CLIMBERS={0:(617,0),3:(617,1),5:(617,2)}
 CHEST=(340,3)
 POTION=(351,3)
 ORB=(351,4)
@@ -68,12 +67,14 @@ class Cast:
         self.layout=layout
         self.sources={}
         self.cache={}
+        self.clips=None
     def source(self,room):
         if room not in self.sources:self.sources[room]=Source(self.layout,room)
         return self.sources[room]
 
-    def compose(self,refs,scale,*,cabin=False):
-        key=(tuple(refs),scale,cabin)
+    def compose(self,refs,scale,*,cabin=False,ladders=False):
+        key=(tuple(refs),scale,cabin,ladders)
+        if ladders and self.clips is None:self.clips=extra_clips(self)
         if key in self.cache:return self.cache[key]
         if len(refs)>16:raise ValueError("Too many visible field objects")
         blobs=bytearray(8)
@@ -91,6 +92,16 @@ class Cast:
             h=bytearray(model.header)
             body=bytearray(model.body)
             meta.extend(model.meta)
+            if ladders and i in self.clips:
+                clip,payload=self.clips[i]
+                if (room,ident)!=(BASE_MODELS,i) or body or h[47] or model.meta[1]!=clip[2] or model.meta[3]!=3:
+                    raise ValueError("Unexpected ladder recipient")
+                h[42:44]=bytes((3,3))  # first and last extra animation
+                h[47]=1
+                meta[-5]=4
+                body.extend(clip)
+                body.extend(struct.pack("<I",0x80000000+len(blobs)))
+                blobs.extend(payload)
             # The gondola and altar are framed at close range. Keep the aisle visible.
             tiny=cabin and (room,ident)==CHEST
             struct.pack_into("<H",h,2,scale//2 if tiny else scale)
@@ -115,7 +126,7 @@ class Cast:
         self.cache[key]=result
         return result
 
-    def assign(self,room,refs):
+    def assign(self,room,refs,*,ladders=False):
         # A later field may reuse this room's original guest. In particular,
         # the secret silver bird can appear after the farm in any permutation.
         # Cache the untouched roster before replacing its DAT and BSX.
@@ -123,7 +134,7 @@ class Cast:
         guest=hasattr(self.layout,"hidden_actor")
         if guest:refs=refs+[self.layout.hidden_actor]
         field=self.layout[room]
-        info,bsx=self.compose(refs,field.ev.scale,cabin=room in (489,648))
+        info,bsx=self.compose(refs,field.ev.scale,cabin=room in (489,648),ladders=ladders)
         field.map.sections[6]=info
         field.ev.numModels=len(refs)
         field.ev.actorNames=["Control"]+[f"PE{i}" for i in range(len(refs))]
@@ -139,7 +150,7 @@ CONTACTS={
     "pagoda":(586,13),"temple":(600,9),"bone":(617,4),"cliff":(686,8),
     "crater":(744,1),"weapons":(72,8),"maze":(700,8),"mideel":(712,9),
 }
-SHARED_ACTORS={room for room,_ in [*CONTACTS.values(),CHEST,ORB,POTION]} | {72,335,345,343,438,497,511,515,617,786,282}
+SHARED_ACTORS={room for room,_ in [*CONTACTS.values(),CHEST,ORB,POTION]} | {72,335,345,343,438,497,511,515,601,617,786,282}
 
 def party_models():
     return [(BASE_MODELS,j) for j in range(9)]

@@ -109,7 +109,12 @@ def background(field):
         else:
             bits=4<<depth
             ids=(px>>((col&((4>>depth)-1))*bits))&((1<<bits)-1)
-            result[mask]=grid[(clut>>6)&511,((clut&63)*16+ids)%1024]
+            values=grid[(clut>>6)&511,((clut&63)*16+ids)%1024]
+            # A completely unused tile at the end of some PS1 pages
+            # has a bright green entry zero. Keep the floor beneath it.
+            empty=(ids==0).all(axis=(1,2)) & ((values[:,0,0]&0x7fff)==0x03e0)
+            values[empty]=0
+            result[mask]=values
     for i,(dx,dy,*_) in enumerate(ops):
         sx,sy=dx-xmin,dy-ymin
         if not (0<=sx<=w-16 and 0<=sy<=h-16):continue

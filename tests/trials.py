@@ -5,6 +5,7 @@ preset changes the test case. The build report contains its actual hash.
 """
 import argparse,json,re
 from pathlib import Path
+from engine.data import HEROES
 from engine.settings import DIFFICULTIES,LENGTHS,preset
 from psx.build import build
 from retro import ROOT
@@ -13,7 +14,14 @@ from retro import ROOT
 NUMBERS=((1,2,8,4),(2,5,6,1),(1,2,9,2),(1,1,7,15),(3,4,12,11))
 PRESETS=tuple(f"{d}{t}" for d in range(5) for t in range(4))
 
+LEADERS={f"leader{i}":name for i,name in enumerate(HEROES)}
+
 def recipe(name):
+    if name in LEADERS:
+        seed,o=recipe("explore")
+        # Exercise the field bank with both ordinary and costume models.
+        return seed,dict(o,start=LEADERS[name],legends=True,outfits=name in ("leader2","leader3"),
+                         sephiroth=True)
     if name in PRESETS:
         d,t=map(int,name)
         return "Highwind "+str(NUMBERS[d][t]),preset(DIFFICULTIES[d],LENGTHS[t])
@@ -38,7 +46,7 @@ def recipe(name):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("prefix",help="Unused local trial prefix")
-    ap.add_argument("cases",nargs="+",choices=(*PRESETS,"all","heart","presets","explore","compact"))
+    ap.add_argument("cases",nargs="+",choices=(*PRESETS,*LEADERS,"all","heart","presets","explore","compact"))
     opt=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",opt.prefix):ap.error("Invalid prefix")
     inputs=sorted((ROOT/".tmp/pristine").glob("ff7-?.bin"))

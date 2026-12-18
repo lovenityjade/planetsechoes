@@ -10,7 +10,8 @@ from . import state as st,travel,menus,events,actions,atlas,ledger,legends,paths
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates,TREASURES
 from .layout import Layout
 from .native import patch_field
-from .models import Cast,CLIMBERS,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
+from .ladder import CLIMBERS,VILLAGE
+from .models import Cast,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
 
 def theme(field):
     return next((x for x in field.ev.extras if x[:4]==b"AKAO" and len(x)>80),None)
@@ -251,6 +252,19 @@ def encounters(field,p,room,area):
                     struct.pack_into("<H",data,loc,(original&0xfc00)|choice)
     field.map.sections[5]=data
 
+def coal_cart(field,index):
+    """Keep the original trolley under the leader on the far track."""
+    init=(bytes((0xa1,index))+place(-795,-53,6,0,z=-188)
+          +bytes((0xc7,1,0x7e,1,0xa4,1)))
+    s=Script(field.text)
+    # Party X and Y are maintained by loop(). Only the far rail has
+    # X between -1024 and -769. On the engine, leave the cart at its stop.
+    s.label("follow")
+    with s.when(4,199,0,0xfc):
+        s.emit(0xa7,0x04,0,u16(-795),u16(200),u16(-188)).goto("follow")
+    s.emit(0xa7,0,0,u16(-795),u16(-53),u16(-188)).goto("follow")
+    field.actor(index+1,init,s.build())
+
 def destination(layout,t,p,room,key,all_checks,cast,songs):
     a=AREAS[key]
     landing=t.points[room]
@@ -272,7 +286,7 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
         reserved=[(x,y,i,0) for row in floor.rows for x,y,z,i in [row.point]]
         if any(p.motion=="ladder" for p in floor.rows):
             climb=CLIMBERS
-            for i,model in climb.items():refs[i]=model
+            for i,model in VILLAGE.items():refs[i]=model
     def add_actor(model,action,opened=None,chest=False,near=False):
         point=mesh.target(landing[1:],[landing[1:],*reserved,*(z[0] for z in objects)],scale,near=near,
                           preferred=TREASURES.get(room) if model in (CHEST,ORB,POTION) else None)
@@ -334,8 +348,10 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
             targets=paths.links(p,room,key)
             t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets,p.o)
         t.actors[room]=dict(zip(commands,(row[0] for row in objects),strict=True))
-    cast.assign(room,refs)
+    if room==728:refs.append((728,7))
+    cast.assign(room,refs,ladders=bool(climb))
     player(field,p)
+    if room==728:coal_cart(field,len(refs)-1)
     if floor:
         from .passages import movement
         movement(field,floor.rows,paths.REQUEST,guest=p.o["sephiroth"],climbers=climb)

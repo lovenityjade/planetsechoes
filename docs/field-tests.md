@@ -33,6 +33,8 @@ python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,
 
 The survey boots the game separately for each region and stores a log under `.tmp/logs`. It verifies the floor at both ends of passages, walks to visible actors, tries the lift panels and returns to the world. It visits optional paths in both directions. The interaction count means the player reached talking distance and faced the actor. Use a full playthrough to test reward collection and events. Supply a list of region IDs after the profile for a narrower run. `--quick` skips the exhaustive side paths.
 
+To exercise different field models, build `leader0` through `leader8` in the same way as `explore`. The cases for Tifa and Aerith enable their alternate outfits. Start the survey at Fort Condor to test all twelve ladder directions with the leader selected by the seed. A full prison survey also checks the moving trolley and the jumps across the wagons.
+
 The refusal test presses Square at an inter-area gate, dismisses the missing-key message, checks the player's unchanged position and walks out. The separate field script audit removes all inter-area doors before verifying local connectivity in both directions. A direct flight or Rescue cannot hide a missing return route.
 
 ## Interpreting a run

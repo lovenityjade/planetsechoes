@@ -36,6 +36,10 @@ class Field:
                 n=instructionSize(self.old,pos)
                 out.extend(self.old[pos:pos+n])
                 pos+=n
+        # The scene director normally chooses between two folding-screen
+        # poses. Without it the base tiles expose their green fill colour.
+        # Use the open doorway to the inner room. Both renderers read this.
+        if self.name=="COLNE_5":out.extend((0xe0,0,1,2))
         return bytes(out)
 
     def initial_layers(self):

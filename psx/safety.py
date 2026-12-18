@@ -53,6 +53,7 @@ def floors(t,n,tri):
     added for a sequence is the one from its first to its last triangle.
     """
     from .passages import HEADER,ACTION,MAGIC,CLIMB,root,arrivals
+    from .ladder import CLIMBERS
     area=t.floors[n]
     mesh=area.mesh
     field=mesh.field
@@ -103,8 +104,12 @@ def floors(t,n,tri):
                 for entering in ((False,True) if p.hidden else (False,)):
                     test=bytes((0x15,0x50,paths.REQUEST,255-index if entering else index,0))
                     k=body.find(test)
-                    require(k>=0 and any(body[k+7:].startswith(p.move(anim,entering=entering)) for anim in (1,3)),
+                    anim=3 if hero-1 in CLIMBERS else 1
+                    require(k>=0 and body[k+7:].startswith(p.move(anim,entering=entering)),
                             n,"missing leader movement")
+                    if p.motion=="ladder":
+                        meta=field.map.sections[6]
+                        require(meta[4+8*(hero-1)+3]>anim,n,"missing climbing clip")
             if not p.hidden:graph[p.point[3]].add(start[3])
     require(len(seen)==len(area.rows),n,"missing floor")
     return graph

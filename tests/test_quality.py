@@ -153,8 +153,20 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
         assert len(lanes)==5 and len({v.arrival() for v in lanes})==5
         for v in lanes:
             assert v.mate.mate is v and v.mate.target==749
-        for n in (749,123,317,604,628,665,747,766):
+        for n in (749,123,317,604,628,665,747,766,728,729,730):
             assert any(p.motion for p in t.floors[n].rows)
+        # The train is an actual crossing. Each gap is jumped in both
+        # directions and the return to the cab cannot bypass the wagons.
+        train=t.floors[729]
+        assert len(train.pages())==4
+        assert sum(v.target==729 for v in train.rows)==6
+        assert len({passages.root(train.mesh,v.point[3]) for v in train.rows if v.target!=729})==2
+        cart=l[728]
+        assert cart.scripts[10,0].startswith(bytes((0xa1,9)))
+        assert b"\xc7\1\x7e\1" in cart.scripts[10,0]
+        assert cart.scripts[11,0].startswith(bytes((0xa1,10,0xa0,10)))
+        assert l[210].layers[1]==4
+        assert l[210].scripts[0,0].startswith(l[210].background())
         assert set(t.floors[233].panels)==set(world.paths.links(p,233,"tower"))
         assert len(t.floors[233].rows)==1
         with monkeypatch.context() as m:

@@ -24,8 +24,8 @@ from retro import Probe,ROOT
 EV=0x9d388
 DIR=("Up","Up+Left","Left","Down+Left","Down","Down+Right","Right","Up+Right")
 
-def route(mesh,start,dest):
-    """Shortest path over original PSX walk triangles."""
+def route(mesh,start,dest,avoid=()):
+    """Try another aisle when the shortest path is too narrow to walk."""
     parent={start:None}
     cost={start:0}
     queue=[(0,start)]
@@ -35,6 +35,7 @@ def route(mesh,start,dest):
         if weight!=cost[tri]:continue
         for n in mesh.adj[tri]:
             w=weight+math.dist(mesh.centers[tri],mesh.centers[n])
+            if (tri,n) in avoid:w+=mesh.field.ev.scale*12
             if w>=cost.get(n,math.inf):continue
             cost[n]=w
             parent[n]=tri
@@ -142,13 +143,21 @@ class Walk:
         xyz=point[:3]
         recent=[]
         history=[]
+        avoid=set()
         for j in range(560):
             here=self.entity(me)
             gap=math.dist(here[:3],xyz)
             if stop():
                 self.g.run(8)
                 return
-            path=route(m,here[3],point[3])
+            path=route(m,here[3],point[3],avoid)
+            if j and j%24==0 and path and max(dist(here,v) for v in history[-24:])<scale*.32:
+                avoid.add((here[3],path[0]))
+                other=route(m,here[3],point[3],avoid)
+                if path!=other:
+                    if self.verbose:print("reroute",self.room(),here[3],path[0],other[0],flush=True)
+                    path=other
+                    recent.clear()
             goal=xyz
             if len(path)>1:
                 goal=m.centers[path[0]]
@@ -222,6 +231,12 @@ class Walk:
         self.move(goal,ready)
         assert self.read(0x75f12)==opening.index
         self.crossed.add((self.room(),opening.index))
+        if self.room()==728:
+            leader=self.entity(self.player())
+            cart=self.entity(9)
+            if leader[0]<-700:
+                assert abs(leader[1]-cart[1])<=12 and leader[2]-cart[2]==150,(leader,cart)
+                self.event("trolley",leader=leader,cart=cart)
 
     def cross(self,opening):
         n=self.room()
@@ -390,6 +405,9 @@ def survey(g,areas,actors,*,all_paths=False):
         if actors:
             count=g.read(0x9abf4+0x28,"H")
             if g.plan.o["sephiroth"]:count-=1
+            if room==728:
+                count-=1
+                assert g.read(0x74ea4+132*count+0x5b),"Trolley accepts dialogue"
             assert 9<=count<=16,(room,count)
             for i in range(9,count):
                 try:g.actor(i,approach_only=True)
