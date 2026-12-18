@@ -1,5 +1,7 @@
 # Planet’s Echoes for PS3
 
+Controller artwork comes from [Input Prompts Pixel 16× by Kenney](https://kenney-assets.itch.io/input-prompts-pixel-16), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The packed sheet is stored as `ps3/prompts.png`. The build combines each pair of PlayStation symbol tiles and scales them with nearest-neighbor sampling.
+
 ## Online private alpha 02 · PECH00002
 
 Once installed, this profile needs the three original US BINs on the console in `/dev_hdd0/PSXISO/`, free space for the new track (allow 1 GB), an accurate system clock and Internet access. No PC or manual per-seed patch transfer is needed while playing. Never share the package. Its reusable layout contains private game-derived data and must be built locally using your own discs.

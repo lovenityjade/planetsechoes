@@ -203,7 +203,7 @@ int main(void){
     network_ready=netInitialize()==0&&!curl_global_init(CURL_GLOBAL_DEFAULT);
     restore();
     int reload=1;
-    const char *help[]={"Left / Right change digit. L1 / R1 move the cursor.",
+    const char *help[]={"Change the selected digit or roll a new seed.",
         "Choose a preset or adjust the shard count below.",
         "More shards mean a longer hunt. Find up to 17.",
         "Vanilla keeps the original prices. Other tiers set ranges.",

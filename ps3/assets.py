@@ -48,7 +48,6 @@ if solo:
     text(798,329,"Return to Bugenhagen to win.",24)
     text(798,377,"Original discs   /   PSXISO",21,aqua,True)
     text(798,479,"Local build    /    No disc upload",22,'#c6d9ff')
-    text(104,665,"[ X ]  Build     [ D-pad ]  Edit     [ Square ]  Roll     [ Triangle ]  Rescan     [ Start ]  Save",22)
 else:
     panel(100,244,608,270)
     panel(722,244,458,270)
@@ -62,8 +61,35 @@ else:
         text(183,yy,"CD "+str(i+1),24)
     text(754,397,"One PS1 disc    /    BIN + CUE",24)
     text(754,458,"/dev_hdd0/PSXISO",23,'#b3caf7')
-    text(104,668,"[ X ]   Build disc          [ Left / Right ]   Patch          [ Triangle ]   Rescan",22)
-text(987,665,"[ O ]   Cancel / Exit",22)
+# Kenney, Input Prompts Pixel 16x (CC0), packed tilemap.
+# https://kenney-assets.itch.io/input-prompts-pixel-16
+sheet=Image.open(Path(__file__).with_name("prompts.png")).convert("RGBA")
+def tile(x,y):
+    return sheet.crop((16*x,16*y,16*x+16,16*y+16))
+def face(x):
+    # The two adjacent tiles contain complementary halves of one symbol.
+    return Image.alpha_composite(tile(x,17),tile(x+1,17))
+buttons=dict(cross=face(23),circle=face(19),triangle=face(17),square=face(21),
+             pad=tile(0,1),start=tile(21,20),l1=tile(19,18),r1=tile(20,18))
+def prompt(x,keys,label):
+    for key in keys.split():
+        sprite=buttons[key].resize((48,48),Image.Resampling.NEAREST)
+        image.paste(sprite,(x,641),sprite)
+        x+=47
+    text(x+4,665,label,22)
+if solo:
+    prompt(104,'cross','Build')
+    prompt(228,'pad','Edit')
+    prompt(341,'l1 r1','Digit')
+    prompt(508,'square','Roll')
+    prompt(633,'triangle','Rescan')
+    prompt(795,'start','Save')
+    prompt(980,'circle','Cancel / Exit')
+else:
+    prompt(104,'cross','Build disc')
+    prompt(338,'pad','Select patch')
+    prompt(629,'triangle','Rescan')
+    prompt(980,'circle','Cancel / Exit')
 image.save(out/"layout.png")
 # Project typography fallback before a valid original menu archive is mounted.
 font=ImageFont.truetype('web/assets/fonts/BarlowSemiCondensed-Medium.ttf',28)
