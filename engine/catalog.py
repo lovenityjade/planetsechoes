@@ -184,7 +184,7 @@ toggles([
     ("fast_results","Fast Battle Results","Accélère les écrans d’EXP, d’AP et de gils."),
     ("short_supernova","Short Supernova","Récupère ces précieuses minutes de ta vie."),
     ("save_anywhere","Save Anywhere","Ajoute la sauvegarde aux menus des zones compatibles.",True),
-    ("auto_save","Auto Save","Au retour sur le pont du Highwind, écrit dans le fichier 15 de la carte 1, réservé à cette seed."),
+    ("auto_save","Auto Save","Activée par défaut. Après une progression, sauvegarde au prochain passage sûr sur la carte mémoire 1, fichier 15. Modifiable dans Triangle → Echoes. Indisponible en Ironman ou No Saving.",True),
     ("phs_anywhere","PHS Anywhere","Modifie l’équipe hors combat dans les zones compatibles.",True),
     ("auto_sort","Auto Sort Inventory","Organise les objets après une acquisition."),
     ("chest_counter","Show Chest Counter","Affiche les coffres restants dans la région.",True),

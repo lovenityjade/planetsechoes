@@ -158,3 +158,18 @@ def test_full_key_quota_without_the_huge_materia_goal(cards,reward,maximum):
     if maximum<20:
         with pytest.raises(Invalid,match="Maximum"):
             generate("Too many",options|dict(targets={"keys":maximum+1}))
+
+def test_autosave_defaults_and_early_tournament_replay():
+    from engine.settings import envelope,parse_envelope
+    assert generate("Default").o["auto_save"]
+    assert not generate("Iron",{"ironman":True}).o["auto_save"]
+    assert not generate("No saves",{"no_saving":True}).o["auto_save"]
+    for enabled in (True,False):
+        cfg={"auto_save":enabled}
+        doc=envelope("Replay",cfg)
+        assert doc["settings"]["auto_save"] is enabled
+        assert parse_flags(flags(cfg))["auto_save"] is enabled
+        assert generate(*parse_envelope(doc)).seal==generate("Replay",cfg).seal
+    old=envelope("Replay",{})
+    del old["settings"]["auto_save"]
+    assert generate(*parse_envelope(old)).seal==generate("Replay",{"auto_save":False}).seal

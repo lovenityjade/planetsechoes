@@ -56,7 +56,7 @@ def preset(difficulty,length):
     return typed(settings)
 
 def as_sparse(options):
-    return {k:v for k,v in options.items() if k in DEFAULTS and v!=DEFAULTS[k]}
+    return {k:v for k,v in options.items() if k in DEFAULTS and (k=="auto_save" or v!=DEFAULTS[k])}
 
 def seed_id(seed):
     require(isinstance(seed,str) and IDENTIFIER.fullmatch(seed) and seed==seed.strip(),"Numéro de seed invalide. Utilise 1 à 64 caractères.")
@@ -79,11 +79,18 @@ def parse_flags(value):
     except (ValueError,zlib.error,RecursionError) as exc:
         raise Invalid("Flag String illisible.") from exc
     require(isinstance(obj,dict) and obj.get("version")==VERSION and "settings" in obj,"Version incompatible.")
-    return typed(obj["settings"])
+    return imported(obj["settings"])
+
+def imported(settings):
+    # Early PE2 exports omitted Auto Save when it was off. Keep their
+    # rules and identifying hash while new exports carry the explicit bit.
+    result=typed(settings)
+    if "auto_save" not in settings:result["auto_save"]=False
+    return result
 
 def parse_envelope(obj):
     require(type(obj) is dict and obj.get("format")==FORMAT and obj.get("version")==VERSION,"Fichier de tournoi ou version incompatible.")
-    return seed_id(obj.get("seed")),typed(obj.get("settings"))
+    return seed_id(obj.get("seed")),imported(obj.get("settings"))
 
 def typed(given):
     require(type(given) is dict and given.keys()<=FIELDS.keys(),"Réglage inconnu ou fichier incomplet.")
@@ -164,7 +171,7 @@ def resolve(seed,raw):
     if o["chair_only"]:o.update(start="Aerith",chair=True,solo=True,legends=True)
     if o["solo"]:o.update(party_size=1,start_count=1,permanent_party=True)
     if o["no_saving"]:o["save_anywhere"]=False
-    if o["ironman"]:o["auto_save"]=False
+    if o["ironman"] or o["no_saving"]:o["auto_save"]=False
     if o["no_shops"]:o["no_selling"]=True
     if o["race"]:o.update(spoilers="Off",playthrough=False,spheres=False)
     if o["goals"]==["heart"]:o.update(reward="Victory",required=1)
@@ -178,7 +185,6 @@ def resolve(seed,raw):
     require(not (o["permadeath"] and o["character_gating"]),"Permadeath et Character Gating sont incompatibles.")
     require(not (o["progressive_materia"] and o["materia_level"]=="Never Level"),"Progressive Materia et Never Level sont incompatibles.")
     require(not (o["no_escape"] and o["free_escape"]),"Free Escape et No Escape sont incompatibles.")
-    require(not o["no_saving"] or not o["auto_save"],"Auto Save nécessite les sauvegardes.")
     require(not o["no_shops"] or not any(o[k] for k in ("key_shops","character_shops","healing_shop")),"No Shops interdit les achats obligatoires et les boutiques garanties.")
     require(o["monster_box"]+o["boss_box"]<=100,"La somme des pièges dépasse 100 % des coffres.")
     require(o["start_count"]<=o["party_size"],"L’équipe initiale dépasse la limite active.")

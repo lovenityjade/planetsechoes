@@ -18,7 +18,7 @@ export function canonical(o) {
 }
 
 export const different = (k,v) => canonical(v)!==canonical(defaults[k]);
-export const sparse = o => build(entries(o).filter(([k,v])=>different(k,v)));
+export const sparse = o => build(entries(o).filter(([k,v])=>k==="auto_save" || different(k,v)));
 export const inventoryLimit = k => C.keys.includes(k)||C.vehicles.includes(k) ? 1 : C.materia.includes(k) ? 5 : 99;
 
 function normalize(key,value) {
@@ -86,9 +86,15 @@ export function tournament(seed,settings) {
   assert(validName(seed),"Numéro de seed invalide. Utilise de 1 à 64 caractères, sans espace aux extrémités.");
   return {format:C.format,version:C.version,seed,settings:sparse(typed(settings))};
 }
+function imported(settings) {
+  const o=typed(settings);
+  // Omitted in early PE2 exports where the default was Off.
+  if(!Object.hasOwn(settings,"auto_save"))o.auto_save=false;
+  return o;
+}
 export function parseTournament(file) {
   assert(isObj(file)&&file.format===C.format&&file.version===C.version,"Format ou version de tournoi incompatible.");
-  return tournament(file.seed,file.settings);
+  return tournament(file.seed,imported(file.settings));
 }
 
 async function compressed(bytes, unpack=false) {
@@ -117,7 +123,7 @@ export async function parseFlags(text) {
     const bytes = await compressed(Uint8Array.from(input,c=>c.charCodeAt(0)),true);
     const document = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
     assert(document.version===C.version,"Version incompatible.");
-    return typed(document.settings);
+    return imported(document.settings);
   } catch { throw Error("Chaîne PE2 invalide ou incompatible."); }
 }
 
@@ -148,7 +154,7 @@ export function derive(o) {
   if(o.chair_only) Object.assign(o,{start:"Aerith",chair:true,solo:true,legends:true});
   if(o.solo) Object.assign(o,{party_size:1,start_count:1,permanent_party:true});
   if(o.no_saving) o.save_anywhere=false;
-  if(o.ironman) o.auto_save=false;
+  if(o.ironman||o.no_saving) o.auto_save=false;
   if(o.no_shops) o.no_selling=true;
   if(o.race) Object.assign(o,{spoilers:"Off",playthrough:false,spheres:false});
   if(o.goals.length===1&&o.goals[0]==="heart") Object.assign(o,{reward:"Victory",required:1});
@@ -164,7 +170,6 @@ export function issues(settings) {
   add(o.permadeath&&o.character_gating,"Équipe","Character Gating est incompatible avec Permadeath.");
   add(o.progressive_materia&&o.materia_level==="Never Level","Matérias","Les matérias progressives exigent un mode de croissance.");
   add(o.no_escape&&o.free_escape,"Combats","Choisis un seul réglage de fuite.");
-  add(o.no_saving&&o.auto_save,"Confort","Auto Save nécessite les sauvegardes.");
   add(o.no_shops&&(o.healing_shop||o.character_shops||o.key_shops),"Boutiques","Retire les ventes de clés et de héros et la boutique de soins avant de fermer les boutiques.");
   add(o.boss_box+o.monster_box>100,"Butin","Les pièges dépassent 100 % des coffres.");
   add(o.start_count>o.party_size||o.starting_level>o.level_cap,"Équipe","L’équipe initiale dépasse la limite de taille ou de niveau.");
