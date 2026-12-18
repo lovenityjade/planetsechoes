@@ -1,5 +1,13 @@
 # Tracker de la version PlayStation
 
+## Exploration
+
+Dans la version joueur, parler au pilote sur la passerelle donne les commandes du Highwind. Le joueur survole le monde, choisit où atterrir et rejoint les lieux à pied. Les listes de téléportation entre destinations ou salles et la collecte à distance sont réservées à la version de débogage. Garder les interactions physiques avec les coffres, objets et PNJ.
+
+Sur la carte du monde, Select fait défiler les vues du jeu. Avec Map Tracker, les carrés à contour noir sont dessinés sur la grande carte uniquement. Ils partagent les coordonnées de l’atlas et laissent le curseur du joueur au premier plan. Chaque point regroupe les checks visibles de toutes les entrées qui le partagent. Un point passe au gris une fois ces checks terminés. En course avec entrées mélangées, une entrée encore inconnue ne révèle que son accès.
+
+## Commandes actuelles
+
 Depuis une zone de jeu, R1 ouvre le tracker. Carré ouvre le menu de la zone, qui contient aussi Tracker. Croix annule le choix courant ou revient au menu précédent. Avec Remember Cursor, chaque liste de la zone garde sa propre sélection. Les fenêtres de confirmation s’ouvrent toujours sur le choix prévu.
 
 Le menu utilise les fenêtres, la police, les commandes et les couleurs du moteur US de FFVII. Il fonctionne hors connexion.

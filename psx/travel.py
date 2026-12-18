@@ -118,6 +118,8 @@ def apply(layout,terrain,plan,progress=lambda fraction:None):
     src=d.read("WORLD/FIELD.TBL")
     dst=terrain.world_table(plan.routes)
     overlay=Overlay(d,WORLD)
+    from . import chart
+    chart.apply(d,overlay.data,plan)
     speed(overlay.data,plan.o)
     random_battles(overlay.data,plan,Scenes(d.read("BATTLE/SCENE.BIN")))
     at=overlay.data.index(src)

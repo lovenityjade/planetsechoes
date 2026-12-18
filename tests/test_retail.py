@@ -318,3 +318,25 @@ def test_overworld_weights_scaling_and_special_slots():
         assert 1<=chaos[at+30]==tons[at+30]<=99
         levels.add(chaos[at+30])
     assert len(levels)>=10
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="private US disc")
+def test_large_map_patch_is_optional_and_preserves_small_map():
+    from psx.layout import Overlay,WORLD
+    from psx import chart
+    from engine.plan import generate
+    from psx.ff7.ff7text import decodeField
+    with Disc(".tmp/pristine/ff7-3.bin") as d:
+        original=Overlay(d,WORLD).data
+        raw=original.copy()
+        chart.apply(d,raw,generate("Atlas",dict(map_tracker=False,minimap=True)))
+        assert raw==original
+        chart.apply(d,raw,generate("Atlas",dict(map_tracker=True,minimap=False)))
+        assert raw[:chart.HOOK]==original[:chart.HOOK]
+        assert raw[chart.HOOK+20:chart.MESSAGES]==original[chart.HOOK+20:chart.MESSAGES]
+        assert raw[chart.TABLE:]==original[chart.TABLE:]
+        assert len(raw)==len(original)
+        for i in range(62):
+            loc=chart.MESSAGES+struct.unpack_from("<H",raw,chart.MESSAGES+2+2*i)[0]
+            assert chart.MESSAGES+126<=loc<chart.MODULES["chart"][0]-0x800a0000
+            if i<49:assert decodeField(raw[loc:])==decodeField(original[loc:])
+        assert struct.unpack_from("<H",raw,chart.INDEX)[0]>20

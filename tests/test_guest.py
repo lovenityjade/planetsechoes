@@ -932,3 +932,68 @@ def test_final_showdown_preserves_the_expedition_party(team):
     assert g.get(SAVES+44,2)==200
     assert g.get(EV+180,1)==sum(h!=255 for h in team)
     assert [g.get(PARTY+i,1) for i in range(3)]==team
+
+def test_select_chart_live_states_clusters_and_race():
+    from psx.chart import index,INDEX,TABLE
+    from psx import state as st
+    from psx.atlas import ANCHORS
+    from engine.data import AREAS
+    from engine.plan import generate
+    p=generate("Chart",dict(character_gating=True,keycards="Separate",key_shops=True,battle_square=True))
+    # Coordinates for the test come from unique exit IDs. Retail integration
+    # locates the actual points on the disc with the same parser as the atlas.
+    coordinates=[(10+2*i,25) for i in range(74)]
+    data=index(p,coordinates)
+    assert len(data)<=TABLE-INDEX
+    g=Guest("chart")
+    start=0x801bd800
+    ot=0x800c8564
+    head=0x000c7314
+    g.write(0x800a0000+INDEX,data)
+    g.set(0x800d05dc,start)
+    g.set(0x800d05e0,start)
+    g.stub(0x800a0be4,lambda *args:start)
+    def draw(width=216):
+        g.set(head,0x09001234)
+        g.set(head+8,28*65536+52)
+        g.set(head+16,28*65536+52+width)
+        g.set(ot,0x456700)
+        g.call("entry",head,ot)
+        assert g.get(ot)==head
+        assert g.get(head)>>24==9
+        addr=g.get(head)&0xffffff
+        colors={}
+        while addr!=0x456700:
+            assert g.get(addr)>>24==6
+            assert g.get(addr+4)==0x60000000 and g.get(addr+12)==0x50005
+            xy=g.get(addr+8)
+            x,y=(xy&65535)-50,(xy>>16)-26
+            assert (x,y) not in colors and g.get(addr+20)==xy+0x10001
+            colors[x,y]=g.get(addr+16)^0x60000000
+            assert g.get(addr+24)==0x30003
+            addr=g.get(addr)&0xffffff
+        return colors
+    def set_flag(k):
+        bank,i,b=k
+        addr=st.SAVE+st.offset(bank,i)
+        g.set(addr,g.get(addr,1)|(1<<b),1)
+    def pos(k):return coordinates[ANCHORS[k]]
+    colors=draw()
+    assert len(colors)==len({pos(k) for k in p.routes})
+    assert colors[pos("kalm")]==0x41d431
+    assert colors[pos("crater")]==0x3533e6
+    assert colors[pos("tower")]==0x1ad9ff  # adjacent locations share a point
+    for i,c in enumerate(p.checks):
+        if c.area=="kalm":set_flag(st.done(i))
+    assert draw()[pos("kalm")]==0x777777
+    race=generate("Race",dict(entrances="All",race=True))
+    g.write(0x800a0000+INDEX,index(race,coordinates))
+    g.write(st.SAVE+0xda4+192,bytes(64))
+    assert draw()[pos("kalm")]==0xe5df45
+    target=next(k for k,r in race.routes.items() if r.origin=="kalm")
+    assert target in AREAS
+    set_flag(st.VISITED[target])
+    assert draw()[pos("kalm")]==0x41d431
+    assert not draw(72)
+    g.set(0x800d05e0,start+0x207f0)
+    assert not draw()
