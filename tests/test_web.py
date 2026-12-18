@@ -172,8 +172,10 @@ def test_sections_and_storage(tab, tmp_path):
                 ![...document.querySelectorAll('#sheet button,#sheet .field,.pages,#sections .section-link')]
                     .some(n=>n.scrollWidth>n.clientWidth+2)"""), (width,section.inner_text())
     p.locator('[data-section="Victoire"]').click()
-    assert p.locator("[data-goal]").count()==25
-    p.locator('[data-goal="heart"] button').click()
+    p.locator("#pick-goals").click()
+    assert p.locator("[data-pick]").count()==25
+    p.locator('[data-pick="heart"]').click()
+    p.locator("#modal .goal-actions .primary").click()
     assert p.locator(".selected.goal").count()==1
     p.locator('[data-section="Défis"]').click()
     p.locator("#field-permadeath button").click()
@@ -696,6 +698,7 @@ def test_public_alpha_and_language(tab):
     assert p.locator("#music").get_attribute("aria-pressed")=="false"
     p.locator('[data-section="Victoire"]').click()
     assert "Required reports" in p.locator("#sheet").inner_text()
+    p.locator('[data-goal="shards"] summary').click()
     assert "Bring the shards" in p.locator("#sheet").inner_text()
     p.locator('[data-page="guide"]').click()
     guide=p.locator("#guide").inner_text()
@@ -725,6 +728,50 @@ def test_english_catalogue(tab):
     assert stats==[196,25]
 
 @browser
+@pytest.mark.parametrize("lang,width",[("en",1366),("fr",360)])
+def test_objective_flow(tab,lang,width):
+    p,url=tab
+    p.set_viewport_size({"width":width,"height":820})
+    p.goto(url+"?lang="+lang)
+    p.locator('[data-section="Victoire"]').click()
+    assert p.locator("[data-goal]").count()==3
+    assert "2" in p.locator(".route-summary").inner_text()
+    p.locator(".route-summary summary").click()
+    assert "Bugenhagen" in p.locator(".route-summary").inner_text()
+    p.locator("#field-random_goals button").click()
+    draw=p.locator("#field-goal_count input")
+    assert draw.get_attribute("max")=="3"
+    draw.fill("1")
+    draw.blur()
+    required=p.locator("#field-required input")
+    assert required.input_value()=="1" and required.get_attribute("max")=="1"
+    p.locator("#pick-goals").click()
+    p.locator('#modal input[type=search]').fill("Bugenhagen")
+    assert p.locator("[data-pick]:visible").count()==2
+    p.locator('#modal input[type=search]').fill("heart")
+    p.locator('[data-pick="heart"]').click()
+    p.locator("#modal .goal-actions .primary").click()
+    assert p.locator("[data-goal]").count()==1
+    assert not p.locator("#field-required").count()
+    assert "Sephiroth" in p.locator(".route-summary").inner_text()
+    p.locator("#pick-goals").click()
+    p.locator('[data-pick="shards"]').click()
+    p.locator("#modal .goal-actions .primary").click()
+    assert not required.count()
+    assert not p.locator("#field-goal_count").count()
+    p.locator("#field-reward select").select_option("Black Materia")
+    assert "Sephiroth" in p.locator(".route-summary").inner_text()
+    p.locator("#field-showdown button").click()
+    p.locator("#field-reward select").select_option("Victory")
+    assert not p.locator("#field-showdown").count()
+    p.locator("#validation.good").wait_for()
+    p.locator("#pick-goals").click()
+    p.locator('[data-pick="shards"]').click()
+    assert p.locator("#modal .goal-actions .primary").is_disabled()
+    p.keyboard.press("Escape")
+    assert p.locator("[data-goal]").count()==1
+
+@browser
 def test_visible_numeric_limits(tab):
     p,url=tab
     p.locator('[data-section="Victoire"]').click()
@@ -737,8 +784,11 @@ def test_visible_numeric_limits(tab):
     shards.blur()
     p.wait_for_selector("#validation.good")
     assert before!=p.locator("#hash").inner_text()
-    assert int(p.locator('[data-goal="checks"] input').get_attribute("max"))<500
     assert p.locator("#field-required input").get_attribute("max")=="3"
+    p.locator("#pick-goals").click()
+    p.locator('[data-pick="checks"]').click()
+    p.locator("#modal .goal-actions .primary").click()
+    assert int(p.locator('[data-goal="checks"] input').get_attribute("max"))<500
     p.locator('[data-section="Butin"]').click()
     monster=p.locator("#field-monster_box input")
     monster.fill("75")

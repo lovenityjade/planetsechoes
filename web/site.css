@@ -202,13 +202,35 @@ button.toggle[aria-checked=true] .toggle-dot:before{left:auto;right:8px;border-c
 .cards{margin:14px 0 21px;gap:11px}
 .goal{display:flex;flex-direction:column;padding:13px 14px;border:1px solid #485eac;border-radius:5px;background:#01053955}
 .goal.selected{border-color:#72f8e3;background:linear-gradient(155deg,#096a8a73,#05165f)}
-.goal-heading{margin-bottom:8px;text-align:left;padding:0;border:0;background:none;box-shadow:none}
-.goal-title{font:600 1rem var(--title);display:flex;align-items:center;gap:10px}
-.goal-title small{line-height:1.3;margin-top:1px}
-.goal .hint{margin-bottom:12px;font-size:.9rem}
-.goal-footer{margin-top:auto;gap:5px}
-.goal-footer small{font-size:.88rem}
-.goal-footer .num input{width:72px;padding:4px;line-height:1.05}
+.goal-actions,.goal-line{display:flex;align-items:center;gap:12px}
+.goal-actions{flex-wrap:wrap;justify-content:space-between;margin:14px 0 8px}
+.goal-actions .step{margin:0}
+.goal-line .gem{width:19px;height:19px;flex:none}
+.route-summary{padding:13px 16px;border-left:3px solid var(--gold);background:#01093680;line-height:1.4}
+.route-summary p{margin-top:4px}
+.mission-list{display:grid;gap:8px;margin:12px 0 20px}
+.mission-list .goal{padding:11px 14px}
+.mission-info{flex:1;min-width:0;overflow-wrap:anywhere}
+.mission-info small,.goal-option small{margin-top:4px;font-size:.91rem;line-height:1.25}
+.mission-details{margin-top:3px;font-size:.88rem;color:var(--sky)}
+.mission-details .hint{margin:6px 0 0}
+.goal-target{font-size:.83rem;display:grid;justify-items:center;gap:3px;color:var(--sky)}
+.goal-target input{width:74px;text-align:center;font-size:1rem;padding:4px}
+.goal-list{display:grid;gap:7px;overflow:auto;max-height:44dvh;overscroll-behavior:contain;padding:4px}
+.goal-option{text-align:left;padding:10px;background:#030b50}
+.goal-option[aria-pressed=true]{border-color:var(--aqua);background:#064869}
+.goal-option[aria-pressed=true] .tick:after{content:"✓";color:var(--aqua)}
+.goal-option .goal-line{align-items:start}
+.goal-actions .buttons{display:flex;flex-wrap:wrap}
+@media(max-width:620px){
+ .goal-line{gap:7px}
+ .mission-list .goal{padding:10px}
+ .mission-list .gem{display:none}
+ .goal-target input{width:61px}
+ .mission-info h3{font-size:.95rem}
+ .mission-info small{font-size:.81rem}
+ .goal-actions .step{overflow-wrap:anywhere}
+}
 .tick{width:22px;height:22px;line-height:1;text-align:center;border-radius:3px;border:1px solid #6987d5;background:#040b40;flex:none}
 .selected .tick{color:var(--aqua);border-color:var(--aqua)}
 .buttons{flex-wrap:wrap;justify-content:flex-end}

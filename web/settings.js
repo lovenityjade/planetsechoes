@@ -1,10 +1,22 @@
-import { msg } from "./locale.js";
+import { msg, english } from "./locale.js";
 import { C } from "./catalog.js";
 import { activeAreas, activeChecks, clone, defaults, canonical, full, inventoryLimit, weightFields, goalLimits, numericLimits, typed } from "./seed.js";
 import { $, actions, ascii, bounded, button, choice, close, crystal, el, heading, help, input,
   kinds, modal, notify, number, optionName, placeName, run } from "./site.js";
 import { label } from "./disc.js";
 
+const tr=(en,fr)=>english?en:fr;
+const targets={
+  shards:tr("Shards","Éclats"),huge:tr("Huge Materia","Méga-Matérias"),
+  roster:tr("Heroes","Héros"),checks:"Checks",bosses:tr("Bosses","Boss"),
+  weapons:"WEAPON",visits:tr("Regions","Régions"),chests:tr("Chests","Coffres"),
+  ground:tr("Pickups","Objets au sol"),summons:tr("Summons","Invocations"),
+  relics:tr("Relics","Reliques"),jenova:"Jenova",pagoda:tr("Floors","Étages"),
+  reactors:tr("Reactors","Réacteurs"),midgar:tr("Battles","Combats"),
+  vehicles:tr("Vehicles","Véhicules"),keys:tr("Keys","Clés"),materia:tr("Materia","Matérias"),
+  games:tr("Games","Épreuves"),battle:tr("Rounds","Manches"),rumors:tr("Witnesses","Témoins"),
+  northern:tr("Regions","Régions"),reports:tr("Regions","Régions")
+};
 export const FIRST=msg("Nouvelle partie");
 const groups=[FIRST,...Object.keys(C.sections)];
 const levelColors=["green","blue","yellow","red","purple"];
@@ -68,11 +80,15 @@ export function settingsPane(state,onChange) {
     if(key==="random_limits"&&!value)o.maximum_knowledge=false;
     if(key==="showdown"&&!value)o.zack_prayer=false;
     if(key==="random_goals"&&value)o.goal_count=Math.min(Math.max(1,o.goals.length),o.goal_count);
-    if(key==="goal_count"&&o.random_goals)o.required=Math.min(o.required,o.goal_count);
+    if((key==="goal_count"||key==="random_goals")&&o.random_goals)o.required=Math.min(o.required,o.goal_count);
     if(key==="goals") {
       if(o.goals.includes("heart"))Object.assign(o,{goals:["heart"],required:1,reward:"Victory",random_goals:false});
       o.goal_count=Math.max(1,Math.min(o.goals.length,o.goal_count));
       o.required=Math.max(1,Math.min(o.required,o.random_goals?o.goal_count:o.goals.length));
+    }
+    if(["goals","reward"].includes(key)&&!o.goals.includes("heart")&&o.reward==="Victory"&&o.showdown){
+      o.showdown=false;o.zack_prayer=false;
+      notify(tr("Direct victory turns off Final Showdown.","La victoire directe désactive Final Showdown."));
     }
     if(repaint)render();
     changed();
@@ -112,21 +128,18 @@ export function settingsPane(state,onChange) {
     goals.append(el("div","mission-lead",el("strong","",String(x)),count+msg(" sur ")+y,
       el("span","win-label",heart?msg("Cratère"):o.reward==="Victory"?msg("Victoire directe"):msg("Matéria noire"))));
     if(o.random_goals||o.mystery) {
-      goals.append(help(msg("Les missions seront tirées parmi les objectifs sélectionnés.")));
+      goals.append(button(tr("View the selection","Voir la sélection"),()=>enter("Victoire"),"link"));
     } else {
       for(const k of o.goals.slice(0,4)) {
         const g=C.goals[k];
-        const amount=k==="hybrid"?"× 3":o.all_checks&&k==="checks"?"100 %":"× "+(o.targets[k]??g.target);
+        const amount=k==="hybrid"?"× "+["roster","checks","bosses"].filter(k=>o["hybrid_"+k]).length:o.all_checks&&k==="checks"?"100 %":"× "+(o.targets[k]??g.target);
         const item=button(el("span","goal-sample",crystal(goalColors[k]||"blue"),
           el("span","",g.fr,el("small","",g.npc+" · "+optionName(g.area))),el("b","",amount)),()=>goToGoal(k),"goal-quick");
         item.title=g.desc;goals.append(item);
       }
       if(o.goals.length>4)goals.append(button("+ "+(o.goals.length-4)+msg(" autres objectifs"),()=>enter("Victoire"),"link"));
     }
-    const text=heart?msg("Retrouve la Matéria noire puis parle au chef d’expédition avant le duel final."):
-      o.reward==="Victory"?msg("Chaque PNJ valide sa mission. Le dernier termine la partie sans combat contre Sephiroth."):
-      msg("Le dernier PNJ te remet la Matéria noire. Rejoins ensuite la grotte du Nord pour le combat final.");
-    goals.append(help(text));
+    goals.append(help(missionSummary(o)));
     sheet.append(el("div","divider"),header,goals);
     const stats=el("div","rates");
     for(const [k,name] of [["exp","EXP"],["ap","AP"],["gil","Gil"],["drop_rate","Drop"]]) {
@@ -140,7 +153,8 @@ export function settingsPane(state,onChange) {
   function goToGoal(k) {
     enter("Victoire",false);
     const node=$('[data-goal="'+k+'"]');
-    node.scrollIntoView({block:"center"});$("button",node).focus({preventScroll:true});
+    if(!node){pickGoals(k);return;}
+    node.scrollIntoView({block:"center"});$("input,summary",node)?.focus({preventScroll:true});
   }
 
   function listEditor(f) {
@@ -259,8 +273,19 @@ export function settingsPane(state,onChange) {
     const o=current(),f=C.fields[key],heart=o.goals.includes("heart");
     const noSave=key==="auto_save"&&(o.no_saving||o.ironman)||key==="save_anywhere"&&o.no_saving;
     const value=noSave?false:o[key];
-    const note=noSave?msg("Désactivé par ")+(o.no_saving?"No Saving.":"Ironman."):f.help;
-    const line=el("div","field"),body=el("div","field-desc",el("h3","",f.label),help(note));
+    const victoryNotes=group==="Victoire"?{
+      random_goals:tr("Off keeps your full list. On draws a fixed subset when the seed is generated.",
+        "Désactivé, toute ta liste est en jeu. Activé, le générateur en tire une partie une seule fois."),
+      goal_count:tr("How many objectives appear in this seed, drawn from your list of "+o.goals.length+".",
+        "Nombre de missions en jeu, tirées parmi les "+o.goals.length+" de ta liste."),
+      required:tr("One report per completed objective. Set a smaller number to let the player choose which ones to finish.",
+        "Un rapport par objectif rempli. Réduis ce nombre pour laisser le joueur choisir lesquels terminer."),
+      reward:tr("Direct victory ends the run here. Black Materia opens the final battle in the Northern Cave.",
+        "Avec la victoire directe, la partie se termine ici. Avec la Matéria noire, il reste à battre Sephiroth dans la grotte du Nord.")
+    }:{};
+    const note=victoryNotes[key]??(noSave?msg("Désactivé par ")+(o.no_saving?"No Saving.":"Ironman."):f.help);
+    const caption=key==="random_goals"?tr("Draw at random","Tirage aléatoire"):key==="goal_count"?tr("Objectives in play","Objectifs en jeu"):f.label;
+    const line=el("div","field"),body=el("div","field-desc",el("h3","",caption),help(note));
     line.id="field-"+key;
     line.classList.toggle("changed",modified(key));
     if(f.secret)body.prepend(el("span","gold small","SECRET"));
@@ -272,13 +297,13 @@ export function settingsPane(state,onChange) {
       const next=$("#field-"+key+" :is(button,select,input)");
       if(keep&&next)next.focus({preventScroll:true});
     };
-    if(f.kind==="bool")control=toggle(f.label,value,()=>update(!value));
+    if(f.kind==="bool")control=toggle(caption,value,()=>update(!value));
     else if(f.kind==="choice") {
       const options=f.options.map(v=>[v,key==="reward"?(v==="Victory"?msg("Victoire directe"):msg("Matéria noire")):displayKey(key)(v)]);
       control=choice(options,value,f.label,update);
     } else if(f.kind==="number") {
       const {min,max}=numericLimits(o,key);
-      control=el("div","num",bounded(number(value,min,max,f.step,f.label,update)),el("span","",f.unit));
+      control=el("div","num",bounded(number(value,min,max,f.step,caption,update)),el("span","",f.unit));
     } else if(f.kind==="text") {
       control=input("text",value,f.label);
       control.placeholder=msg("Même seed"); control.maxLength=64;
@@ -302,46 +327,141 @@ export function settingsPane(state,onChange) {
     return line;
   }
 
-  function goals() {
-    const o=current();
-    const block=el("div","cards"),limits=goalLimits(o);
-    for(const g of Object.values(C.goals)) {
-      const selected=o.goals.includes(g.id);
-      const tile=el("div","goal"+(selected?" selected":""));
-      tile.dataset.goal=g.id;
-      const press=button(el("span","goal-title",el("span","tick",selected?"✓":""),
-        el("span","",g.fr,el("small","",g.fr===g.name?g.npc:g.name))),()=>{
-        const next=selected?o.goals.filter(k=>k!==g.id):g.id==="heart"?["heart"]:[...o.goals.filter(k=>k!=="heart"),g.id];
-        change("goals",Object.keys(C.goals).filter(k=>next.includes(k)));
-        $('button',$('[data-goal="'+g.id+'"]')).focus({preventScroll:true});
-      },"goal-heading");
-      press.setAttribute("aria-pressed",selected);
-      const foot=el("div","goal-footer",el("small","teal",g.npc+" · "+optionName(g.area)));
-      if(g.maximum>1&&!(g.id==="checks"&&o.all_checks)) {
-        const count=number(o.targets[g.id]??g.target,1,limits[g.id],1,msg("Quota de ")+g.name,n=>{
-          const targets={...o.targets,[g.id]:n};change("targets",targets,false);
-        });
-        count.disabled=!selected||!limits[g.id];
-        foot.append(el("label","num", "×", bounded(count)));
-      }
-      tile.append(press,help(g.desc),foot);block.append(tile);
+  function pickGoals(focusId) {
+    const o=current(), draft=new Set(o.goals);
+    const search=input("search","",tr("Find an objective or NPC","Chercher un objectif ou un PNJ"));
+    search.placeholder=search.getAttribute("aria-label");
+    const list=el("div","goal-list"), status=el("small","teal");
+    status.setAttribute("aria-live","polite");
+    const apply=button(msg("Appliquer"),()=>{
+      const ids=Object.keys(C.goals).filter(id=>draft.has(id));
+      close();
+      if(ids.length!==o.goals.length||o.goals.some(id=>!draft.has(id)))change("goals",ids);
+      $("#pick-goals").focus({preventScroll:true});
+    },"primary");
+    const rows=[];
+    function refresh(){
+      const heart=draft.has("heart");
+      status.textContent=heart?tr("Heart of the Crater is played alone.","Au cœur du Cratère se joue seul."):
+        !draft.size?tr("Select at least one objective.","Choisis au moins un objectif."):
+        tr("Selected","Sélection")+" · "+draft.size;
+      apply.disabled=!draft.size;
+      for(const [id,row] of rows)row.setAttribute("aria-pressed",draft.has(id));
     }
-    sheet.append(el("div","title-row",heading(msg("Objectifs disponibles")),el("b","teal",o.goals.length+" / 25")),block);
+    for(const g of Object.values(C.goals)){
+      const name=el("strong","",g.fr);
+      const row=button(el("span","goal-line",el("span","tick"),el("span","",name,
+        el("small","",g.desc),el("small","teal",g.npc+" · "+optionName(g.area)))),()=>{
+        if(draft.has(g.id))draft.delete(g.id);
+        else{
+          if(g.id==="heart")draft.clear();
+          else draft.delete("heart");
+          draft.add(g.id);
+        }
+        refresh();
+      },"goal-option");
+      row.dataset.pick=g.id;
+      rows.push([g.id,row]);list.append(row);
+    }
+    const empty=help(msg("Rien ne correspond à cette recherche."));
+    empty.hidden=true;list.append(empty);
+    search.oninput=()=>{
+      const q=ascii(search.value.trim());
+      for(const [id,row] of rows)row.hidden=!ascii(row.textContent+" "+C.goals[id].name).includes(q);
+      empty.hidden=rows.some(([,row])=>!row.hidden);
+    };
+    refresh();
+    modal(tr("Choose objectives","Choisir les objectifs"),search,
+      help(tr("Pick one or more. Heart of the Crater replaces the entire selection.",
+        "Choisis une ou plusieurs missions. Au cœur du Cratère remplace toute la sélection.")),
+      list,el("div","goal-actions",status,actions(button(msg("Annuler"),close),apply)));
+    if(focusId){
+      const row=rows.find(([id])=>id===focusId)[1];
+      row.focus();row.scrollIntoView({block:"center"});
+    }
+  }
+
+  function missionSummary(o) {
+    const n=o.goals.length, y=o.random_goals?o.goal_count:n, x=o.required;
+    if(o.mystery)return tr("Mystery Seed uses your weighted settings. The final rules may differ from this preview.",
+      "Mystery Seed utilise tes pondérations. Les règles finales peuvent différer de cet aperçu.");
+    if(!n)return tr("Choose at least one objective.","Choisis au moins un objectif.");
+    if(o.goals.includes("heart"))return tr("Find Black Materia, report to the expedition chief, then defeat Sephiroth.",
+      "Trouve la Matéria noire, parle au chef d’expédition, puis bats Sephiroth.");
+    const draw=o.random_goals?tr(`The seed draws ${y} from your list of ${n}. `,`La seed en tire ${y} parmi les ${n} de ta liste. `):"";
+    const reports=x===y?(y===1?tr("Complete the objective and talk to its NPC.","Remplis l’objectif et parle à son PNJ."):
+      tr(`Complete all ${y} objectives and report each one.`,`Remplis les ${y} objectifs et valide chacun auprès de son PNJ.`)):
+      tr(`Complete any ${x} of the ${y} objectives and report each one.`,`Choisis ${x} objectifs sur les ${y} en jeu et valide chacun auprès de son PNJ.`);
+    return draw+reports+" "+(o.reward==="Victory"?
+      tr("The last report wins the game without fighting Sephiroth.","Le dernier rapport termine la partie sans affronter Sephiroth."):
+      tr("The last report grants Black Materia. Defeat Sephiroth to win.","Le dernier rapport donne la Matéria noire. Bats ensuite Sephiroth pour gagner."));
+  }
+
+  function goals() {
+    const o=current(),limits=goalLimits(o),heart=o.goals.includes("heart");
+    const section=(n,title)=>el("h2","step",el("span","step-index","0"+n),title);
+    const summary=el("div","route-summary",el("strong","gold",tr("How to win","Comment gagner")),
+      el("p","",missionSummary(o)));
+    summary.setAttribute("role","status");
+    if(!heart)summary.append(el("details","mission-details",
+      el("summary","",tr("Example · 2 of 3","Exemple · 2 sur 3")),
+      el("p","",tr("Choose 5 objectives, draw 3, and require 2 reports. Only the 3 drawn are in play. If Planet Shards is drawn with a target of 12, bring 12 shards to Bugenhagen for one report. Complete either remaining objective and talk to its NPC for the final reward.",
+        "Choisis 5 objectifs, règle le tirage à 3 et demande 2 validations. Seuls les 3 tirés sont en jeu. Si la mission des éclats est tirée avec une cible de 12, rapporte 12 éclats à Bugenhagen pour une validation. Termine ensuite l’une des deux autres missions et parle à son PNJ pour obtenir la récompense finale."))));
+    const choose=button(tr("Choose objectives","Choisir les objectifs"),()=>pickGoals(),"primary");
+    choose.id="pick-goals";
+    sheet.append(summary,el("div","goal-actions",section(1,tr("Your list","Ta sélection")),choose));
+    if(!heart)sheet.append(help(tr("Each row counts as one objective. Set the quantity, then talk to the listed NPC once you reach it.",
+      "Chaque ligne vaut un objectif. Fixe la quantité à atteindre, puis parle au PNJ indiqué une fois la tâche accomplie.")));
+    const block=el("div","mission-list");
+    for(const id of o.goals){
+      const g=C.goals[id],tile=el("div","goal selected");
+      tile.dataset.goal=id;
+      const body=el("div","mission-info",el("h3","",g.fr),
+        el("small","teal",tr("Report to ","À valider auprès de ")+g.npc+" · "+optionName(g.area)));
+      const line=el("div","goal-line",crystal(goalColors[id]||"blue"),body);
+      if(g.maximum>1&&!(id==="checks"&&o.all_checks)){
+        const count=number(o.targets[id]??g.target,1,limits[id],1,msg("Quota de ")+g.fr,n=>{
+          change("targets",{...o.targets,[id]:n},false);
+        });
+        count.disabled=!limits[id];
+        line.append(el("label","goal-target",targets[id],bounded(count)));
+      }
+      if(o.goals.length>1){
+        const remove=button("×",()=>change("goals",o.goals.filter(k=>k!==id)),"square");
+        remove.setAttribute("aria-label",tr("Remove ","Retirer ")+g.fr);
+        line.append(remove);
+      }
+      tile.append(line);
+      const details=el("details","mission-details",el("summary","",tr("What counts?","Que faut-il faire ?")),help(g.desc));
+      tile.append(details);
+      if(id==="checks")tile.append(field("all_checks"));
+      if(id==="hybrid")for(const k of ["hybrid_roster","hybrid_checks","hybrid_bosses"])tile.append(field(k));
+      block.append(tile);
+    }
+    sheet.append(block);
+    if(!heart){
+      sheet.append(section(2,tr("How many must you finish?","Combien d’objectifs valider ?")));
+      const rules=el("div","rules");
+      if(o.goals.length>1||o.random_goals){
+        rules.append(field("random_goals"));
+        if(o.random_goals)rules.append(field("goal_count"));
+        rules.append(field("required"));
+      }else rules.append(help(tr("Only one report is needed. Add another objective to choose how many to finish.",
+        "Une seule validation suffit. Ajoute un autre objectif pour choisir combien en terminer.")));
+      sheet.append(rules,section(3,tr("Last report","Dernier rapport")),field("reward"));
+    }else sheet.append(help(tr("Exclusive objective. Black Materia is shuffled into the item pool.",
+      "Objectif exclusif. La Matéria noire est mélangée aux objets.")));
+    if(heart||o.reward==="Black Materia"||o.showdown){
+      sheet.append(field("showdown"));
+      if(o.showdown)sheet.append(field("zack_prayer"));
+    }
   }
   function render(){
     $("#section-title").replaceChildren(label(msg(group)));
     sheet.replaceChildren();
     if(group===FIRST){startPage();return;}
-    if(group==="Victoire") {
-      sheet.append(help(msg("Chaque mission se termine auprès de son PNJ. Le dernier remet la récompense commune.")));
-      const choices=el("div","rules");
-      for(const key of ["required","reward","random_goals","goal_count","showdown","zack_prayer"])choices.append(field(key));
-      sheet.append(choices);
-      goals();
-      const extra=el("div","rules");
-      for(const key of ["all_checks","hybrid_roster","hybrid_checks","hybrid_bosses"])extra.append(field(key));
-      sheet.append(extra);
-    } else {
+    if(group==="Victoire")goals();
+    else {
       const list=el("div","rules");
       for(const key of C.sections[group])list.append(field(key));
       sheet.append(list);
@@ -350,7 +470,11 @@ export function settingsPane(state,onChange) {
   function jump(k) {
     enter(fieldGroup[k],false);
     const dest=$("#field-"+k);
-    if(!dest)return;
+    if(!dest){
+      if(k==="all_checks"||k.startsWith("hybrid_"))return goToGoal(k==="all_checks"?"checks":"hybrid");
+      if(group==="Victoire")notify(tr("Select a compatible objective, draw or ending first.","Sélectionne d’abord un objectif, un tirage ou une fin compatible."));
+      return;
+    }
     dest.scrollIntoView({block:"center"});
     $("button,select,input",dest)?.focus({preventScroll:true});
     dest.classList.add("highlight");
