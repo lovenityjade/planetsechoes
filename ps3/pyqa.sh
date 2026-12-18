@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+export PATH="$PS3DEV/bin:$PS3DEV/ppu/bin:$PATH"
+root=$PWD
+export D=$root/.tmp/ps3
+python -m ps3.parity > "$D/expected.txt"
+cd "$D/pyppu"
+objects="Modules/mathmodule.o Modules/_struct.o Modules/_randommodule.o Modules/sha2module.o Modules/_hacl/Hacl_Hash_SHA2.o Modules/_json.o Modules/binascii.o Modules/zlibmodule.o Modules/_bisectmodule.o"
+make -k -j3 $objects
+ppu-gcc -std=gnu11 -O2 -ffunction-sections -fdata-sections -mcpu=cell \
+    -I. -I../Python-3.14.6/Include -I"$PS3DEV/ppu/include" -I"$PS3DEV/portlibs/ppu/include" \
+    "$root/ps3/pyqa.c" $objects -L"$PS3DEV/portlibs/ppu/lib" -L"$PS3DEV/ppu/lib" \
+    -Wl,--gc-sections libpython3.14.a -lz -lnet -lrt -llv2 -lm -o ../pyqa.elf
+cd "$D"
+ppu-strip pyqa.elf
+sprxlinker pyqa.elf
+make_self pyqa.elf pyqa.self >pyself.log
+cd "$root"
+python - <<'PY'
+import os,zipfile
+from pathlib import Path
+d=Path(os.environ['D'])
+lib=d/'Python-3.14.6/Lib'
+with zipfile.ZipFile(d/'stdlib.zip','w') as z:
+    for path in sorted(lib.rglob('*.py')):
+        rel=path.relative_to(lib)
+        if len(rel.parts)==1 or rel.parts[0] in {'encodings','string','collections','re','json','importlib','pathlib','logging','urllib','compression','zipfile'}:
+            if str(rel) == "hashlib.py":
+                # Expose only the SHA-2 family statically linked into the PPU.
+                src=path.read_text()
+                a=src.index("__always_supported =")
+                b=src.index("algorithms_guaranteed =",a)
+                z.writestr(str(rel),src[:a]+"__always_supported = ('sha224','sha256','sha384','sha512')\n"+src[b:])
+            else:
+                z.write(path,str(rel))
+    for path in sorted(Path('engine').glob('*.py')):
+        z.write(path)
+    z.write("ps3/parity.py","parity.py")
+    z.write(lib.parent/'LICENSE','LICENSE.txt')
+PY

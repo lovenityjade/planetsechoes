@@ -25,6 +25,25 @@ python -m ps3.audit /path/to/PSXISO 12345678 6 Cheap 1
 
 The package is `.tmp/ps3/Planets-Echoes-Online.pkg`. The separate QA executable uses a fixed test seed. The audit recreates the receipt locally, verifies the sector checksums and compares each script and dialogue to the expected permutation. Run without Python optimization so assertions are active.
 
+## PPU recipe parity test
+
+This developer target embeds a single-threaded CPython 3.14.6 interpreter using the PS3 SDK. It has no disc input, web requests or UI. Run on the private build host using Python 3.14, PS3DEV, PSL1GHT and a clean project-local temporary directory. The build verifies the Python source archive and uses the SDK's zlib. Its source adaptations live under the private build tree.
+
+```sh
+sh ps3/python.sh
+sh ps3/pyqa.sh
+```
+
+Use an isolated RPCS3 profile with a writable `/dev_hdd0/PECHOES` directory. Extract `.tmp/ps3/stdlib.zip` into its empty `py314` subdirectory. The package includes Python's license. Use a directory because RPCS3 can fail when stat probes a path nested inside a ZIP file. Launch `.tmp/ps3/pyqa.self` once, with no previous python.log or compile.log. The probe computes receipts for a reference configuration, every difficulty and duration pair, and a race seed. Compare the receipt digests against the host using the following command, replacing the final argument with the corresponding host directory.
+
+```sh
+python -m ps3.verify_parity .tmp/ps3 /path/to/dev_hdd0/PECHOES
+```
+
+On 2026-12-18 the PPU probe under RPCS3 firmware 4.93 and the Linux reference produced 22 matching rows. Their combined SHA-256 was `9a1a868e991dab165d31aa84745bdc795f1c92747753b1454077678012ba9ce6`. The reference seed seal was `FDF8DACF`. The probe is separate from the private alpha UI.
+
+A match tests the rules and the recipe. Full BIN and CUE parity requires a separate run of the disc writer.
+
 ## Legacy private alpha 01 · PECH00001
 
 This prototype tests the last step of local disc construction. A private build host creates a compressed delta from an existing verified seed disc and three user-provided originals. The native PS3 application reads those same original tracks, applies the delta and verifies the resulting BIN on disk. It has no network client, settings editor or support for the public service’s small procedural recipes. Keep the delta private because it can include game data. Never commit or distribute test media.
