@@ -44,6 +44,7 @@ def edit(d,p,progress=lambda stage,n:None,save_maps=None,*,debug_navigation=Fals
     progress("shops",.33)
     vendors=shops.apply(d,p)
     info=world.apply(d,p,save_maps=save_maps,debug_navigation=debug_navigation,progress=lambda x:progress(
+        "rooms" if sys.platform=="ps3" and p.o["dungeon_layout"]=="Original" and .30<=x<.42 else
         "world" if x<.42 else "atlas" if x<.70 else "routes",.35+.43*x))
     if debug_navigation:info["debug_navigation"]=True
     info.update(vendors=len(vendors),checks=len(p.checks),icons=icons,hash=p.seal,version=VERSION)

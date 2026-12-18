@@ -10,7 +10,7 @@
 | PPU probe in RPCS3 4.93 | 22 matching receipt hashes | Includes ordered placement commitments, all 20 preset recipes, a reference and a race. |
 | PPU editing probe | FDF8DACF | Base merge and editing in separate jobs. Both final files compared byte for byte. |
 | PPU online probe | 8E6A9DD5 | HTTPS, three source checks, merge, edit, sector scan and final publication in one job. Both files compared byte for byte. Details in [README](README.md). |
-| Developer SELF in RPCS3 | EAC3C4EF | Used controller input to configure Easy / Sprint, switched to French and generated the track. Repeating the build reported an existing output. |
+| Developer SELF in RPCS3 | EAC3C4EF | Used controller input to configure Easy / Sprint, switched to French and generated the track. Repeating the build reported an existing output. Both published files subsequently matched the Linux browser reference byte for byte. BIN SHA-256 `14e6dae914c61f65ac122998e30592fad90263985a7fa53a2451664874cd3bdd`. |
 | Installed PKG in RPCS3 | PECH00003 | Removed external QA libraries and test certificates from the emulated console. Launched the installed package, requested a seed, cancelled verification and checked for leftover work or output. |
 | Physical PS3 | PECH00003 | Uploaded the package over the private LAN and verified SHA-256 on readback. Captured installation, XMB launch, English first screen, Beginner / Sprint, save, roll, reload, French switch and start of local construction. Used webMAN virtual pad input and an XR1 Lite capture card. |
 | Linux browser-matched reference | A5412E88 | 357566 sectors, 264 checks, 593 fields, SHA-256 `02fcbef27a996076ab015f0fc48ca229b218058e2bef2e241605e453d5dc0b12`. |
@@ -18,6 +18,12 @@
 | PCSX-ReARMed | A5412E88 reference | Two pickups at Kalm, Rescue and a cold restart retained both check bits and player state. A separate run collected six shards, reported to Bugenhagen, completed the credits and returned to the bridge at 8/264 checks (3.03%). |
 
 The console generated the seed name for the hardware run. The Linux reference used the same public test number and preset independently. Source tracks, snapshots, saves, PKGs and generated game images stay out of the repository.
+
+## Diagnostic revision 03b
+
+The first hardware attempt stopped during map production after reaching 56%. The error screen wrongly suggested a source issue despite a successful original-track check. No incomplete output was published and no staging directory remained. The revised app reports stage transitions and code locations for failures, releases serialized event sections before room packing, and reports room progress separately.
+
+The diagnostic PKG reused the previous EBOOT and replaced four Python modules. Its SHA-256 is `ff75a84f8b79e257edc595b6a91bccdaa2e6475b54e8b1870a2d189125b7319a`. Verified the package by readback before installation and each replaced script after installation. A second controller run with the updated modules under RPCS3 loaded the same A5412E88 configuration, completed, and matched the reference BIN and CUE via `cmp`. Firmware installation tests and a developer SELF run are distinct.
 
 ## Reproduce the game checks
 

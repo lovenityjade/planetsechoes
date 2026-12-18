@@ -133,7 +133,7 @@ class Layout:
         self.total+=1
         return len(data)
 
-    def pack(self,locations):
+    def pack(self,locations,progress=None):
         """Repack only the US field area on a new scratch track.
 
         Keep the boot, ending and Highwind. World slots 0..64 remain byte
@@ -169,14 +169,15 @@ class Layout:
         if sys.platform=="ps3":
             from pe_console import FieldSnapshot
             with FieldSnapshot(d.path) as blobs:
-                self._write_rooms(blobs,room_ids,files,parts,start,end)
+                self._write_rooms(blobs,room_ids,files,parts,start,end,progress)
         else:
-            self._write_rooms({},room_ids,files,parts,start,end)
+            self._write_rooms({},room_ids,files,parts,start,end,progress)
 
-    def _write_rooms(self,blobs,room_ids,files,parts,start,end):
+    def _write_rooms(self,blobs,room_ids,files,parts,start,end,progress=None):
         d=self.d
         used=0
-        for i in room_ids:
+        if progress:progress(0)
+        for n,i in enumerate(room_ids,1):
             source=self.copies.get(i,i)
             for part in parts:
                 key=i,part
@@ -185,6 +186,7 @@ class Layout:
                 if not raw:raise ValueError(f"Empty field component {key}")
                 blobs[key]=raw
                 used+=(len(raw)+BLOCK-1)//BLOCK
+            if progress:progress(.25*n/len(room_ids))
         if self.pending.keys()-blobs.keys():raise ValueError("Field omitted from disc")
         if used>end-start:raise ValueError("Original rooms exceed private field space")
         def point(i,j,lba,size):
@@ -204,6 +206,7 @@ class Layout:
                 cursor=write_blocks(d,cursor,data)
                 if d.read(files[i,part].name)!=data:raise ValueError(f"Room {i} readback failed")
             self[i].name=self.names[i]
+            if progress:progress(.25+.75*(cursor-start)/used)
         if cursor!=start+used:raise ValueError("Field allocation mismatch")
         self.pending.clear()
         d.field_space=cursor,end

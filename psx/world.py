@@ -454,10 +454,11 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     opening(layout,t,plan)
     crew(layout,t,plan,cast,songs)
     progress(.08)
+    packing=sys.platform=="ps3" and layout.expanded
     for j,(room,key) in enumerate(t.locations.items()):
         try:destination(layout,t,plan,room,key,index[key],cast,songs)
         except Exception as exc:raise ValueError(f"Field {room} {key}: {exc}") from exc
-        progress(.08+.34*(j+1)/len(t.locations))
+        progress(.08+(.22 if packing else .34)*(j+1)/len(t.locations))
     if layout.walking:
         from .safety import audit
         quality=audit(t,plan)
@@ -469,8 +470,16 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
         for floor in t.floors.values():
             del floor.mesh, floor.points
         del cast
+        # All event data has been serialized. Keep the map, walkmesh,
+        # camera and trigger sections consumed by the atlas.
+        for field in layout.fields.values():
+            for name in ("text","old","ev","original","scripts"):
+                if hasattr(field,name):delattr(field,name)
+            for i in (0,5,6):
+                field.map.sections[i]=b""
         gc.collect()
-    layout.pack(rooms)
+    if packing:layout.pack(rooms,lambda n:progress(.30+.12*n))
+    else:layout.pack(rooms)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)
     ledger.apply(disc,plan,charts)
