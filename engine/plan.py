@@ -32,19 +32,28 @@ class Plan:
     @property
     def seal(self):return self.digest[:8].upper()
 
+    @property
+    def race_routes(self):
+        return self.o["race"] and (self.o["entrances"]!="Vanilla" or bool(self.o["plando"].get("entrances")))
+
     def targets(self,goal):
         return goal_requirements(self.o,goal,len(self.checks))
 
     def manifest(self):
         # Strict projection. No placements, rumors, hidden locations, or mystery weights.
         opt=self.o
+        # A shuffled race exports departure requirements in departure order.
+        # An actual arrival is the only source of its destination for the UI.
+        routes=[asdict(r) for r in self.routes.values()]
+        if self.race_routes:
+            routes=[r|dict(target=r["origin"],back=None) for r in routes]
         return dict(version=VERSION,hash=self.seal,icons=[int(self.digest,16)//12**i%12 for i in range(5)],
             total=len(self.checks),logic=opt["logic"],required=opt["required"],reward=opt["reward"],
             goals={k:self.targets(k) for k in opt["goals"]},
             start=self.start,party=self.party,inventory=opt["inventory"],race=opt["race"],
             trackers={k:opt[k] for k in ("map_tracker","character_tracker","boss_tracker","minimap")},
             excluded=opt["excluded_characters"],
-            routes=[asdict(r) for r in self.routes.values()],
+            routes=routes,**({"discover":True} if self.race_routes else {}),
             checks=[asdict(c) for c in self.checks if not c.hidden])
 
     def spoiler(self):

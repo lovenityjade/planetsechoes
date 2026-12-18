@@ -40,3 +40,21 @@ def test_ledger(options):
             assert flag not in found
             found.add(flag)
     assert len(found)==c
+
+def test_race_discovery_hides_the_permutation_until_arrival():
+    from psx.state import arrival,offset,done
+    options={"race":True,"entrances":"Decoupled","plando":{"entrances":{"kalm":"rocket"}}}
+    p=generate("Map race",options)
+    m=p.manifest()
+    assert m["discover"] and p.routes["rocket"].origin=="kalm"
+    assert [r["origin"] for r in m["routes"]]==list(AREAS)
+    assert all(r["target"]==r["origin"] and r["back"] is None for r in m["routes"])
+    assert not p.spoiler()
+    assert generate("No shuffle",{"race":True}).race_routes is False
+    raw=index(p,{})
+    offset_table=struct.unpack_from("<H",raw,16)[0]
+    for i,k in enumerate(p.routes):
+        assert (raw[offset_table+18*i+11]>>1)==list(AREAS).index(k)+1
+    reserve={offset(*arrival(k)) for k in AREAS}
+    assert reserve==set(range(0xeac,0xec1))|set(range(0xe90,0xea4))
+    assert all(offset(*done(i)[:2]) not in reserve for i in range(352))

@@ -7,10 +7,10 @@ import { cardSlots, observe, project, readFrame, tail } from "./trace.js";
 
 const keys=Object.keys,entries=Object.entries;
 const colors={available:"Accessible",partial:"Partiel",locked:"Bloqué",glitch:"Glitch",combat:"Combat",
-  cost:"Achat",seen:"Vu",done:"Terminé"};
+  cost:"Achat",seen:"Vu",done:"Terminé",unexplored:"Entrée ouverte à explorer"};
 const tabs={items:"Objets",crew:"Équipe",bosses:"Boss",goals:"Objectifs"};
 const kindsShown={...kinds};
-const statuses=new Set(["available","combat","cost","seen","glitch"]);
+const statuses=new Set(["available","combat","cost","seen","glitch","unexplored"]);
 const listNames=[...C.keys,...C.vehicles,...C.relics,...C.summons];
 const extraRooms={72:"Highwind",74:"Quartiers de l’équipage"};
 const defaults=()=>({owned:new Set(),done:new Set(),bosses:new Set(),approved:new Set(),seen:new Set()});
@@ -64,18 +64,15 @@ function init(m,origin="Simulation") {
   selected=[];following=false;area="";room="";zoom=1;tab="items";
   $("#start").hidden=true;$(".panes").hidden=false;$(".toolbar").hidden=false;
   $(".statusline").hidden=false;
-  routes=Object.fromEntries(doc.routes.map(r=>[r.target,r]));
   roomNames={...extraRooms};roomAreas={};
-  byArea=new Map();
   for(const {target:k} of doc.routes) {
-    byArea.set(k,doc.checks.filter(c=>c.area===k));
     for(const [id,title] of C.areas[k].rooms){roomNames[id]=title;roomAreas[id]=k;}
   }
   $("#id").textContent=doc.hash;$("#logic").textContent=doc.logic;
   displaySeal($("#seal"),doc.icons);
-  $("#areas").replaceChildren(new Option("Toutes les régions",""));
-  for(const k of byArea.keys()) $("#areas").add(new Option(optionName(k),k));
-  $("#areas").add(new Option("Highwind","ship"));
+  updateRoutes();
+  $("#legend .unexplored").parentElement.hidden=!doc.discover;
+  $('#filter option[value="unexplored"]').hidden=!doc.discover;
   $("#type").replaceChildren(new Option("Tous les types",""));
   for(const [k,title] of entries(kindsShown))if(doc.checks.some(c=>c.kind===k))$("#type").add(new Option(title,k));
   $("#search").value="";$("#filter").value="";
@@ -89,6 +86,23 @@ function init(m,origin="Simulation") {
   const sim=saved("simulated."+doc.hash,null,sessionStorage);
   if(sim&&!m.race)for(const k of keys(changes))changes[k]=new Set(sim[k]||[]);
   refresh();
+}
+const departure=k=>k.startsWith("?");
+const areaName=k=>departure(k)?optionName(k.slice(1))+" → ???":optionName(k);
+const arrived=k=>current.arrivals?.[k]??("?"+k);
+function updateRoutes(){
+  routes={};byArea=new Map();
+  $("#areas").replaceChildren(new Option("Toutes les régions",""));
+  for(const route of doc.routes){
+    const k=doc.discover?arrived(route.origin):route.target;
+    routes[k]=route;
+    // An undiscovered departure has no known remote checks or room count.
+    byArea.set(k,departure(k)?[{area:k,needs:[],departure:true}]:doc.checks.filter(c=>c.area===k));
+    $("#areas").add(new Option(areaName(k),k));
+  }
+  $("#areas").add(new Option("Highwind","ship"));
+  if(!room)selected=selected.filter(k=>byArea.has(k));
+  if(area&&area!=="ship"&&!byArea.has(area)){area="";room="";selected=[];}
 }
 function flag(group,key) {return current[group].has(key)!==changes[group].has(key);}
 function change(group,key) {
@@ -104,9 +118,11 @@ function persist() {
 function symbol(s) {return el("i","mark "+s);}
 function status(c) {
   if(flag("done",c.id))return "done";
+  if(!routes[c.area])return "unexplored";
   if(c.needs.some(k=>!flag("owned",k)))return "locked";
   const route=routes[c.area];
   if(route.needs.some(k=>!flag("owned",k)))return route.shortcut?"glitch":"locked";
+  if(c.departure)return "unexplored";
   if(changes.seen.has(c.id))return "seen";
   if(c.kind==="arena"||c.kind==="boss")return "combat";
   return c.kind==="shop"?"cost":"available";
@@ -199,15 +215,17 @@ function paintTokens(){
   list.scrollTop=scroll;
 }
 function isVisible(c) {
+  if(!routes[c.area])return false;
   const s=$("#filter").value,type=$("#type").value,term=ascii($("#search").value.trim());
   if(type&&type!==c.kind)return false;
   if(s==="missing"?status(c)==="done":s==="open"?!statuses.has(status(c)):s&&status(c)!==s)return false;
-  return !term||ascii([optionName(c.area),c.label,roomNames[c.room],kinds[c.kind],...routes[c.area].needs,...c.needs,
+  return !term||ascii([areaName(c.area),c.label,roomNames[c.room],kinds[c.kind],...routes[c.area].needs,...c.needs,
     optionName(routes[c.area].origin)].join(" ")).includes(term);
 }
 function groupButton(name,checks,action,cls="") {
   const {state,done,total}=summary(checks);
-  const b=line(el("span","group-text",name,el("b","",done+"/"+total)),state,action,"group-btn "+cls);
+  const counter=checks.some(c=>c.departure)?"?":done+"/"+total;
+  const b=line(el("span","group-text",name,el("b","",counter)),state,action,"group-btn "+cls);
   b.dataset.status=state;
   return b;
 }
@@ -228,10 +246,14 @@ function paintLocations(){
   for(const [key,checks] of byArea){
     const visible=checks.filter(isVisible);
     if(!visible.length)continue;
-    n+=visible.length;
-    const row=groupButton(optionName(key),visible,()=>selectArea(key),key===area?"chosen":"");
+    if(!departure(key))n+=visible.length;
+    const row=groupButton(areaName(key),visible,()=>selectArea(key),key===area?"chosen":"");
     row.dataset.area=key;
     list.append(row);
+    if(departure(key)){
+      if(selected.includes(key))list.append(help(needs(visible[0])));
+      continue;
+    }
     if(key===area||$("#search").value.trim()){
       if(routes[key].origin!==key)list.append(help("Entrée · "+optionName(routes[key].origin)));
       for(const c of visible) {
@@ -253,6 +275,7 @@ function paintLocations(){
 
 
 function selectArea(key) {
+  if(departure(key)){area="";room="";selected=[key];zoom=1;following=false;refresh();return;}
   if(!key) {area="";room="";selected=[];zoom=1;following=false;refresh();return;}
   const choices=byArea.get(key)||[];
   const check=choices.find(c=>isVisible(c)&&status(c)!=="done")||choices.find(isVisible)||choices[0];
@@ -266,6 +289,7 @@ function selectRoom(value,ids=[]) {
 }
 function here(repaint=true) {
   const id=String(current.room);
+  if(doc.discover&&roomAreas[id]&&!routes[roomAreas[id]])return;
   if(roomNames[id]===undefined) {
     if(repaint)notify("La salle actuelle n’est pas dans l’atlas.");
     return;
@@ -320,7 +344,8 @@ function paintMap(){
     } else $$(".point,.player",box).forEach(n=>n.remove());
     box.style.width=zoom*100+"%";
     const allowed=new Set(room?local.map(c=>c.id):[...byArea].filter(([k,cs])=>cs.some(isVisible)).map(([k])=>k));
-    for(const [k,[x,y]] of entries(chart.markers)) {
+    for(const [point,[x,y]] of entries(chart.markers)) {
+      const k=!room&&doc.discover?arrived(point):point;
       if(!allowed.has(k))continue;
       const near=grouped.find(g=>Math.abs(x-g.x)<0.024/zoom&&Math.abs(y-g.y)<0.035/zoom);
       if(near)near.ids.push(k);
@@ -328,15 +353,18 @@ function paintMap(){
     }
     for(const {x,y,ids} of grouped){
       const checks=room?local.filter(c=>ids.includes(c.id)):ids.flatMap(k=>byArea.get(k).filter(isVisible));
-      const {state,done,total}=summary(checks),text=room?checks.map(c=>c.label):ids.map(optionName);
+      const {state,done,total}=summary(checks),text=room?checks.map(c=>c.label):ids.map(areaName);
       const b=button("",()=>setPoint(ids),"point "+state+(ids.some(k=>selected.includes(k))?" focused":""));
-      b.title=text.join(" · ")+"  "+done+"/"+total+" · "+colors[state];b.setAttribute("aria-label",b.title);
+      const details=checks.some(c=>c.departure)?"":("  "+done+"/"+total);
+      b.title=text.join(" · ")+details+" · "+colors[state];b.setAttribute("aria-label",b.title);
       b.dataset.count=String(ids.length);b.dataset.status=state;
       if(ids.length>1)b.append(el("span","many",String(ids.length)));
       placeMarker(b,x,y);box.append(b);
     }
     if(room===String(current.room)||!room&&roomAreas[current.room]) {
-      const pos=room?project(chart.camera,current.point)||chart.markers["@entry"]:chart.markers[roomAreas[current.room]];
+      const hereArea=roomAreas[current.room];
+      const pos=room?project(chart.camera,current.point)||chart.markers["@entry"]:
+        chart.markers[doc.discover?routes[hereArea]?.origin:hereArea];
       if(pos) {
         const player=el("i","player");player.title="Position actuelle";
         placeMarker(player,...pos);box.append(player);
@@ -371,11 +399,12 @@ function paintMap(){
     if(selected.length||!chart) {
       for(const k of (selected.length?selected:byArea.keys())){
         const checks=byArea.get(k)?.filter(isVisible);
-        if(checks?.length)groups.append(groupButton(optionName(k),checks,()=>selectArea(k)));
+        if(checks?.length)groups.append(groupButton(areaName(k),checks,()=>selectArea(k)));
+        if(departure(k)&&checks?.length&&selected.includes(k))groups.append(help(needs(checks[0])+" · Destination révélée à l’arrivée."));
       }
     } else {
       for(const {ids} of grouped.filter(x=>x.ids.length>1)) {
-        const places=ids.map(k=>optionName(k));
+        const places=ids.map(areaName);
         const group=groupButton(places[0]+" + "+(places.length-1),ids.flatMap(k=>byArea.get(k).filter(isVisible)),()=>setPoint(ids));
         group.title=places.join(" · ");groups.append(group);
       }
@@ -424,6 +453,7 @@ function resetConnection() {
 function applySnapshot(next,name,stale=false) {
   const switchRoom=current.room!==next.room;
   current=next;live=true;connected=true;source=name+(stale?" · Dernier relevé":"");
+  if(doc.discover)updateRoutes();
   if(following&&switchRoom)here(false);
   refresh();
 }
@@ -434,7 +464,7 @@ function attach(read,name) {
     source=message;$("#status").textContent=message;
   });
 }
-$("#disconnect").onclick=()=>{resetConnection();source="Simulation";current=initial(doc);refresh();};
+$("#disconnect").onclick=()=>{resetConnection();source="Simulation";current=initial(doc);updateRoutes();refresh();};
 $("#load").onclick=()=>modal("Importer",help("Choisis tracker.json et maps.json ensemble ou séparément dans l’archive de ta seed. Les fichiers restent sur cet appareil."),
   actions(button("Piste pour l’interface PS1",()=>$("#skin").click()),button("Choisir les fichiers JSON",()=>$("#source").click(),"primary")));
 $("#skin").onchange=run(async event=>{

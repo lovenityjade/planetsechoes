@@ -16,7 +16,7 @@ typedef struct {u16 name,bit;} Boss;
 typedef struct {u16 name,area,bit,npc,source[3],target[3];} Goal;
 _Static_assert(sizeof(Header)==40 && sizeof(Area)==18 && sizeof(Room)==16 && sizeof(Check)==12,"tracker ABI");
 enum {MAP,ITEMS,HEROES,BOSSES,GOALS,HELP,TABS};
-enum {CLOSED,OPEN,PARTIAL,TRICK,FIGHT,SHOP,DONE,SEEN};
+enum {CLOSED,OPEN,PARTIAL,TRICK,FIGHT,SHOP,DONE,SEEN,UNDISCOVERED};
 typedef struct {
     int tab,row[TABS],depth,zoom,here,loan,filter,detail,delay,px,py;
     u32 current;
@@ -44,7 +44,7 @@ static void sync_items(void){
     S.loan=0;
 }
 static void marker(int x,int y,int state,int selected) {
-    static const u32 rgb[]={0x3533e6,0x41d431,0x1ad9ff,0xf043c0,0x238fff,0xf5aa30,0x777777,0xf1eeee};
+    static const u32 rgb[]={0x3533e6,0x41d431,0x1ad9ff,0xf043c0,0x238fff,0xf5aa30,0x777777,0xf1eeee,0xe5df45};
     int r=selected?4:3;
     rect(x-r+1,y-r+1,r*2-1,r*2-1,rgb[state]);
     rect(x-r,y-r,2*r+1,2*r+1,0);
@@ -68,7 +68,7 @@ static int status(int n){
     if(readflag(c->bit))return DONE;
     if(missing(c->needs,4)>=0)return CLOSED;
     const Area *a=&A[RM[c->room].area];
-    if(missing(a->needs,6)>=0)return a->glitch?TRICK:CLOSED;
+    if(missing(a->needs,6)>=0)return (a->glitch&1)?TRICK:CLOSED;
     if(S.seen[n>>3]&(1<<(n&7)))return SEEN;
     if(c->kind==2||c->kind==8)return FIGHT;
     if(c->kind==4)return SHOP;
@@ -92,8 +92,19 @@ static int aggregate(int start,int count,int *won){
     return open?OPEN:other;
 }
 
+/* In a shuffled race, keep the origin and its access conditions visible.
+   Never reveal the remote name, check count or entrance by color alone. */
+static int unknown(const Area *a){
+    int entry=a->glitch>>1;
+    return entry&&!readflag((0xca4+150)*8+entry-1);
+}
+static int area_status(const Area *a){
+    if(!unknown(a))return aggregate(a->first,a->nc,0);
+    if(missing(a->needs,6)>=0)return (a->glitch&1)?TRICK:CLOSED;
+    return UNDISCOVERED;
+}
 static const char *description(int status){
-    static const char *const names[]={"Locked","Accessible","Some accessible","Glitch","Combat","Purchase","Complete","Seen"};
+    static const char *const names[]={"Locked","Accessible","Some accessible","Glitch","Combat","Purchase","Complete","Seen","Unexplored"};
     return names[status];
 }
 static int active_room(void){
@@ -179,14 +190,14 @@ static void chart(void) {
         rect(hx-2,hy-2,5,5,0xff8011);
         rect(hx-3,hy-3,7,7,0);
     }
-    if(!here||has)marker(localx(x,u,w),localy(y,v,h),!S.depth?aggregate(a->first,a->nc,0):valid?status(selected):SEEN,1);
+    if(!here||has)marker(localx(x,u,w),localy(y,v,h),!S.depth?area_status(a):valid?status(selected):SEEN,1);
     int k=S.depth?r->nc:H.na;
     for(int i=0;i<k;i++){
         int xx,yy,state;
         if(!S.depth){
             const Area *t=&A[i];
             xx=t->x; yy=t->y;
-            state=aggregate(t->first,t->nc,0);
+            state=area_status(t);
             if(state==DONE&&!t->nc)continue;
         } else {
             const Check *c=&C[r->first+i];
@@ -205,20 +216,22 @@ static void map_screen(void) {
     int n=menu_size(),row=S.depth==0?ROW:S.depth==1?S.detail:S.filter;
     int first=row/8*8,done=0;
     int start=S.depth?r->first:a->first,count=S.depth?r->nc:a->nc;
-    int state=aggregate(start,count,&done),lock=missing(a->needs,6);
+    int hidden=!S.depth&&unknown(a);
+    int state=hidden?area_status(a):aggregate(start,count,&done),lock=missing(a->needs,6);
     if(S.depth>=2&&count){
         state=status(start+S.filter);
         int need=missing(C[start+S.filter].needs,4);
         if(need>=0)lock=need;
     }
     chart();
-    fit(10,30,137,S.depth?r->name:a->name,CYAN);
-    digits(148,30,done,count,WHITE);
-    if(!count)text(10,165,"No checks",GREY);
+    fit(10,30,137,S.depth?r->name:hidden?a->origin:a->name,CYAN);
+    if(hidden)text(148,30,"???",WHITE);
+    else digits(148,30,done,count,WHITE);
+    if(!hidden&&!count)text(10,165,"No checks",GREY);
     else if(lock>=0&&state==CLOSED) {
         text(10,165,"Need",RED);
         fit(55,165,113,T[lock].name,WHITE);
-    } else if(!S.depth&&a->name!=a->origin){
+    } else if(!hidden&&!S.depth&&a->name!=a->origin){
         text(10,165,"Via",YELLOW);
         fit(39,165,126,a->origin,WHITE);
     } else text(10,165,description(state),state==CLOSED?RED:state==DONE?GREY:WHITE);
@@ -229,7 +242,7 @@ static void map_screen(void) {
     for(int i=first;i<first+8&&i<n;i++) {
         int state;u16 name;
         if(!S.depth){
-            state=aggregate(A[i].first,A[i].nc,0);name=A[i].name;
+            state=area_status(A+i);name=unknown(A+i)?A[i].origin:A[i].name;
         }else if(S.depth==1){
             const Room *t=&RM[a->room+i];
             state=aggregate(t->first,t->nc,0); name=t->name;
@@ -306,7 +319,10 @@ static void help(void){
         marker(x+4,y+7,i,0);
         text(x+16,y,description(i),WHITE);
     }
-    text(12,136,"Purple items are simulated. Exit to reset.",WHITE);
+    if(H.mode&16){
+        marker(16,143,UNDISCOVERED,0);
+        text(28,136,"Visit a route to reveal its destination.",WHITE);
+    }else text(12,136,"Purple items are simulated. Exit to reset.",WHITE);
     text(12,155,"Only a report to the contact counts.",WHITE);
     text(14,190,H.mode&32?"Glitch":"Glitchless",CYAN);
     label(178,190,H.seal,WHITE);
@@ -385,7 +401,7 @@ static int input(int key,int arrows){
                 S.detail=0;
             }
             S.filter=0;
-            if(key&CIRCLE)S.depth++;
+            if((key&CIRCLE)&&(S.depth||!unknown(A+ROW)))S.depth++;
         }
     } else {
         ROW=cycle(ROW+delta,size);

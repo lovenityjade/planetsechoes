@@ -247,8 +247,9 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     if not route.shortcut:actions.gate(s,route.needs,"home")
     with s.test(st.VISITED[key],False):
         s.emit(bit(*st.VISITED[key]),st.plus("visits"))
+        if p.race_routes:s.emit(setb(*st.arrival(key),list(AREAS).index(route.origin)+1))
         if a.group=="North":s.emit(st.plus("northern"))
-        if p.o["entrances"]!="Vanilla":s.message(actions.heading(a.name)+"\nRoute from "+AREAS[route.origin].name)
+        if p.o["entrances"]!="Vanilla" or p.race_routes:s.message(actions.heading(a.name)+"\nRoute from "+AREAS[route.origin].name)
     for i in slots:
         c=p.checks[i]
         if c.kind=="game":

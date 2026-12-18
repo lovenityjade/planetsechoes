@@ -1,6 +1,6 @@
 """Offline, read-only Planet's Echoes companion.
 
-Only expose the packaged, static UI and the last complete PE2 frame. The file
+Only expose the packaged, static UI and the last complete tracker frame. The file
 chosen at launch is never addressable via HTTP. No emulator control port.
 """
 import argparse
@@ -14,18 +14,19 @@ import time
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT.parent / "web"
 PORT = 17877
-FRAME = re.compile(rb"PE2\|([A-F0-9]{390})\|([A-F0-9]{4})")
+FRAME = re.compile(rb"PE([23])\|([A-F0-9]{390}(?:[A-F0-9]{42})?)\|([A-F0-9]{4})")
 ASSETS = {"tracker.html","tracker.js","tracker.css","site.css","site.js","catalog.js","disc.js",
-          "seed.js","trace.js","score.js","mixer.js","assets/planets-echoes.png","assets/fonts/ChakraPetch-SemiBold.ttf",
+          "seed.js","progression.js","trace.js","score.js","mixer.js","assets/planets-echoes.png","assets/fonts/ChakraPetch-SemiBold.ttf",
           "assets/fonts/BarlowSemiCondensed-Medium.ttf","index.html","app.js","music.js","settings.js"}
 
 def decode(raw):
     match = FRAME.fullmatch(raw)
     if not match:raise ValueError("Bad frame")
-    payload = bytes.fromhex(match[1].decode("ascii"))
+    payload = bytes.fromhex(match[2].decode("ascii"))
+    if len(payload)!=(216 if match[1]==b"3" else 195):raise ValueError("Bad frame length")
     checksum = 0
     for n in payload:checksum = (checksum * 33 + n) & 65535
-    if checksum != int(match[2],16) or payload[123:125] != b"PE":
+    if checksum != int(match[3],16) or payload[123:125] != b"PE":
         raise ValueError("Checksum or version mismatch")
     return payload
 

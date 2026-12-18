@@ -175,7 +175,11 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
     for area,r in plan.routes.items():
         x,y=positions[ANCHORS[r.origin]]
         anchors[area]=(x/wm.width,y/wm.height)
-    if plan.o["map_tracker"]:add("world",wm,anchors)
+    if plan.o["map_tracker"]:
+        add("world",wm,anchors)
+        if export and plan.race_routes:
+            points=catalog["maps"]["world"]["markers"]
+            catalog["maps"]["world"]["markers"]={r.origin:points[k] for k,r in plan.routes.items()}
     byroom=defaultdict(list)
     for c in plan.checks:
         if not c.hidden:byroom[c.room].append(c.id)

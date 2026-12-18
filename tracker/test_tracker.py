@@ -1,8 +1,15 @@
-import unittest, tempfile, ctypes, time
+import unittest, tempfile, ctypes, time, re
 from pathlib import Path
 import bridge as b
 
 class TestTracker(unittest.TestCase):
+    def test_companion_module_dependencies_are_all_served(self):
+        for asset in b.ASSETS:
+            if not asset.endswith(".js"):continue
+            script=(b.WEB/asset).read_text()
+            for path in re.findall(r'(?:from\s+|import\()\s*["\']\./([\w.-]+\.js)["\']',script):
+                self.assertIn(path,b.ASSETS,asset)
+
     def test_reader(self):
         lib=ctypes.CDLL('liblua-5.4.so')
         lib.luaL_newstate.restype=ctypes.c_void_p

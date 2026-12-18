@@ -62,8 +62,10 @@ def index(p,charts):
         r0=len(rooms)//16
         x,y=positions.get(k,(80,56))
         for room,desc in a.rooms:add_room(room,desc,ai)
+        access=int(r.shortcut)
+        if p.race_routes:access|=(1+list(AREAS).index(k))<<1
         areas.extend(struct.pack("<HH4BHBB6s",name(a.name),name(AREAS[r.origin].name),x,y,r0,len(a.rooms),
-                                 n0,len(checks)//12-n0,int(r.shortcut),needs(r.needs,6)))
+                                 n0,len(checks)//12-n0,access,needs(r.needs,6)))
     for i,desc in [(72,"Highwind"),(74,"Crew quarters")]:add_room(i,desc,255)
     for k in tokens:
         icon=HEROES.index(k) if k in HEROES else 255

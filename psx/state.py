@@ -41,6 +41,21 @@ RECIPIENT=237
 GAME_OVER=238
 REFORM=239
 def invoke(op):return setb(3,COMMAND,op)+b"\x5f"
+
+# Race discovery stores one origin per visited destination. The first 21
+# bytes replace Great Glacier story fields. The remainder use the tail
+# after 352 location bits. Leave chocobos, Fort Condor and shop stock alone.
+RACE_LOG=94
+def arrival(area):
+    i=list(AREAS).index(area)
+    if i>=41:raise ValueError("Race route log is full")
+    return (13,8+i) if i<21 else (11,236+i-21)
+
+def race_start(plan):
+    if not plan.race_routes:return b""
+    if len(plan.checks)>352:raise ValueError("Race locations overlap route log")
+    # Bank 11 already cleared by clear().
+    return setb(3,RACE_LOG,1)+b"".join(setb(13,i,0) for i in range(8,29))
 # Virtual changes for tracker planning. Actual key and recruit masks never change.
 SIMULATED={name:flag(216,i) for i,name in enumerate(OWN)}
 def done(n):
@@ -76,7 +91,7 @@ def abi(plan):
     def group(flags):return {str(k):single(v) for k,v in flags.items()}
     return dict(base=SAVE,seal=offset(3,SEAL),
         counters={k:offset(4,v) for k,v in COUNTS.items()},flags=group(OPTION),
-        approved=group(VALIDATED),areas=group({k:VISITED[k] for k in plan.routes}),
+        approved=group(VALIDATED),areas=group({k:VISITED[k] for k in AREAS if k in plan.routes}),
         items=group({k:OWN[k] for k in items+crew}),
         bosses=group({i:BOSSES_WON[i] for i in bosses}),
         locations={c.id:single(done(i)) for i,c in enumerate(plan.checks) if not c.hidden})

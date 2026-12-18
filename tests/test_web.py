@@ -359,3 +359,51 @@ def test_public_route_verification_without_a_server(tab):
             assert outcome.startswith("!") and "race leak" not in outcome,(seed,opts,outcome)
         else:assert plan.seal==outcome,(seed,opts,outcome)
     assert any(x.startswith("!") for x in preview) and any(not x.startswith("!") for x in preview)
+
+@browser
+def test_race_map_reveals_only_seen_routes_and_hides_guest(tab):
+    from psx.state import abi,arrival,offset
+    from engine.data import AREAS
+    from tracker.bridge import decode
+    p,url=tab
+    plan=generate("Race",dict(race=True,entrances="Decoupled",sephiroth=True,
+        plando={"entrances":{"kalm":"rocket","farm":"nibel"}}))
+    m=plan.manifest()|{"abi":abi(plan)}
+    def frame(areas,team,extended=True):
+        buf=bytearray(4096)
+        buf[0x4f8:0x4fb]=bytes(team)
+        buf[0xd74:0xd7a]=b"PE"+bytes.fromhex(plan.seal)
+        for k in areas:
+            b,mask=m["abi"]["areas"][k]
+            buf[b]|=1<<mask
+            buf[offset(*arrival(k))]=list(AREAS).index(plan.routes[k].origin)+1
+        ranges=[(0x4f8,3),(0xbe4,8),(0xd04,118),(0xe64,64),(0xd8c,2)]
+        if extended:ranges.append((0xeac,21))
+        data=b"".join(buf[a:a+l] for a,l in ranges)
+        crc=0
+        for v in data:crc=(crc*33+v)&65535
+        line=f"PE{3 if extended else 2}|{data.hex().upper()}|{crc:04X}"
+        assert decode(line.encode())==data
+        return line
+    def attach(content):
+        p.set_input_files("#static-log",{"name":"tty.log","mimeType":"text/plain","buffer":content.encode()})
+    p.goto(url+"tracker.html")
+    p.locator(".group-btn").first.wait_for()
+    p.set_input_files("#source",{"name":"tracker.json","mimeType":"application/json","buffer":json.dumps(m).encode()})
+    p.locator("#id").get_by_text(plan.seal).wait_for()
+    assert p.locator("#locations [data-area^='?']").count()==41
+    assert p.locator("#locations [data-area='rocket']").count()==0
+    p.locator("[data-area='?kalm']").click()
+    assert "0/7" not in p.locator("#locations").inner_text()
+    attach(frame(["rocket"],[10,0,7]))
+    p.locator("#locations [data-area='rocket']").wait_for()
+    assert p.locator("#locations [data-area^='?']").count()==40
+    assert p.locator("#team").inner_text()=="Cloud • Vincent"
+    p.locator("[data-area='rocket']").click()
+    assert "Entrée · Kalm" in p.locator("#locations").inner_text()
+    attach(frame(AREAS,[10,255,255]))
+    p.locator("#locations [data-area='nibel']").wait_for()
+    assert p.locator("#team").inner_text()==""
+    assert p.locator("#locations [data-area^='?']").count()==0
+    p.locator("#disconnect").click()
+    assert p.locator("#locations [data-area^='?']").count()==41
