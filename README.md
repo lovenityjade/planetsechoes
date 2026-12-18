@@ -22,6 +22,8 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 **Console play.** TheLovenityJade confirmed the game runs on her PS3 and PS Vita. PS1 and PS2 hardware tests are still pending. The in-game tracker works offline.
 
+**In development — [offline disc construction](docs/offline-patch.md).** A private prototype generates a small recipe from the seed settings and builds the disc locally. The public generator still requires uploads.
+
 1. [Generate a disc](https://planetsechoes.com/?lang=en) or [open the French version](https://planetsechoes.com/?lang=fr). Pick a difficulty and duration, customise your objectives or import tournament rules.
 2. Choose **Generate disc**, read the terms and select your three original US PS1 BIN files in any order. Your browser loads the PS1 menu graphics and music locally. **Upload and generate** starts the transfer to the server.
 3. Save the private link. If interrupted, open it within one hour of the last successful upload and reselect any missing tracks. The running bird and progress bar follow the upload, build, verification and packaging stages.

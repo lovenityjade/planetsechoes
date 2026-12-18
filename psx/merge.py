@@ -2,8 +2,10 @@
 from contextlib import ExitStack
 from pathlib import Path
 import struct
+import hashlib
+import zlib
 import numpy as np
-from .disc import BLOCK, RAW, LIMIT, Disc, fix, new_sector, sha
+from .disc import BLOCK, RAW, LIMIT, Disc, fix, new_sector
 from .audit import SIZES
 
 DIGESTS=(
@@ -21,6 +23,17 @@ CLIPS={
 RECYCLE=[(129516,136664,['WEAPON0','WEAPON4']), (149654,156314,['WEAPON1','HWINDJET'])]
 MOVIE_TABLE='MINT/MOVIE_ID.BIN'
 
+CRC32=(0x1459cbef,0xa997a8cc,0x1c27b277)
+
+def checksums(source):
+    """Read each byte once for both checksums, including XA headers and parity."""
+    digest=hashlib.sha256()
+    crc=0
+    while block:=source.read(1024*1024):
+        crc=zlib.crc32(block,crc)
+        digest.update(block)
+    return crc,digest.hexdigest()
+
 def identify_inputs(paths):
     result={}
     for p in paths:
@@ -28,7 +41,9 @@ def identify_inputs(paths):
         if size not in SIZES:raise ValueError('Use original NTSC-U MODE2/2352 tracks')
         n=SIZES.index(size)
         if n in result:raise ValueError('Duplicate disc')
-        if sha(p)!=DIGESTS[n]:raise ValueError(f'Disc {n+1} integrity mismatch')
+        with Path(p).open("rb") as source:
+            if checksums(source)!=(CRC32[n],DIGESTS[n]):
+                raise ValueError(f'Disc {n+1} integrity mismatch')
         result[n]=p
     if len(result)!=3:raise ValueError('Three distinct discs required')
     return [result[i] for i in range(3)]

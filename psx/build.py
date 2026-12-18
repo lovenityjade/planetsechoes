@@ -75,6 +75,10 @@ def package(directory,output,progress=lambda stage,n:None):
 def build(paths,out,seed,settings,progress=lambda stage,n:None,*,debug_navigation=False):
     """Public Python entry point. The original tracks are always opened read-only."""
     p=generate(seed,settings)
+    return _build_plan(paths,out,p,settings,progress,debug_navigation=debug_navigation)
+
+def _build_plan(paths,out,p,settings,progress,*,debug_navigation=False):
+    """Shared writer for locally generated plans and verified offline recipes."""
     out=Path(out)
     out.mkdir(mode=0o700,parents=True,exist_ok=False)
     def save(filename,obj):
@@ -98,7 +102,7 @@ def build(paths,out,seed,settings,progress=lambda stage,n:None,*,debug_navigatio
         make_cue(target)
         save("disc.json",report)
         save("tracker.json",p.manifest()|{"abi":state.abi(p)})
-        if not p.o["race"]:save("seed.json",envelope(seed,settings))
+        if not p.o["race"]:save("seed.json",envelope(p.seed,settings))
         if log:=p.spoiler():
             from engine.walkthrough import texts
             save("spoiler.json",log)

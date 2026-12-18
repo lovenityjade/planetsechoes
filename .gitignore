@@ -64,6 +64,7 @@ spoiler.json
 *.zip.part
 *.raw
 *.iso.part
+*.pepatch
 *.m3u
 *.psf
 *.minipsf
