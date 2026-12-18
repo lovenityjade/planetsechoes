@@ -137,6 +137,7 @@ def test_autosave_and_rescue_guide(tab):
     assert "Triangle → Echoes → Rescue" in article and "carte 1, fichier 15" in article
     assert "Carré → Crew quarters" not in article
     assert "Exploration → Donjons" in article and "Decoupled" in article
+    assert "Requires Highwind" in article and "quatrième véhicule" in article
     assert "Se repérer à bord" in article and "Triangle → Echoes → Map" in article
 
 @browser
@@ -629,6 +630,7 @@ def test_public_alpha_and_language(tab):
     guide=p.locator("#guide").inner_text()
     assert "If you get stuck" in guide and "Exploration → Dungeons" in guide
     assert "Finding your way aboard" in guide and "Decoupled" in guide
+    assert "Requires Highwind" in guide and "fourth vehicle" in guide
     p.goto(url+"tracker.html")
     p.locator("html[lang=en] #token-tabs button").first.wait_for()
     assert not p.locator("#alpha").is_visible()
