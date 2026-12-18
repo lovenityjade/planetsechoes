@@ -62,6 +62,8 @@ The PPU builds map images, battle portraits and the title from verified player t
 
 On 2026-12-18 the editing probe in RPCS3 matched the browser reference BIN and CUE byte for byte. FDF8DACF contained 357566 sectors with BIN SHA-256 `0eb5da5df229900e125c039b690588ba71af48b2269fd647200fc36fca5debb5`. The base merge and editing were separate runs. This does not establish controller, installation or gameplay compatibility.
 
+The online race probe under RPCS3 on the same day sent a 603-byte PE2 configuration and received the expected 186-byte receipt over HTTPS. It verified three local originals, merged them, applied the seed, verified sectors and published the BIN and CUE in PSXISO. Both compared equal with the browser-matched Linux build. The temporary stage directory was gone after completion. Seal `8E6A9DD5` had 357595 sectors and SHA-256 `91bdb6d44ceaeb29e214cba94af8e1574431fbccf49899172fdc9debf24d4c06`. This was a synthetic public test configuration with Race Mode, Final Showdown, Zack's prayer and randomized palettes. The probe loaded the settings from a test file. No personal tournament was used.
+
 ## Legacy private alpha 01 · PECH00001
 
 This prototype tests the last step of local disc construction. A private build host creates a compressed delta from an existing verified seed disc and three user-provided originals. The native PS3 application reads those same original tracks, applies the delta and verifies the resulting BIN on disk. It has no network client, settings editor or support for the public service’s small procedural recipes. Keep the delta private because it can include game data. Never commit or distribute test media.
