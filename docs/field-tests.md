@@ -34,6 +34,17 @@ The first command builds and plays all twenty examples, one disc at a time, begi
 
 The runner checks the configuration, sector count, CUE and SHA-256 of the track before booting. It prints a JSON result for each case. A pass requires a clean exit, one fresh start, the right seal, distinct pickups and NPC approvals, a verified credits result with matching counters and the return to the bridge. Read the training count along with the timer. The controller uses normal crew practice and may lose battles. The runner keeps testing the other cases after a failure and exits with a failure status if any case failed.
 
+## Starting away from the Highwind
+
+```sh
+python -u tests/landings.py origins
+python -u tests/landings.py selected kalm random-original random-compact
+```
+
+The full batch starts New Game in each of the 41 regions using the same settings as `psx.qualify --landings`. Each fixed case includes the keys needed for its starting area. Two additional cases randomize the leader and starting region with Decoupled entrances, once in each layout. The second command limits the batch to three cases. Use an unused profile prefix and optionally supply `--seed`.
+
+The controller verifies the starting room and party, walks out to the world map, boards the Highwind, talks to the pilot and flies back. After entering the original room again it uses Rescue. The same party must reach the bridge with one region visited, zero checks and zero objective approvals. The test builds and removes one temporary disc at a time under `.tmp`. Compare the printed SHA-256 values with the corresponding disc qualification run. Logs and isolated profiles with captures remain available for inspection.
+
 ## Dungeon traversal
 
 Build an Original layout with all region keys in the initial inventory, then run the pad survey. The `00` preset has locked doors for the refusal test.
