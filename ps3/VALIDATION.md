@@ -155,6 +155,22 @@ The 04l RPCS3 build compared byte for byte with the PC output. The 357593-sector
 - BIN SHA-256 `bb68ee6d0dab0c8e9b2d009002be9b7de88ced54249ddf2d9b19f55adc9cf43b`
 - CUE SHA-256 `7d39cdd464853473e2a971c497669961f0c525beceb9768b49a4bfdb3aa573b4`
 
+### Final Showdown, cold boot and Rescue · 901C09BB
+
+PCSX-ReARMed played the byte-identical PC reference using the controller route below. The game started with Cloud alone at level 9. The driver gathered recruits and gear, fought 256 practice battles, and trained Cloud to 95. This is a completion check, with no inference about normal balance or the probability of prayers. These practice battles used formations 417, 610 and 810. They did not repeat Grunt (310).
+
+The expedition chief accepted Heart in room 767 at frame 1211373. The party bytes changed from 00 01 03 (Cloud, Barret, Aerith) to 00 FF FF in battle. The capture shows Cloud alone and Knights of Round selected. After the credits, the original three returned to the Highwind at frame 1225247 with 19/270 checks, 7.04%, one report and 5:38:42 of game time. Peak temperature for the run was 80.75 °C.
+
+A fresh PCSX-ReARMed process booted the RPCS3-generated CUE and BIN using the previous raw 128 KiB card and Continue. The profile used the reference seed.json and disc.json for validation. All completion fields and counters agreed except the emulator frame number, which restarted on boot. A separate new game on the RPCS3 output collected two rewards in Kalm, cancelled Rescue, then accepted it. Another cold boot retained the party, items, gear, stats, gil and both check bits. Revisiting rooms 328 and 330 did not grant the rewards again.
+
+```sh
+python tests/traverse.py "$REFERENCE" pe04l-duel --witness --train 95 --summon
+python tests/traverse.py "$RPC_OUTPUT" pe04l-resume --witness --card .tmp/retro/pe04l-duel/save/card.mcd
+python tests/reboot.py "$RPC_OUTPUT" pe04l-rescue --recover kalm.ground.328 kalm.chest.330
+```
+
+The physical console still showed the frozen transition at 15:59 EST. No reset was issued. The 04l package has only been installed in RPCS3.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
