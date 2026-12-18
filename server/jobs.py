@@ -8,6 +8,8 @@ from psx.merge import SIZES,DIGESTS
 ROOT=Path(__file__).resolve().parents[1]
 DOWNLOAD_SECONDS=24*60*60
 IDLE_SECONDS=60*60
+CHUNK_BYTES=8*1024**2
+PART=re.compile(r"bytes ([0-9]{1,10})-([0-9]{1,10})/([0-9]{1,10})")
 AUTH=re.compile(r"Bearer ([a-zA-Z0-9_-]{43})")
 HASH=re.compile(r"[0-9a-f]{64}")
 DEFAULT_MEDIA=tuple(zip(SIZES,DIGESTS,strict=True))
@@ -33,6 +35,9 @@ class Job:
     progress:int=0
     phase:str="waiting"
     report:dict=field(default_factory=dict)
+    offsets:dict=field(default_factory=dict)
+    digests:dict=field(default_factory=dict)
+    owner:str|None=None
     writers:dict=field(default_factory=dict)
     readers:set=field(default_factory=set)
     runner:asyncio.Task|None=None
@@ -41,14 +46,15 @@ class Job:
     def view(self):
         return {"phase":self.phase,"stage":self.stage,"progress":self.progress,
                 "received":sorted(self.received),"expires":int(self.expires),
-                "hash":self.seed_hash,"report":self.report}
+                "offsets":dict(self.offsets),"hash":self.seed_hash,"report":self.report}
 
     def persist(self):
         if not self.closed:private_write(self.path/"job.json",self.view())
 
 async def worker(job):
-    env=os.environ|{"PYTHONDONTWRITEBYTECODE":"1","TMPDIR":str(ROOT/".tmp"),
-                   "XDG_CACHE_HOME":str(ROOT/".tmp/cache")}
+    env=os.environ|{"PYTHONDONTWRITEBYTECODE":"1"}
+    env.setdefault("TMPDIR",str(ROOT/".tmp"))
+    env.setdefault("XDG_CACHE_HOME",str(ROOT/".tmp/cache"))
     proc=await asyncio.create_subprocess_exec(sys.executable,"-m","server.worker",str(job.path),
         stdout=asyncio.subprocess.PIPE,cwd=ROOT,env=env)
     report=None
@@ -70,7 +76,8 @@ async def worker(job):
                 await proc.wait()
 
 class Registry:
-    def __init__(self,base,*,media=DEFAULT_MEDIA,generate=worker,clock=time.time,max_jobs=4,cleanup_interval=15):
+    def __init__(self,base,*,media=DEFAULT_MEDIA,generate=worker,clock=time.time,max_jobs=4,
+                 cleanup_interval=15,max_active=None,chunk_size=CHUNK_BYTES,chunk_hashes=None):
         self.base=Path(base).resolve()
         if self.base==ROOT or self.base.is_relative_to(ROOT/"web"):
             raise ValueError("Use a directory outside the public site")
@@ -81,6 +88,14 @@ class Registry:
         self.media=media
         self.jobs={}
         self.capacity=max_jobs
+        self.active_limit=max_active or max_jobs
+        self.chunk_size=chunk_size
+        self.chunk_hashes=chunk_hashes
+        if chunk_hashes is not None:
+            for (size,_),parts in zip(media,chunk_hashes,strict=True):
+                if (len(parts)!=(size+chunk_size-1)//chunk_size
+                    or not all(HASH.fullmatch(x) for x in parts)):
+                    raise ValueError("Invalid disc verification manifest")
         self.interval=cleanup_interval
         self.slots=asyncio.Semaphore(1)
 
@@ -149,17 +164,22 @@ class Registry:
         if not job:raise JobError(404,"Ce lien privé est inconnu, supprimé ou expiré.")
         return job
 
-    async def create(self,config,seed_hash):
+    async def create(self,config,seed_hash,owner=None):
         await self.collect()
-        if len(self.jobs)>=self.capacity:raise JobError(503,"Toutes les places sont occupées. Réessaie plus tard.")
+        active=[j for j in self.jobs.values() if j.phase in ("waiting","building")]
+        if owner and sum(j.owner==owner for j in active)>=2:
+            raise JobError(429,"Deux transferts en cours. Termine ou supprime une partie avant de continuer.")
+        if len(self.jobs)>=self.capacity or len(active)>=self.active_limit:
+            raise JobError(503,"Toutes les places sont occupées. Réessaie plus tard.")
         needed=sum(v[0] for v in self.media)+2*900*1024**2
-        if shutil.disk_usage(self.base).free<needed:raise JobError(507,"Espace insuffisant pour une nouvelle partie.")
+        if shutil.disk_usage(self.base).free<needed*(1+len(active)):
+            raise JobError(507,"Espace insuffisant pour une nouvelle partie.")
         token=secrets.token_urlsafe(32)
         key=hashlib.sha256(token.encode("ascii")).hexdigest()
         path=self.base/key
         path.mkdir(mode=0o700)
         try:
-            job=Job(path,self.clock()+IDLE_SECONDS,seed_hash)
+            job=Job(path,self.clock()+IDLE_SECONDS,seed_hash,owner=owner)
             (path/"discs").mkdir(mode=0o700)
             private_write(path/"config.json",config)
             job.persist()
@@ -169,32 +189,67 @@ class Registry:
             shutil.rmtree(path)
             raise
 
-    async def upload(self,job,n,length,source):
+    async def upload(self,job,n,length,source,content_range=None):
         if n not in (1,2,3):raise JobError(400,"Numéro de disque invalide.")
         if job.phase!="waiting" or n in job.received or n in job.writers:
             raise JobError(409,"Ce disque a déjà été reçu ou est en cours de transfert.")
         expected,checksum=self.media[n-1]
-        if length!=str(expected):raise JobError(422,f"Taille incorrecte pour le disque {n} US MODE2/2352.")
+        offset=job.offsets.get(n,0)
+        # Only accept contiguous, aligned chunks. Acknowledgements always point
+        # at the next byte, even when a response was lost after the write.
+        if content_range is not None:
+            span=PART.fullmatch(content_range)
+            if not span or int(span[3])!=expected:
+                raise JobError(422,"Plage de transfert invalide.")
+            if int(span[1])!=offset:
+                raise JobError(409,"Vérifie la position du transfert.")
+            required=min(self.chunk_size,expected-offset)
+            if int(span[2])!=offset+required-1:
+                raise JobError(422,"Plage de transfert invalide.")
+        elif offset or self.chunk_hashes is not None:
+            raise JobError(422,"Plage de transfert invalide.")
+        else:
+            # Legacy whole-track clients are supported on loopback only.
+            required=expected
+        if length!=str(required):raise JobError(422,f"Taille incorrecte pour le disque {n} US MODE2/2352.")
         path=job.path/"discs"/f"{n}.bin"
         total=0
-        digest=hashlib.sha256()
+        digest=job.digests[n].copy() if offset else hashlib.sha256()
+        chunk=hashlib.sha256()
+        committed=False
         try:
-            with path.open("xb") as stream:
+            with path.open("r+b" if offset else "xb") as stream:
                 job.writers[n]=stream
+                stream.seek(offset)
                 async for block in source:
                     if job.closed:raise JobError(410,"Génération supprimée.")
                     total+=len(block)
-                    if total>expected:raise JobError(413,"Taille excessive.")
-                    job.expires=self.clock()+IDLE_SECONDS
+                    if total>required:raise JobError(413,"Taille excessive.")
+                    if block:job.expires=self.clock()+IDLE_SECONDS
                     stream.write(block)
                     digest.update(block)
-            if total!=expected or digest.hexdigest()!=checksum:
+                    if self.chunk_hashes is not None:chunk.update(block)
+                if job.closed:raise JobError(410,"Génération supprimée.")
+            if total!=required:raise JobError(422,"Plage de transfert invalide.")
+            if self.chunk_hashes is not None and chunk.hexdigest()!=self.chunk_hashes[n-1][offset//self.chunk_size]:
                 raise JobError(422,f"Le disque {n} ne correspond pas à la révision US attendue.")
-            job.received.add(n)
-            job.persist()
+            if offset+total==expected:
+                if digest.hexdigest()!=checksum:
+                    job.offsets.pop(n,None)
+                    job.digests.pop(n,None)
+                    offset=0
+                    raise JobError(422,f"Le disque {n} ne correspond pas à la révision US attendue.")
+                job.received.add(n)
+                job.digests.pop(n,None)
+            else:
+                job.digests[n]=digest
+            job.offsets[n]=offset+total
+            committed=True
         finally:
             job.writers.pop(n,None)
-            if n not in job.received:path.unlink(missing_ok=True)
+            if not committed and not job.closed:
+                if offset:os.truncate(path,offset)
+                else:path.unlink(missing_ok=True)
 
     def queue(self,job):
         if job.phase!="waiting" or job.received!={1,2,3} or job.writers:
@@ -216,6 +271,8 @@ class Registry:
                     if item.is_dir():shutil.rmtree(item)
                     else:item.unlink()
             job.report=report
+            job.owner=None
+            job.offsets.clear()
             job.expires=self.clock()+DOWNLOAD_SECONDS
             job.phase="ready"
             job.stage="complete"

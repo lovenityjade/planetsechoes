@@ -1,0 +1,44 @@
+[Unit]
+Description=Planet’s Echoes private PS1 generator
+After=local-fs.target network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/srv/ff7pe/generator
+DynamicUser=yes
+StateDirectory=ff7pe
+StateDirectoryMode=0700
+UMask=0077
+Environment=PYTHONPATH=/srv/ff7pe/generator/.tmp/deps
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=/usr/bin/python3 -sB -m server --public --port 17879
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=30
+LimitCORE=0
+MemoryMax=4G
+CPUQuota=350%
+TasksMax=96
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

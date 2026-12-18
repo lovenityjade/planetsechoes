@@ -1,4 +1,13 @@
 redir /ff7pe /ff7pe/ 308
+handle /ff7pe/api/v2/* {
+    request_body {
+        max_size 9MB
+    }
+    reverse_proxy 127.0.0.1:17879 {
+        header_up X-PE-Peer {remote_host}
+        header_up -Cookie
+    }
+}
 handle_path /ff7pe/* {
     @not_readonly not method GET HEAD
     respond @not_readonly 405

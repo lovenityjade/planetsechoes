@@ -23,11 +23,14 @@ def run(folder:Path):
     try:
         report=build(sources,output,seed,options,progress)
     finally:
+        progress("erase",.95)
         shutil.rmtree(originals)
+    progress("erased",.95)
     package(output,package_tmp,progress)
     os.replace(package_tmp,folder/"download.zip")
     shutil.rmtree(output)
-    print(canonical({"stage":"complete","progress":100,"report":report}),flush=True)
+    summary={key:report[key] for key in ("hash","sha256","sectors","checks","version")}
+    print(canonical({"stage":"complete","progress":100,"report":summary}),flush=True)
 
 if __name__=="__main__":
     os.umask(0o077)

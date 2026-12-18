@@ -1,4 +1,4 @@
-"""Local HTTP service. Only the allowlisted web interface is public.
+"""Private generator, optionally exposed through the two HTTPS frontends.
 
 Jobs use independent, high entropy bearer capabilities. Input bytes are streamed
 directly to a private directory. Nothing from the job store is mounted as static
@@ -19,6 +19,7 @@ from engine.settings import Invalid, envelope, flags, parse_flags, parse_envelop
 from engine.plan import generate
 from psx.state import abi
 from .jobs import DOWNLOAD_SECONDS, IDLE_SECONDS, ROOT, JobError, Registry
+from .public import Admission, HOSTS
 
 WEB = ROOT / "web"
 PREFIX = "/ff7pe"
@@ -75,8 +76,10 @@ def prepare(payload):
     plan = generate(seed, config["settings"])
     return config, plan
 
-def create_app(base=ROOT / ".tmp/private/jobs", **options):
+def create_app(base=ROOT / ".tmp/private/jobs", *, public=False, **options):
     registry = Registry(base, **options)
+    admission = Admission()
+    preparations = asyncio.Semaphore(4)
     @asynccontextmanager
     async def lifespan(app):
         await registry.start()
@@ -85,19 +88,25 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
         finally:
             await registry.finish()
 
-    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.state.registry = registry
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOSTS if public else ["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
     async def private_headers(request, call_next):
         origin = request.headers.get("origin")
-        if (origin and origin != f"{request.url.scheme}://{request.headers.get('host')}"
-            or request.headers.get("sec-fetch-site") == "cross-site" and request.method not in ("GET", "HEAD")):
-            return JSONResponse({"error": "Origine refusée."}, status_code=403)
-        response = await call_next(request)
+        expected = f"{'https' if public else request.url.scheme}://{request.headers.get('host')}"
+        writing = request.method not in ("GET", "HEAD")
+        if ((origin or (public and writing)) and origin != expected
+            or request.headers.get("sec-fetch-site") == "cross-site" and writing):
+            response = JSONResponse({"error": "Origine refusée."}, status_code=403)
+        elif public and (request.url.query or not request.url.path.startswith(API + "/")):
+            response = JSONResponse({"error": "Page inconnue."}, status_code=404)
+        else:
+            response = await call_next(request)
         response.headers.update({
-            "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+            "Cache-Control": "private, no-store, no-transform" if public else "no-store",
+            "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff", "Content-Security-Policy": CSP,
             "X-Frame-Options": "DENY", "Cross-Origin-Resource-Policy": "same-origin",
         })
@@ -118,15 +127,23 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
     async def current(request):
         return await registry.lookup(request.headers.get("authorization"))
 
+    async def validated(payload):
+        if public and preparations.locked():
+            raise JobError(503, "Toutes les places sont occupées. Réessaie plus tard.")
+        async with preparations:
+            return await asyncio.to_thread(prepare, payload)
+
     @app.get(API + "/status")
     async def status():
-        return dict(version=VERSION, lifetime=DOWNLOAD_SECONDS, idle=IDLE_SECONDS,
+        return dict(version=VERSION, lifetime=DOWNLOAD_SECONDS, idle=IDLE_SECONDS, chunk_size=registry.chunk_size,
                     media=[dict(disc=n, size=size, sha256=digest)
                            for n, (size, digest) in enumerate(registry.media, 1)])
 
     @app.post(API + "/preview")
     async def preview(request: Request):
-        config, p = await asyncio.to_thread(prepare, await body(request))
+        if public:
+            admission.allow(request.headers, "preview")
+        config, p = await validated(await body(request))
         manifest = p.manifest()
         result = dict(hash=p.seal, icons=manifest["icons"], race=p.o["race"],
                       version=VERSION, flags=flags(config["settings"]), configuration=config)
@@ -139,9 +156,11 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
         payload = await body(request)
         if payload.get("accepted") is not True:
             raise JobError(403, "Accepte les conditions avant de transférer tes disques.")
-        config, p = await asyncio.to_thread(prepare, payload)
-        token, job = await registry.create(config, p.seal)
-        return job.view() | dict(token=token, link=PREFIX + "/#job=" + token)
+        owner = admission.allow(request.headers, "create") if public else None
+        config, p = await validated(payload)
+        token, job = await registry.create(config, p.seal, owner)
+        prefix = "" if public and request.url.hostname == HOSTS[0] else PREFIX
+        return job.view() | dict(token=token, link=prefix + "/#job=" + token)
 
     @app.get(API + "/job")
     async def view(request: Request):
@@ -150,7 +169,11 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
     @app.put(API + "/job/disc/{number}")
     async def upload(request: Request, number: int):
         job = await current(request)
-        await registry.upload(job, number, request.headers.get("content-length"), request.stream())
+        part = request.headers.get("content-range")
+        if public and (not part or request.headers.get("content-type") != "application/octet-stream"
+                       or "content-encoding" in request.headers):
+            raise JobError(422, "Plage de transfert invalide.")
+        await registry.upload(job, number, request.headers.get("content-length"), request.stream(), part)
         return job.view()
 
     @app.post(API + "/job/start", status_code=202)
@@ -169,6 +192,10 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
         job = await current(request)
         if job.phase != "ready":
             raise JobError(409, "Le jeu est encore en préparation.")
+        if public:
+            admission.allow(request.headers, "download")
+        if len(job.readers) >= 3:
+            raise JobError(429, "Trop de demandes. Réessaie dans un instant.")
         path = job.path / "download.zip"
         if path.is_symlink() or not path.is_file():
             await registry.erase(job)
@@ -193,6 +220,9 @@ def create_app(base=ROOT / ".tmp/private/jobs", **options):
             "Content-Length": str(length),
             "Content-Disposition": f'attachment; filename="Planets-Echoes-{job.seed_hash}.zip"',
         })
+
+    if public:
+        return app
 
     @app.get(PREFIX)
     async def redirect():

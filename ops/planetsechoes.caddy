@@ -1,17 +1,29 @@
 planetsechoes.com {
-    @not_readonly not method GET HEAD
-    respond @not_readonly 405
-    root * /srv/ff7pe/current
-    header {
-        X-Content-Type-Options nosniff
-        Referrer-Policy no-referrer
-        X-Frame-Options DENY
-        Cache-Control "no-cache, no-transform"
-        Permissions-Policy "camera=(), microphone=(), geolocation=()"
-        Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+    handle /api/v2/* {
+        request_body {
+            max_size 9MB
+        }
+        rewrite * /ff7pe{uri}
+        reverse_proxy 127.0.0.1:17879 {
+            header_up X-PE-Peer {remote_host}
+            header_up -Cookie
+        }
     }
-    encode zstd gzip
-    file_server
+    handle {
+        @not_readonly not method GET HEAD
+        respond @not_readonly 405
+        root * /srv/ff7pe/current
+        header {
+            X-Content-Type-Options nosniff
+            Referrer-Policy no-referrer
+            X-Frame-Options DENY
+            Cache-Control "no-cache, no-transform"
+            Permissions-Policy "camera=(), microphone=(), geolocation=()"
+            Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' blob:; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        }
+        encode zstd gzip
+        file_server
+    }
 }
 
 ff7pe.com {
