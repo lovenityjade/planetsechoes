@@ -24,7 +24,16 @@ See [private validation](VALIDATION.md) for tested versions, real hardware obser
 
 ### Private packaging
 
-Complete the prerequisites under the PPU test section. Use Node 22 and a CA bundle with the ISRG Root X1 and X2 labels. Run `sh ps3/studio.sh` to produce a uniquely named package under `.tmp/ps3`. The build stages a fresh directory, excludes test entry points and checks the staged file list. Do not distribute before reviewing the contents and validating on physical hardware. The developer SELF uses `STUDIO=1 sh ps3/pyqa.sh` and the unpacked runtime in PECHOES. The installed variant reads its own runtime and CA roots from the game's USRDIR.
+Complete the prerequisites under the PPU test section. Use Node 22 and a CA bundle with the ISRG Root X1 and X2 labels. Run `sh ps3/studio.sh` to produce a uniquely named package under `.tmp/ps3`. The build stages a fresh directory. The package gate checks the files against the pinned Python archive, the project source list in `ps3/runtime-files.txt`, the native ELF sections, the rendered logo, the license files and the two CA roots. Review additions to that list before shipping new modules. The package must never contain test media, QA entry points, seed settings or a generated disc. Do not distribute before reviewing the contents and validating on physical hardware. The developer SELF uses `STUDIO=1 sh ps3/pyqa.sh` and the unpacked runtime in PECHOES. The installed variant reads its own runtime and CA roots from the game's USRDIR.
+
+After installing the candidate in an isolated RPCS3 profile, run the following on the build host. Use the unpacked package staging folder for STAGE and the directory ending in game/PECH00003 for INSTALLED. Keep the original Python source archive in the build directory.
+
+```sh
+python -m ps3.package_check "$STAGE" "$INSTALLED"
+PE_PS3_STAGE="$STAGE" PE_PS3_INSTALLED="$INSTALLED" python -m pytest -q tests/test_ps3_*.py
+```
+
+The installed executable must match the staged one, allowing a 48-byte packaging trailer. This comparison checks installation integrity. It does not establish the provenance of the compiled executable. Review the build inputs separately.
 
 ## Online private alpha 02 · PECH00002
 
