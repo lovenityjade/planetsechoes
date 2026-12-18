@@ -60,3 +60,28 @@ def test_changed_eboot_trailer_rejected(candidate, monkeypatch):
     monkeypatch.setattr(Path, "read_bytes", lambda p: next(reads) if p == path else original(p))
     with pytest.raises(ValueError, match="EBOOT"):
         check(candidate, candidate)
+
+
+def test_controller_sprites_linked(candidate):
+    """Check the native studio executable before SELF compression."""
+    from hashlib import sha256
+    from PIL import Image
+
+    source = Path("ps3/prompts.png")
+    assert sha256(source.read_bytes()).hexdigest() == (
+        "4ce983efc4a4d9de9c3588ddf920451152111874bb6316d6deb3e399e5b25a1d"
+    )
+    with Image.open(source) as image:
+        sheet = image.convert("RGBA")
+
+    def tile(x, y):
+        return sheet.crop((16*x, 16*y, 16*(x+1), 16*(y+1)))
+
+    icons = {"pad": tile(0, 1), "start": tile(21, 20),
+             "l1": tile(19, 18), "r1": tile(20, 18)}
+    for key, column in (("triangle", 17), ("circle", 19), ("square", 21), ("cross", 23)):
+        icons[key] = Image.alpha_composite(tile(column, 17), tile(column+1, 17))
+    assert len({icon.tobytes() for icon in icons.values()}) == 8
+    elf = (candidate.parent / "pyqa.elf").read_bytes()
+    for key, icon in icons.items():
+        assert icon.tobytes() in elf, key

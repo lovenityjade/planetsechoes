@@ -125,6 +125,23 @@ PYTHONPATH=.tmp/wasm/pil:. LD_LIBRARY_PATH="$PWD/.tmp/wasm/zlib-1.3.1" \
   python ../film-guard.py unshare -Ur -m --propagation private python -u tests/ps3_volume.py "$BASE"
 ```
 
+## Controller and web parity · 04g to 04j
+
+On Gaming-PC, RPCS3 installed 04g and retained Race Mode through a preset change. The name stayed hidden and the user had to confirm leaving Race Mode. The controller entered 1,101,200 gil and saved this synthetic configuration. The generated race BIN and CUE matched the PC reference byte for byte. Independent offline readback verified 357566 sectors and the app exited with Result 0.
+
+Installing 04h and 04i exposed two display issues. Inactive objective quotas were included in the count and the singular report text used the plural. With 04j the saved configuration loaded from slot 7. Both languages showed three selected objectives, two drawn and one required report. The French screen still uses some web option names in English. The footer uses Kenney sprites with localized action labels.
+
+The Node preview and Python recipe replay agreed on the seal and five icons for 20 presets, 25 individual objectives, a random subset and a race. The 46 non-race tracker manifests matched. The race preview omitted the tracker and the recipe omitted the configuration. This exercises the editor and recipe interfaces, not 47 full disc builds.
+
+The private 04j PKG has SHA-256 `37c130b5842e92bc50f9c7d43d9c3b6b3170a37493479efde826c7ca19995614`. All 440 staged entries passed inspection against RPCS3. Run `python -m ps3.bundle STAGE INSTALLED` with the original build inputs and the tested PKG beside STAGE. The resulting private ZIP includes the bilingual guide, notices and checksums. Its SHA-256 was `e58dc30efdbd9577eb7544f692ff2177d33052cf7b72b922f8cc6fd02f5e7769`. Distribution review remains open.
+
+The installed test run passed 94 tests, including an independent reconstruction of all eight Kenney icons and a byte search for each in the linked PPU ELF before SELF compression. RPCS3 generated 702CEB6E. The BIN and CUE matched the PC build byte for byte. A separate offline readback matched all 357566 sectors. The app exited with Result 0.
+
+- BIN SHA-256 `ec978612cee06f1237890201e89452ea050f30770a27a6eea52d57da7e55c208`
+- CUE SHA-256 `f56b54d5f1d95988dc834919e898abe22306e82742c760b98d83096cd2373a4f`
+
+PCSX-ReARMed played the matching PC reference to credits with 45 of 270 checks (16.67%) and one report at frame 232124. This route did not require a boss. The physical console was still unresponsive during the 04j run.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
