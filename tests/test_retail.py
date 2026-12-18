@@ -72,8 +72,17 @@ def test_retail(tmp_path):
                     b=(target.lba+i)*2352
                     assert src.mm[a+16:a+2352]==d.mm[b+16:b+2352]
         seed=hashlib.sha256(b'RETAIL').hexdigest()
+        menu=d.read(title.MENU)
         icons=title.apply(d,seed)
-        assert len(icons)==5
+        assert icons==title.icon_numbers(seed)
+        patched=d.read(title.MENU)
+        image=title.title_texture(menu)
+        assert struct.unpack_from('<I4H',image,532)==(len(image)-532,0,0,100,200)
+        assert patched[title.TIM:title.TIM+len(image)]==image
+        assert len(image)<=0xa000
+        assert patched[title.TIM+len(image):title.ROOM]==menu[title.TIM+len(image):title.ROOM]
+        with pytest.raises(ValueError,match='title texture'):
+            title.title_texture(patched)
         original=Scenes(d.read('BATTLE/SCENE.BIN'))
         combat.apply(d,dict(gil=200,exp=0,drop_rate=50,ap=150,enemy_hp=75,starting_gil=351),seed,[0,1])
         kernel=Kernel(d.read('INIT/KERNEL.BIN'))

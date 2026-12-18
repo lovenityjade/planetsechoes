@@ -5,6 +5,11 @@ spare space were identified using the New Game+ patch site notes. This
 extension is mutually exclusive with a third title-menu choice.
 """
 import struct
+from hashlib import sha256
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
 from .ff7 import ff7text
 
 MENU='/MENU/SAVEMENU.MNU'
@@ -46,12 +51,44 @@ def extended_roster(disc):
     disc.patch(MENU,0x22c4,words(0,jump(BASE+ROOM+0x300,True),0),
                expect=words(0x00058140,0x02058021,0x00108080))
 
+TIM=0x4edc
+SIDE=200
+
+def title_texture(data):
+    # This TIM shares two 20 KiB card buffers, reused after the title.
+    # Verify the entire original region, including the end marker and padding.
+    src=data[TIM:TIM+0xa000]
+    if sha256(src).hexdigest()!='2bf8326b34cf2c4467f93d9c97d2087ca0fba1e35c672e3e077c5de0545e20cd':
+        raise ValueError('Unrecognized title texture or card buffers')
+    palette=np.frombuffer(src,'<u2',256,20)
+    pixels=palette[np.frombuffer(src,'u1',150*150,544).reshape(150,150)]
+    sword=Image.fromarray(np.stack([((pixels>>n)&31)*255//31 for n in (0,5,10)],2).astype('uint8'))
+    canvas=Image.new('RGB',(SIDE,SIDE))
+    with Image.open(Path(__file__).resolve().parents[1]/'web/assets/planets-echoes.png') as png:
+        logo=png.convert('RGBA').resize((200,100),Image.Resampling.LANCZOS)
+        canvas.paste(logo,(0,5),logo)
+    canvas.paste(sword.resize((86,86),Image.Resampling.LANCZOS),(105,104))
+    indexed=canvas.quantize(colors=256,method=Image.Quantize.MEDIANCUT)
+    rgb=np.array(indexed.getpalette(),dtype='<u2').reshape(-1,3)>>3
+    clut=(rgb[:,0]|(rgb[:,1]<<5)|(rgb[:,2]<<10)).astype('<u2').tobytes()
+    return (src[:20]+clut.ljust(512,b'\0')+
+            struct.pack('<I4H',12+SIDE*SIDE,0,0,SIDE//2,SIDE)+indexed.tobytes())
+
 def apply(disc,digest):
     if len(digest)!=64:raise ValueError('Expected a SHA-256 seal')
     icons=icon_numbers(digest)
     data=disc.read(MENU)
     if data[HOOK:HOOK+4]!=words(0x00002021):
         raise ValueError('Unrecognized title overlay')
+    texture=title_texture(data)
+    disc.patch(MENU,TIM,texture,expect=data[TIM:TIM+len(texture)])
+    # Change only case 7. Keep the shared save window coordinates intact.
+    for off,old,value in (
+        (0x4244,0x24a50006,38),(0x4274,0x24a50006,38),(0x429c,0x24650012,50),
+        (0x422c,0x2484ffee,-46),(0x426c,0x24840008,-20),(0x4288,0x24440008,-20),
+        (0x4304,0x34030060,128),(0x4334,0x3405006f,62),(0x4344,0x34030054,0),
+        (0x4354,0x34040119,302),(0x4384,0x340300ea,200),(0x43d4,0x34030096,SIDE)):
+        disc.patch(MENU,off,words((old&0xffff0000)|(value&65535)),expect=words(old))
     # O32 caller area + four stack arguments. Save caller RA for overlay safety.
     code=[0x27bdffd0,0xafbf002c]
     text=bytearray()
@@ -60,8 +97,8 @@ def apply(disc,digest):
         text.extend(ff7text.encode(s,True,False))
         code.extend([0x34040000+x,0x34050000+y,0x3c060000+(addr>>16),
             0x34c60000+(addr&65535),jump(0x80026f44,True),0x34070000+c])
-    label(19,184,"Planet's Echoes",7)
-    label(19,200,digest[:8].upper(),5)
+    label(19,193,"Seed",7)
+    label(55,193,digest[:8].upper(),5)
     for i,n in enumerate(icons):
         code.extend([0x34080010,0xafa80010,0xafa80014,0x34080001,0xafa80018,0xafa0001c,
                      0x34040000+248+i*20,0x34050000+193,0x34060000+96+(n%2)*16,

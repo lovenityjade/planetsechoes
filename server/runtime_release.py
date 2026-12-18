@@ -52,6 +52,8 @@ def export(out):
     for module in ("engine", "psx", "server"):
         for src in sorted((ROOT/module).rglob("*.py")):
             copy(src,src.relative_to(ROOT))
+    logo = Path("web/assets/planets-echoes.png")
+    copy(ROOT/logo,logo)
     for name in MODULES:
         payload(name)
         for ext in (".code",".elf"):
