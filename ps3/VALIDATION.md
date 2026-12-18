@@ -69,11 +69,25 @@ Both controller sessions applied Normal / Standard and saved a fresh configurati
 
 The PCSX-ReARMed walkthrough of that reference reached the credits and returned to room 72 with 21/270 checks (7.78%), 12 shards, 5 recruits and two reports. The in-game clock showed 00:40:15. No boss was defeated on this route. This is an assisted route using the progression witness.
 
+The physical 04e build took just under 14 minutes. The work directory disappeared. The 840995232-byte BIN and 86-byte CUE stayed in PSXISO. The sheet matched the PC reference byte for byte. The build and separate offline readback SHA-256 values matched the reference above. The session passed `ps3.verify_readback` for 357566 sectors. The app exited with Result 0.
+
 ## Contextual controller prompts · 04f
 
 The private package built from `8c7d70a` has SHA-256 `50ab4b7d7261312f1e1ca0254cd2a820d6aebea5c7b0c648a00f7a7cbec36fd5`. RPCS3 required interactive PKG installation. The headless attempt left the dedicated title directory empty and the installed-payload test caught it. After interactive installation, the 440-entry package check and all 69 PS3 tests passed. These counts precede the separate log comparison test.
 
 RPCS3 showed the English and French controller prompts in context. Checked Start on the home screen, Square for text trimming, L1/R1 for paging, and the single Circle prompt during offline inspection. The French verification screen reported the correct digest for 7BD2826B. Triangle changed starting gil from 1200 to 1300. The customized seed was saved to a new slot.
+
+RPCS3 generated the modified configuration as 8ADAD1FF. The BIN and CUE matched the independent PC reference byte for byte. BIN SHA-256 `e32d44111f70f5ca98972645d1e5548ba91d67c02db61e3415d19d7ce14d35f3`, CUE SHA-256 `6614fe31d4944e173f91cd0b1650d27687c90cf318a8c11e379ba2b8fddf416b`. The build and separate readback passed `ps3.verify_readback`. The app exited with Result 0.
+
+The private installer was verified on the physical PS3. Installed EBOOT.BIN, pe_app.py and pe_menu.py were identical to RPCS3. The captured HDMI signal showed the English home page, French language selection and contextual prompts. The webMAN virtual controller reloaded the saved Normal / Standard settings. Triangle changed 1200 to 1300 gil, Square restored 1200. Circle cancelled a readback of 7BD2826B and returned to the disc list. The app exited with Result 0. The physical disc was generated with 04e.
+
+## Blocking hardware incident · 7BD2826B
+
+The physical PS3 mounted the 04e output using webMAN MOD. The title code and in-game Echoes screen both showed 7BD2826B. New Game and Skip led to the Highwind. Echoes showed 0/270 checks and 0/2 reports. Auto Save was switched off for this session. The bridge rendered normally after closing the menu. The crew quarters instructor offered Battle practice and the opponent list.
+
+After selecting Grunt the captured image stayed on the same blurred transition for over three minutes. The PS3 stopped answering controller requests, FTP, ping and address resolution. Both Ethernet bridge ports still reported carrier. This is a release blocker. The observations do not identify whether the game, PS3 emulator, loader, plugin or hardware caused it. No power or reset command was issued.
+
+Using the identical reference image on Gaming-PC, both PCSX-ReARMed and DuckStation completed Grunt, returned to room 74, and walked back to room 72. Cloud gained 66 EXP and 38 gil with checks unchanged. Neither emulator reproduces the physical failure in these runs. The controller path and timing differ from webMAN. Use a local controller for the hardware repeat, with the same verified output and no remote input. Record the console model and loader settings. If it repeats, compare a separate vanilla battle under the same loader before assigning a cause.
 
 ## Reproduce the game checks
 
@@ -93,8 +107,11 @@ python -m pytest -q tests/test_ps3_*.py
 python tests/duck_walk.py "$BASE" fresh-duck --collect --limit 1
 python tests/reboot.py "$BASE" fresh-card --recover kalm.ground.328 kalm.chest.330
 python tests/traverse.py "$BASE" fresh-win --witness
+# Only for the private 7BD2826B reference
+python tests/ps3_grunt.py "$BASE" fresh-grunt
+python tests/ps3_grunt.py "$BASE" fresh-grunt-duck --duck
 ```
 
 ## Open release checks
 
-Exercise the revised settings with a real controller, build and play a fresh disc, and verify battle return, progression, save recovery and completion. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
+Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
