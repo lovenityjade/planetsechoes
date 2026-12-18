@@ -129,3 +129,99 @@ def summon_knights(g,casters):
         if not command(target,code):break
         previous=hp
     if moves==0:g.g.shot("cast-check")
+
+def prepare_pair(g, technique):
+    """Optional high-level controller tactics for hard Marathon checkpoints.
+
+    These require the real trios, spell lists, weapon slots and supplies. Each
+    orb is obtained through exploration or must already be on the memory card.
+    """
+    if g.plan.o["no_materia"] or any(h>=9 for h in g.party):
+        raise ValueError("Paired casts require three party members with materia")
+    if technique=="ultima":
+        if g.plan.o["no_magic"]:raise ValueError("Magic is disabled")
+        g.deck()
+        socket(g,0,MATERIA["Master Magic"])
+        socket(g,0,MATERIA["W-Magic"],1)
+        socket(g,1,MIME)
+        socket(g,2,MIME)
+        return [MATERIA["Master Magic"],MIME,MIME]
+    known=prepare(g)
+    if len(known)!=3 or known[0] not in (KNIGHTS,MASTER) or not all(
+        orb in (MIME,COMMAND) for orb in known[1:]):
+        raise ValueError("Expected Knights and two Mime users")
+    g.deck()
+    for slot,name in enumerate(("W-Summon","Final Attack","Phoenix","Magic Plus"),1):
+        orb=MATERIA[name]
+        if g.read(0x9c738+132*g.party[0]+64+slot*4)==orb:continue
+        if orb not in stock(g):
+            source=next((i for i,_,item in candidates(g) if item==name),None)
+            if source is None:raise ValueError(f"No safe source for {name}")
+            g.collect(source)
+            g.deck()
+        socket(g,0,orb,slot)
+    return known
+
+def paired_cast(g,technique):
+    """Use the retail spell menus twice, then have the other two members Mime.
+
+    The target cursor can be blocked by an enemy animation. Confirm until it
+    leaves target mode, without skipping a later spell or spamming Attack.
+    """
+    magic=technique=="ultima"
+    code=21 if magic else 22
+    def hp(index):return g.read(0xf83e0+104*index+44,"I")
+    def cursor():return g.read(0xf3896,"h")
+    def actor():return g.read(0xf38a0)
+    def select(slot,command):
+        menu=list(g.g.memory(0x9d898+slot*0x440,96)[::6])
+        if command not in menu:return False
+        x,y=divmod(menu.index(command),4)
+        delay=15 if not slot else 16
+        for _ in range(x):g.press("Right",delay)
+        for _ in range(sum(i!=255 for i in menu[4*x:4*x+y])):g.press("Down",delay)
+        g.press(delay=27 if not slot else 24)
+        return True
+    def spell(second):
+        # Master Magic puts Ultima at the lower right. Knights is the
+        # last summon, regardless of how many of the earlier rows are blank.
+        for _ in range(17 if magic else 15):g.press("Down",9 if second and not magic else 10)
+        if magic:
+            for _ in range(2):g.press("Right",10)
+        g.g.shot("spell-2" if second else "spell-1")
+        g.press(delay=25 if second else 21)
+        for _ in range(150):
+            if cursor()!=0:break
+            g.press(delay=10)
+    initial=hp(4)
+    casts=moves=0
+    for tick in range(3200):
+        if (not g.read(0x9d388+218) or not 0<hp(4)<=10000000
+            or not any(hp(i) for i in range(3))):break
+        slot=actor()
+        if g.read(0xf514d)!=2 or cursor()!=1:
+            if cursor()==0 and g.read(0xf514d)==2 and tick>100:g.press(delay=30)
+            else:g.g.run(20)
+            continue
+        if (not moves and slot!=0) or (moves and not slot and (moves<3 or casts>=(3 if magic else 2))):
+            g.press("Triangle",23)
+            continue
+        if moves and hp(4)>=initial:
+            g.g.run(20)
+            continue
+        g.event("paired-cast",slot=slot,command=12 if slot else code,hp=hp(4))
+        if not slot:
+            if not select(slot,code):break
+            casts+=1
+            spell(False)
+            spell(True)
+        else:
+            if not select(slot,12):break
+            for _ in range(150):
+                if cursor()==1 and actor()==slot:
+                    g.press(delay=17)
+                    continue
+                if cursor()!=0:break
+                g.press(delay=12)
+        moves+=1
+        if moves>=23:break

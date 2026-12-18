@@ -123,6 +123,14 @@ class Journey(Walk):
             self.idle()
             self.event("rest",area=inn)
 
+    def cast(self):
+        if getattr(self,"paired",None):
+            from tactics import paired_cast
+            paired_cast(self,self.paired)
+        elif getattr(self,"casters",None):
+            from tactics import summon_knights
+            summon_knights(self,self.casters)
+
     def collect(self,i):
         c=self.plan.checks[i]
         fight=c.kind in ("arena","boss") or c.id in self.plan.traps
@@ -144,9 +152,7 @@ class Journey(Walk):
         if fight:
             self.pick(delay=820)
             self.g.shot(f"fight-{i}")
-            if c.area=="weapons" and getattr(self,"casters",None):
-                from tactics import summon_knights
-                summon_knights(self,self.casters)
+            if c.area=="weapons":self.cast()
         self.wait(lambda:self.finished(i),1200 if fight else 24)
         # A field VM slice can end between the check and guardian flags.
         self.g.run(36)
@@ -179,9 +185,7 @@ class Journey(Walk):
             self.g.shot("final")
             self.pick(delay=900)
             self.g.shot("battle")
-            if getattr(self,"casters",None):
-                from tactics import summon_knights
-                summon_knights(self,self.casters)
+            self.cast()
             self.wait(lambda:self.flag(st.OPTION["credits"]),1200)
         else:
             self.press(delay=900)
@@ -246,7 +250,7 @@ class Journey(Walk):
         self.wait_for(self.room())
         assert self.checked()==self.done.bit_count()
         self.event("resume",seal=self.plan.seal,team=self.party)
-    def witness(self,train=0,*,summon=False,resume=False):
+    def witness(self,train=0,*,summon=False,resume=False,paired=None):
         """Follow the exported playthrough with the actual controller."""
         from engine.walkthrough import walkthrough
         p=self.plan
@@ -260,7 +264,11 @@ class Journey(Walk):
             self.equip()
             self.practice(train)
         self.casters=[]
-        if summon and not self.flag(st.OPTION["credits"]):
+        if paired and not self.flag(st.OPTION["credits"]):
+            from tactics import prepare_pair
+            self.paired=paired
+            self.casters=prepare_pair(self,paired)
+        elif summon and not self.flag(st.OPTION["credits"]):
             from tactics import prepare
             self.casters=prepare(self)
         for step in route["actions"]:
@@ -336,10 +344,12 @@ def main():
     a.add_argument("--witness",action="store_true")
     a.add_argument("--train",type=int,default=0)
     a.add_argument("--summon",action="store_true")
+    a.add_argument("--paired",choices=("knights","ultima"),help="Use two casts and Mime from a prepared party")
     a.add_argument("--limit",type=int,default=0)
     a.add_argument("--card",type=Path,help="Resume a whole PS1 memory card in a new profile")
     args=a.parse_args()
     if args.card and not args.witness:a.error("--card needs --witness")
+    if args.paired and (not args.witness or args.summon):a.error("Use --paired with --witness and without --summon")
     base=args.folder.resolve()
     p=generate(*parse_envelope(json.loads((base/"seed.json").read_text())))
     report=json.loads((base/"disc.json").read_text())
@@ -349,7 +359,7 @@ def main():
         g=Probe(base,args.profile,args.card)
         try:
             journey=Journey(g,p,disc,args.verbose)
-            if args.witness:journey.witness(args.train,summon=args.summon,resume=bool(args.card))
+            if args.witness:journey.witness(args.train,summon=args.summon,resume=bool(args.card),paired=args.paired)
             else:journey.run(args.limit)
         except Exception:
             g.shot("stopped")
