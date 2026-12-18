@@ -18,12 +18,17 @@ PARENTS={
     "weapons":(0,0,0),"crater":(0,1,2,2,4),
 }
 TITLES={room:title for area in AREAS.values() for room,title in area.rooms}
-TITLES.update({431:"Priscilla's",72:"Bridge",74:"Crew quarters",0:"World map",-1:"Passage"})
+TITLES.update({431:"Priscilla's",72:"Bridge",74:"Crew quarters",66:"Outer deck",
+               73:"Operations",76:"Chocobo hold",0:"World map",-1:"Passage"})
 
 TITLES.update(TRANSIT)
 
 def original(options):
     return options["dungeon_layout"]=="Original"
+
+def ship_rooms(options):
+    """Bridge, crew corridor and the three cabins off the corridor."""
+    return (72,74,66,73,76) if original(options) else (72,74)
 
 def entry(key,options):
     if original(options) and key in ENTRIES:return ENTRIES[key]

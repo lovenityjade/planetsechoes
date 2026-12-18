@@ -1200,6 +1200,42 @@ def test_echoes_menu_controls_and_party():
     press(up,up,up,ok,down,ok,ok)
     assert g.get(PARTY,3)==0xffff02 # only Cloud and Tifa were eligible
 
+@pytest.mark.parametrize("mode",["Original","Compact"])
+def test_echoes_recognizes_only_the_active_ship_rooms(mode):
+    from engine.rooms import ship_rooms
+    g,_=echo_menu(dungeon_layout=mode,phs_anywhere=False,ironman=True,save_anywhere=False)
+    for room in (66,72,73,74,76,335):
+        g.set(EV+184,room,2)
+        g.call("submenu_init")
+        aboard=room in ship_rooms({"dungeon_layout":mode})
+        assert bool(g.call("available",8))==aboard
+        assert bool(g.call("available",9))==aboard
+
+@pytest.mark.parametrize("mode",["Original","Compact"])
+@pytest.mark.parametrize("minimap",[False,True])
+def test_echoes_ship_maps_follow_the_layout_and_leave_the_party_in_place(mode,minimap):
+    from engine.rooms import ship_rooms
+    cabins=ship_rooms({"dungeon_layout":mode})
+    g,press=echo_menu(dungeon_layout=mode,minimap=minimap,map_tracker=True)
+    def cursor():
+        return g.get(0x1e7000+7*4),g.get(0x1e7000+12*4)
+    press(32,128)
+    assert cursor()==(4,0)
+    for i in range(len(cabins)):
+        press(8192)
+        assert cursor()==(4,(i+1)%len(cabins))
+    press(4096)
+    assert cursor()==(4,len(cabins)-1)
+    press(128)
+    assert cursor()==(4,0)
+    press(64)
+    assert cursor()==(0,0)
+    assert g.get(EV+184,2)==72
+    # Local map only must never enable a preview of another room.
+    g,press=echo_menu(dungeon_layout=mode,minimap=True,map_tracker=False)
+    press(32,128,8192)
+    assert cursor()==(3,0)
+
 def test_echoes_visibility_and_world_controller():
     g,press=echo_menu(phs_anywhere=False,frequency=0,character_tracker=False,boss_tracker=False,
                       minimap=True,map_tracker=False)

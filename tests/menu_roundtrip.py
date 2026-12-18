@@ -11,6 +11,7 @@ import numpy as np
 from duck import ROOT,launch
 from duck_walk import DuckPad
 from engine.plan import generate
+from engine.rooms import ship_rooms
 from engine.settings import parse_envelope
 from gauntlet import snapshot
 from overland import Walk
@@ -77,6 +78,18 @@ def menu_roundtrip(w,profile,label):
     w.steps("Square 230")
     local=capture("local")
     assert np.any(local[:112,768:848]!=atlas[:112,768:848]),"Map did not change"
+    if room==72:
+        images={local[:112,768:848].tobytes()}
+        for n in ship_rooms(w.plan.o)[1:]:
+            w.steps("Right 195")
+            frame=capture("cabin-"+str(n))
+            tile=frame[:112,768:848].tobytes()
+            assert tile not in images,("Cabin map did not change",n)
+            images.add(tile)
+        w.steps("Square 195")
+        deck=capture("back-on-bridge")
+        assert np.array_equal(deck[:112,768:848],local[:112,768:848])
+        w.event("cabins",maps=len(images))
     w.steps("R2 60 @"+label+"-zoom Start 440")
     verify("start")
     w.g.run(180)

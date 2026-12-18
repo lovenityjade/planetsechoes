@@ -13,7 +13,13 @@ const tabs={items:msg("Objets"),crew:msg("Équipe"),bosses:"Boss",goals:msg("Obj
 const kindsShown={...kinds};
 const statuses=new Set(["available","combat","cost","seen","glitch","unexplored"]);
 const listNames=[...C.keys,...C.vehicles,...C.relics,...C.summons];
-const extraRooms={72:"Highwind",74:msg("Quartiers de l’équipage")};
+function shipRooms(m) {
+  const rooms={72:"Highwind",74:msg("Quartiers de l’équipage")};
+  if(m.dungeon_layout==="Original")Object.assign(rooms,{
+    66:msg("Pont extérieur"),73:msg("Salle des opérations"),76:msg("Écurie du Highwind")
+  });
+  return rooms;
+}
 const defaults=()=>({owned:new Set(),done:new Set(),bosses:new Set(),approved:new Set(),seen:new Set()});
 let changes=defaults(),current=defaults();
 let doc,maps={},routes={},byArea=new Map(),roomNames={},roomAreas={};
@@ -42,7 +48,7 @@ function verifyManifest(data) {
 }
 function verifyMaps(data,m) {
   assert(m&&data?.format==="planets-echoes/maps/1"&&data.hash===m.hash&&data.maps,msg("Les cartes et la seed doivent porter le même hash."));
-  const allowed=new Set(["world",...keys(extraRooms),...m.routes.flatMap(r=>roomsFor(m,r.target).map(([id])=>String(id)))]);
+  const allowed=new Set(["world",...keys(shipRooms(m)),...m.routes.flatMap(r=>roomsFor(m,r.target).map(([id])=>String(id)))]);
   const ids=new Set(m.checks.map(c=>c.id));
   const regions=new Set(m.routes.map(r=>r.target));
   for(const [id,chart] of entries(data.maps)) {
@@ -68,7 +74,7 @@ function init(m,origin="Simulation") {
   selected=[];following=false;area="";room="";zoom=1;tab="items";
   $("#start").hidden=true;$(".panes").hidden=false;$(".toolbar").hidden=false;
   $(".statusline").hidden=false;
-  roomNames={...extraRooms};roomAreas={};
+  roomNames=shipRooms(doc);roomAreas={};
   for(const {target:k} of doc.routes) {
     for(const [id,title] of roomsFor(doc,k)){roomNames[id]=title;roomAreas[id]=k;}
   }
@@ -328,7 +334,7 @@ function paintMap(){
   next.onclick=null;
   const rooms=[];
   if(browse) {
-    const choices=area==="ship"?entries(extraRooms):roomsFor(doc,area);
+    const choices=area==="ship"?entries(shipRooms(doc)):roomsFor(doc,area);
     const visible=(byArea.get(area)||[]).filter(isVisible);
     for(const [k,name] of choices){
       const checks=visible.filter(c=>c.room===k);

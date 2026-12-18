@@ -109,7 +109,19 @@ static const char *description(int status){
     static const char *const names[]={"Locked","Accessible","Some accessible","Glitch","Combat","Purchase","Complete","Seen","Unexplored"};
     return names[status];
 }
+/* The ledger ends with the cabins of the current layout. Keep this
+   list out of the destination count, objective totals and race order. */
+enum { CABINS=4 };
+static int ship(void){
+    return !S.world&&RM[S.here].area==255;
+}
+static int first_cabin(void){
+    int i=H.nr;
+    while(i&&RM[i-1].area==255)i--;
+    return i;
+}
 static int active_room(void){
+    if(S.depth==CABINS)return first_cabin()+S.detail;
     if(S.depth==3)return S.here;
     return A[S.row[MAP]].room+S.detail;
 }
@@ -138,7 +150,8 @@ static void next_unfinished(void){
 }
 static int menu_size(void) {
     switch(S.tab) {
-        case MAP:if(S.depth==1)return A[S.row[MAP]].nr;
+        case MAP:if(S.depth==CABINS)return H.nr-first_cabin();
+            if(S.depth==1)return A[S.row[MAP]].nr;
             if(S.depth>=2)return RM[active_room()].nc;
             return H.na;
         case ITEMS:return H.ni;
@@ -237,7 +250,8 @@ static void chart(void) {
 static void map_screen(void) {
     const Area *a=A+S.row[MAP];
     const Room *r=&RM[active_room()];
-    int n=menu_size(),row=S.depth==0?ROW:S.depth==1?S.detail:S.filter;
+    int cabins=S.depth==CABINS;
+    int n=menu_size(),row=S.depth==0?ROW:(S.depth==1||cabins)?S.detail:S.filter;
     int first=row/8*8,done=0;
     int start=S.depth?r->first:a->first,count=S.depth?r->nc:a->nc;
     int hidden=!S.depth&&unknown(a);
@@ -250,8 +264,9 @@ static void map_screen(void) {
     chart();
     fit(10,30,137,S.depth?r->name:hidden?a->origin:a->name,CYAN);
     if(hidden)text(148,30,"???",WHITE);
-    else digits(148,30,done,count,WHITE);
-    if(!hidden&&!count)text(10,165,"No checks",GREY);
+    else if(!cabins)digits(148,30,done,count,WHITE);
+    if(cabins)text(10,165,"Highwind",CYAN);
+    else if(!hidden&&!count)text(10,165,"No checks",GREY);
     else if(lock>=0&&state==CLOSED) {
         text(10,165,"Need",RED);
         fit(55,165,113,T[lock].name,WHITE);
@@ -261,14 +276,14 @@ static void map_screen(void) {
     } else text(10,165,description(state),state==CLOSED?RED:state==DONE?GREY:WHITE);
     digits(169,165,1<<S.zoom,-1,CYAN);
     text(182,165,"x",CYAN);
-    text(212,30,S.depth==0?"Destinations":S.depth==1?"Areas":"Checks",CYAN);
+    text(212,30,cabins?"Cabins":S.depth==0?"Destinations":S.depth==1?"Areas":"Checks",CYAN);
     if(n)digits(308,30,row+1,n,WHITE);
     for(int i=first;i<first+8&&i<n;i++) {
         int state;u16 name;
         if(!S.depth){
             state=area_status(A+i);name=unknown(A+i)?A[i].origin:A[i].name;
-        }else if(S.depth==1){
-            const Room *t=&RM[a->room+i];
+        }else if(S.depth==1||cabins){
+            const Room *t=&RM[(cabins?first_cabin():a->room)+i];
             state=t->nc?aggregate(t->first,t->nc,0):-1; name=t->name;
         }else{
             state=status(r->first+i);name=C[r->first+i].name;
@@ -278,9 +293,10 @@ static void map_screen(void) {
     if(!n)text(214,60,"No checks here",GREY);
     window(0,26,204,160);
     window(203,26,161,160);
-    text(10,190,!S.depth&&same_point(ROW)!=ROW?"Select  Next here     O  Open     L2 / R2  Zoom":
+    text(10,190,cabins?"Arrows  Browse     Square  Here     L2 / R2  Zoom":
+         !S.depth&&same_point(ROW)!=ROW?"Select  Next here     O  Open     L2 / R2  Zoom":
          S.depth==1?"Select  Next pending    O  Open    L2 / R2  Zoom":
-         !S.depth?(MINI&&!S.world?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
+         !S.depth?((MINI||ship())&&!S.world?"O  Open     Square  Here     L2 / R2  Zoom":"O  Open     L2 / R2  Zoom"):
          S.depth==3?"O  Mark seen     L2 / R2  Zoom":"Select  Next pending    O  Seen    L2 / R2  Zoom",WHITE);
 }
 
@@ -377,7 +393,10 @@ static void render(void) {
 static void here(void) {
     int a=RM[S.here].area;
     S.tab=MAP;
-    if(a==255||!ALLMAPS){S.depth=3;}
+    if(a==255&&ALLMAPS){
+        S.depth=CABINS;
+        S.detail=S.here-first_cabin();
+    }else if(!ALLMAPS){S.depth=3;}
     else{
         ROW=a;
         S.detail=S.here-A[a].room;
@@ -390,7 +409,8 @@ static int input(int key,int arrows){
     if(key&START)return 0;
     if(key&CROSS){
         if(S.tab!=MAP||!S.depth||!ALLMAPS)return 0;
-        S.depth=S.depth==3?0:S.depth-1;
+        S.depth=S.depth>=3?0:S.depth-1;
+        if(!S.depth)S.detail=0;
         S.filter=0;
         return 1;
     }
@@ -401,7 +421,7 @@ static int input(int key,int arrows){
     }
     if(key&TRIANGLE)sync_items();
     if(key&SQUARE&&enabled(MAP)){
-        if(S.tab==MAP&&MINI&&!S.world)here();
+        if(S.tab==MAP&&(MINI||ship())&&!S.world)here();
         else S.tab=MAP;
         return 1;
     }
@@ -414,7 +434,9 @@ static int input(int key,int arrows){
             next_unfinished();
             return 1;
         }
-        if(S.depth>=2){
+        if(S.depth==CABINS){
+            if(delta)S.detail=cycle(S.detail+(delta<0?-1:1),size);
+        }else if(S.depth>=2){
             if((arrows&(LEFT|RIGHT))&&S.depth!=3){
                 S.detail=cycle(S.detail+(arrows&LEFT?-1:1),A[ROW].nr);
                 S.filter=0;

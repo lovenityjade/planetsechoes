@@ -60,6 +60,46 @@ def overworld(disc):
     # CLUT 0x7a8f, tpage 0x1b, as selected by the US world overlay.
     return decode(y[490,240:256][px])
 
+def visible(param,state,layers):
+    group=param&63
+    if not group:return True
+    return state in (0,1) if layers is None else bool(state&layers.get(group,0))
+
+def scenery(data,layers):
+    """PS1 layer 2, the distant scenery behind the walkable field.
+
+    Texture-page commands end a run of sprites in the PS1 ordering
+    table. Split each 32-pixel sprite into four ordinary tiles to share
+    depth, palette and transparency handling. Use the resting scroll
+    position so a sky cannot change the field's camera or marker bounds.
+    """
+    a,b,c,e=struct.unpack_from("<4I",data)
+    if len(data)-e<10:return
+    section=count=start=0
+    pos=16
+    while pos<a and section<=2:
+        tag=struct.unpack_from("<H",data,pos)[0]
+        if tag==0x7fff:
+            section+=1
+            pos+=2
+            continue
+        _,index,size=struct.unpack_from("<3H",data,pos)
+        pos+=6
+        if section!=2:continue
+        if tag!=0x7ffe:
+            count+=size
+            continue
+        if b+2*index>=c or e+10*count>len(data):
+            raise ValueError("Invalid field backdrop")
+        page=struct.unpack_from("<H",data,b+2*index)[0]
+        for i in range(start,count):
+            x,y,u,v,pal,param,state=struct.unpack_from("<hhBBHBB",data,e+10*i)
+            if not visible(param,state,layers):continue
+            for dy in (0,16):
+                for dx in (0,16):
+                    yield x+dx,y+dy,u+dx,v+dy,pal,page,bool(param&0x80)
+        start=count
+
 def tiles(data,layers=None):
     a,b,c,e=struct.unpack_from("<4I",data)
     if not 16<=a<=b<=c<=e<=len(data):raise ValueError("Invalid background sprites")
@@ -67,8 +107,9 @@ def tiles(data,layers=None):
     pos=16
     while pos<a:
         tag=struct.unpack_from("<H",data,pos)[0]
+        if tag==0x7fff:break
         if tag==0x7ffe:ends.append(sum(struct.unpack_from("<2H",data,pos-4)))
-        pos+=2 if tag==0x7fff else 6
+        pos+=6
     tex=list(struct.unpack_from(f"<{(c-b)//2}H",data,b))
     part=0
     for i,(x,y,u,v,pal) in enumerate(struct.iter_unpack("<hhBBH",data[a:b])):
@@ -78,9 +119,7 @@ def tiles(data,layers=None):
     # Preserve the static foreground, using the first state for animated tiles.
     extra=struct.iter_unpack("<hhBBHHHBB",data[c:e])
     for x,y,u,v,pal,page,depth,param,state in sorted(extra,key=lambda v:-v[6]):
-        group=param&127
-        show=state in (0,1) if layers is None else bool(state&layers.get(group,0))
-        if abs(x)<4096 and abs(y)<4096 and (not group or show):
+        if abs(x)<4096 and abs(y)<4096 and visible(param,state,layers):
             yield x,y,u,v,pal,page,bool(param&0x80)
 
 def blend(back,front,mode):
@@ -99,17 +138,10 @@ def blend(back,front,mode):
         out|=channel.astype(np.uint16)<<shift
     return np.where(front&0x8000,out,front)
 
-def background(field):
-    grid=vram(unpack(field.disc.read("FIELD/"+field.name+".MIM")))
-    # Keep the camera frame even when an animated curtain is hidden.
-    # Drawing the first tile of every pose would cover both Junon lifts.
-    layers=getattr(field,"layers",None)
-    ops=list(tiles(field.map.sections[2],layers))
-    if not ops:raise ValueError("No visible background in "+field.name)
+def paint(grid,canvas,ops,xmin,ymin):
+    h,w=canvas.shape
     x,y,u,v,pal,tpage,semi=np.asarray(ops,dtype=np.int32).T
-    xmin,ymin,w,h=bounds(field)
-    if w*h>5000000:raise ValueError("Unexpected bounds in "+field.name)
-    canvas=np.zeros((h,w),"<u2")
+    if np.any(((tpage>>7)&3)==3):raise ValueError("Unknown PS1 texture depth")
     # Each batch shares its pixel depth. Gather from each GPU page, then
     # composite only nontransparent destinations in layer order.
     result=np.empty((len(x),16,16),"<u2")
@@ -140,7 +172,45 @@ def background(field):
         # black even where the destination originally had a color.
         pixels=blend(target,layer,(tpage[i]>>5)&3) if semi[i] else layer
         np.copyto(target,pixels,where=layer!=0)
-    return decode(canvas),(xmin,ymin,w,h)
+def backdrop(field,grid,canvas,view,ops):
+    # A single atlas page covers all camera positions. Sweep one PSX
+    # viewport across the room using the actual scroll and wrap factors
+    # for the distant layer. The main floor and its markers never move.
+    xs,ys,*_=zip(*ops)
+    left,top=min(xs),min(ys)
+    w,h=max(xs)-left+16,max(ys)-top+16
+    if w*h>5000000:raise ValueError("Unexpected backdrop in "+field.name)
+    far=np.zeros((h,w),"<u2")
+    paint(grid,far,ops,left,top)
+    trigger=field.map.sections[4]
+    def axis(i,low,screen):
+        first,size=view[i],view[i+2]
+        period,phase,factor=[struct.unpack_from("<h",trigger,off+2*i)[0] for off in (24,32,40)]
+        pad=min(size,screen)/2
+        camera=np.linspace(first+pad,first+size-pad,size)
+        coord=first+np.arange(size)+(phase>>4)-np.rint(camera*(1-factor/256)).astype(int)-low
+        if period>0:coord%=period
+        return coord
+    x,y=axis(0,left,320),axis(1,top,240)
+    cols,rows=(x>=0)&(x<w),(y>=0)&(y<h)
+    canvas[np.ix_(rows,cols)]=far[np.ix_(y[rows],x[cols])]
+
+def background(field):
+    grid=vram(unpack(field.disc.read("FIELD/"+field.name+".MIM")))
+    # Keep the camera frame even when an animated curtain is hidden.
+    # Drawing the first tile of every pose would cover both Junon lifts.
+    layers=getattr(field,"layers",None)
+    data=field.map.sections[2]
+    view=bounds(field)
+    ops=list(tiles(data,layers))
+    if not ops:raise ValueError("No visible background in "+field.name)
+    xmin,ymin,w,h=view
+    if w*h>5000000:raise ValueError("Unexpected bounds in "+field.name)
+    canvas=np.zeros((h,w),"<u2")
+    far=list(scenery(data,layers))
+    if far:backdrop(field,grid,canvas,view,far)
+    paint(grid,canvas,ops,xmin,ymin)
+    return decode(canvas),view
 
 def bounds(field):
     xs,ys,*_=zip(*tiles(field.map.sections[2]))
@@ -184,6 +254,7 @@ def png(image):
     return "data:image/png;base64,"+base64.b64encode(f.getvalue()).decode("ascii")
 
 def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
+    from engine.rooms import ship_rooms
     from .layout import append_sectors
     from .native import colors
     d=layout.d
@@ -226,7 +297,7 @@ def maps(layout,terrain,plan,progress=lambda x:None,*,export=False):
     for c in plan.checks:
         if not c.hidden:byroom[c.room].append(c.id)
     if plan.o["map_tracker"] or plan.o["minimap"]:
-        rooms=[*terrain.locations,72,74]
+        rooms=[*terrain.locations,*ship_rooms(plan.o)]
         for j,n in enumerate(rooms):
             field=layout[n]
             im,b=background(field)

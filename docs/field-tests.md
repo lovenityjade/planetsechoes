@@ -27,9 +27,13 @@ Build an Original layout with all region keys in the initial inventory, then run
 
 ```sh
 python tests/trials.py paths explore 00 compact
+python tests/overland.py .tmp/trial/pathsexplore ship --ship
+python tests/duck_walk.py .tmp/trial/pathsexplore ship-duck --ship --speed 1.5
 python tests/survey.py .tmp/trial/pathsexplore walk
 python tests/overland.py .tmp/trial/paths00 locked --refused nibel,cosmo,market,snow
 ```
+
+The ship test walks from the bridge to the crew quarters and through each active cabin, checks the Operations briefing and chocobo dialogue where present, and returns to the bridge without earning a check. The VRAM test also opens all of these maps from the bridge. Each must load a distinct texture, and Square must restore the current cabin.
 
 The survey boots the game separately for each region and stores a log under `.tmp/logs`. It verifies the floor at both ends of passages, walks to visible actors, tries the lift panels and returns to the world. It visits optional paths in both directions. The interaction count means the player reached talking distance and faced the actor. Use a full playthrough to test reward collection and events. Supply a list of region IDs after the profile for a narrower run. `--quick` skips the exhaustive side paths.
 

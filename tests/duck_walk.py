@@ -8,7 +8,7 @@ import argparse,json,re
 from pathlib import Path
 from duck import ROOT,launch,wait
 from gauntlet import snapshot
-from overland import Walk,shards,survey
+from overland import Walk,shards,survey,ship
 from engine.plan import generate
 from engine.settings import parse_envelope
 from psx.disc import Disc
@@ -90,6 +90,7 @@ def main():
     ap.add_argument("--summon",action="store_true")
     ap.add_argument("--survey",help="all or comma-separated area keys")
     ap.add_argument("--approach",action="store_true")
+    ap.add_argument("--ship",action="store_true")
     args=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",args.profile):ap.error("Invalid profile")
     profile=ROOT/".tmp"/"duck"/args.profile
@@ -108,6 +109,7 @@ def main():
                     route=Journey(core,plan,disc,True)
                     if args.witness:route.witness(args.train,summon=args.summon)
                     else:route.run(args.limit)
+                elif args.ship:ship(w)
                 elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach)
                 else:shards(w,rescue=not args.walk_out)
             except Exception:

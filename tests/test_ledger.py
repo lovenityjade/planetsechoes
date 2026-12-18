@@ -3,7 +3,7 @@ import struct
 import pytest
 from engine.plan import generate
 from engine.data import AREAS
-from engine.rooms import fields
+from engine.rooms import fields,ship_rooms
 from psx.ledger import index,DATA,CAPACITY
 from psx.atlas import ANCHORS
 from psx.state import abi
@@ -20,7 +20,7 @@ def test_ledger(options):
     assert len(raw)+DATA<=CAPACITY
     n,r,c,items,crew,bosses,goals,mode,a0,r0,c0,t0,b0,g0,seal,required,world,_=struct.unpack_from("<16H2I",raw)
     assert set(ANCHORS)==set(AREAS)
-    assert n==len(p.routes) and c==len(p.checks) and r==2+sum(len(fields(k,p.o)) for k in p.routes)
+    assert n==len(p.routes) and c==len(p.checks) and r==len(ship_rooms(p.o))+sum(len(fields(k,p.o)) for k in p.routes)
     assert (mode&1)==p.o["map_tracker"]
     assert sorted({a0,r0,c0,t0,b0,g0})==[a0,r0,c0,t0,b0,g0]
     assert not any(i%4 for i in (a0,r0,c0,t0,b0,g0))
@@ -36,6 +36,7 @@ def test_ledger(options):
     found=set()
     for i in range(r):
         lba,room_title,room,first,count,area,x,y,_=struct.unpack_from("<I3H4BH",raw,r0+16*i)
+        if area==255:assert room in ship_rooms(p.o) and count==0
         rows=[v for v in p.checks if v.room==room]
         assert count==len(rows)
         for j,check in enumerate(rows):

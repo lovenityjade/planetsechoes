@@ -3,7 +3,7 @@ from collections import defaultdict
 import struct
 from engine.data import AREAS, HEROES, BATTLE_LOBBY
 from engine.plan import Plan,generate
-from engine.rooms import title as room_title
+from engine.rooms import title as room_title,ship_rooms
 from engine.settings import stream
 from .vm import Script,wait,jump,add,setb,setw,bit,place,u16,number
 from . import state as st,travel,menus,events,actions,atlas,ledger,legends,paths
@@ -36,7 +36,7 @@ def player(field,plan):
         init=bytes([0xa1,i,0xa0,PARTY_BCX.index(i)])
         field.actor(i+1,init)
 
-def npc(field,i,point,command,*,opened=None,chest=False):
+def npc(field,i,point,command,*,opened=None,chest=False,on_load=b''):
     talk_range=max(48,min(720,field.ev.scale//2))
     # Stationary actors never take a walking step to update their Z.
     # Mesh.target returns the centroid of the chosen triangle.
@@ -44,7 +44,7 @@ def npc(field,i,point,command,*,opened=None,chest=False):
     z=round(sum(struct.unpack_from("<h",data,8+24*point[2]+8*n)[0] for n in range(3))/3)
     init=bytes([0xa1,i])+place(*point,z=z)+bytes([0xd6,0])+u16(talk_range)+bytes([0xc7,1,0x7e,0,0xa4,1])
     s=Script(field.text)
-    s.label("loop")
+    s.emit(on_load).label("loop")
     if opened:
         if chest:s.emit(0xbc,0,0,0,1)
         with s.test(opened):s.goto("done")
@@ -64,7 +64,8 @@ def loop(s,commands,room,p,*,targets=None):
     actions.refresh(s,options)
     # Field transitions can inherit the world engine's temporary PHS lock.
     # Keep Echoes open everywhere and leave Save subject to the seed.
-    s.emit(setb(1,31,0 if room in (72,74) or options["save_anywhere"] else 2))
+    can_save=room in ship_rooms(options) or options["save_anywhere"]
+    s.emit(setb(1,31,0 if can_save else 2))
     position=bytes([0x75,0x44,0x44,0,198,200,202,204])
     s.emit(position)
     s.label("release").emit(wait(1))
@@ -84,7 +85,7 @@ def loop(s,commands,room,p,*,targets=None):
             s.emit(0x0a,0x33,0x30,248,249,250,st.invoke(7))
         with s.test((3,st.MENU_RETURN,3)):
             s.emit(setb(3,st.MENU_RETURN,0),0x33,1,0x4a,1,jump(room,0,0,0x7fff,64))
-        if options["ironman"] and not options["no_saving"] and (room in (72,74) or options["save_anywhere"]):
+        if options["ironman"] and not options["no_saving"] and can_save:
             with s.test((3,st.MENU_RETURN,2)):
                 s.emit(setb(3,st.MENU_RETURN,0),0x33,1,0x4a,1).goto("save")
         s.emit(setb(3,st.MENU_RETURN,0)).goto("resume")
@@ -125,6 +126,16 @@ def opening(layout,t,plan):
     field.actor(1,bytes.fromhex("a100a000a50000470e286b36011900b30080"))
     layout.install(116)
 
+# Field model and conversation for each member of the airship crew.
+# Keep practice and rest at their familiar positions in the main corridor.
+CREW={
+    72:(((72,8),"pilot"),((72,9),"mission"),((72,10),"navigator")),
+    74:(((72,8),"training"),((72,9),"mission"),((72,10),"rest")),
+    66:(),
+    73:(((73,8),"mission"),),
+    76:(((76,3),"chocobo"),),
+}
+
 def bridge(s,p,t,room,mesh,start,actors):
     targets=paths.links(p,room,None)
     t.doors[room]=paths.install(mesh,start,actors,targets)
@@ -135,13 +146,14 @@ def bridge(s,p,t,room,mesh,start,actors):
             extra="\nR1  Cycle nearby paths" if t.floors else ""
             s.message(actions.heading("Pilot")+"\nReady when you are!\n〇  Talk      ☐  Take an exit"+extra+"\n△  Menu  /  Echoes")
         menus.safe_stop(s,p.o,room)
-        commands=["pilot","mission","navigator"]
-    else:commands=["training","mission","rest"]
+    commands=[command for _,command in CREW[room]]
     t.actors[room]=dict(zip(commands,actors,strict=True))
     loop(s,commands,room,p,targets=targets)
     paths.follow(s,t,p,room,None,targets)
-    menus.contracts(s,p,"resume")
+    if "mission" in commands:menus.contracts(s,p,"resume")
     if p.o["ironman"] and not p.o["no_saving"]:menus.save_menu(s,p.o)
+    if room==76:events.meet_racer(s)
+    if room not in (72,74):return
     if room==72:
         s.label("pilot").select([("Take the helm","depart"),("Stay aboard","resume")],
                                  title=actions.heading("Pilot"))
@@ -172,13 +184,23 @@ def lessons(s,p):
         actions.fight(s,p,n,"resume",escape=True)
         s.goto("menu")
 
+def bridge_sky(field):
+    """Play the six original sky frames on a background-only actor."""
+    script=Script(field.text).label("clouds")
+    for i in range(1,7):
+        script.emit(wait(2),0xe1,0,1,i,0xe0,0,1,i%6+1)
+    script.goto("clouds")
+    field.ev.actorNames.append("Sky")
+    field.actor(len(field.ev.actorNames)-1,b"",script.build())
+
 def crew(layout,t,p,cast,songs):
-    for n in (74,768):t.points[n]=(n,*Mesh(layout[n]).landing([]))
-    for room in (72,74,768):
+    meshes={n:Mesh(layout[n]) for n in (*ship_rooms(p.o),768)}
+    for n,mesh in meshes.items():
+        if n!=72:t.points[n]=(n,*mesh.landing([]))
+    for room,mesh in meshes.items():
         field=layout[room]
-        mesh=Mesh(field)
-        if room!=72:t.points[room]=(room,*mesh.landing([]))
-        title={72:"Highwind",74:"Crew quarters",768:"Heart of the Crater"}[room]
+        if layout.expanded:field.layers=field.initial_layers()
+        title="Heart of the Crater" if room==768 else "Highwind" if room==72 else room_title(room,p.o)
         music(field,title,p,songs)
         s=Script(field.text)
         init=field.background()+controller(s,title,p.o)
@@ -188,19 +210,21 @@ def crew(layout,t,p,cast,songs):
             s.emit(wait(16))
             events.ending(s,p,t)
         else:
-            cast.assign(room,party_models()+[(72,8),(72,9),(72,10)])
+            cast.assign(room,party_models()+[ref for ref,_ in CREW[room]])
             player(field,p)
+            if room==72:bridge_sky(field)
             start=t.points[room][1:]
             used=[start]
-            for i in range(3):
+            for i in range(len(CREW[room])):
                 # Continue restores direction zero. Keep the pilot directly ahead
                 # of both new arrivals and players reloading a bridge checkpoint.
-                preferred=(6,22,24)[i] if room==72 and layout.walking else None
+                preferred=(6,22,24)[i] if room==72 and layout.walking else {73:19,76:5}.get(room)
                 pos=mesh.target(start,used,field.ev.scale,near=i==0 and room==72,preferred=preferred)
                 used.append(pos)
-                npc(field,9+i,pos,1+i)
+                coat=events.racing_coat(field) if room==76 else b""
+                npc(field,9+i,pos,1+i,on_load=coat)
             s.emit(wait(18))
-            if layout.walking:
+            if layout.walking or room not in (72,74):
                 bridge(s,p,t,room,mesh,start,used[1:])
                 field.actor(0,init,s.build())
                 layout.install(room)
@@ -417,7 +441,9 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     t=Terrain(layout,plan.routes,plan.o)
     if 489 in t.points and plan.o["date"]:
         t.points[489]=(489,-5175,-7000,4,128)
-    for n in (*t.locations,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
+    # Pack and overlay both already reserve the bridge and crew corridor.
+    rooms=(*t.locations,*ship_rooms(plan.o)[2:])
+    for n in (*rooms,72,74,116,768):layout[n].text.remember=plan.o["remember_cursor"]
     cast=Cast(layout)
     if plan.o["sephiroth"]:
         from . import outfits
@@ -435,12 +461,12 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     if layout.walking:
         from .safety import audit
         quality=audit(t,plan)
-    layout.pack(t.locations)
+    layout.pack(rooms)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)
     ledger.apply(disc,plan,charts)
     if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
-    patch_field(layout,t.locations,plan)
+    patch_field(layout,rooms,plan)
     stats=layout.finish()
     if layout.walking:stats["quality"]=quality
     progress(1)

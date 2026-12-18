@@ -3,7 +3,7 @@ from collections import defaultdict
 import struct
 from engine.data import AREAS, HEROES, SUPPORTS, VEHICLES, KEYS, RELICS, SUMMONS, BOSSES
 from engine.goals import GOALS
-from engine.rooms import fields
+from engine.rooms import fields,ship_rooms,title
 from . import state as st
 from .ff7.ff7text import encode
 from .native import MODULES,payload,symbol
@@ -71,7 +71,7 @@ def index(p,charts):
         if p.race_routes:access|=(1+list(AREAS).index(k))<<1
         areas.extend(struct.pack("<HH2BHH3Bx6s",name(a.name),name(AREAS[r.origin].name),x,y,r0,n0,
                                  len(local),len(checks)//12-n0,access,needs(r.needs,6)))
-    for i,desc in [(72,"Highwind"),(74,"Crew quarters")]:add_room(i,desc,255)
+    for i in ship_rooms(o):add_room(i,"Highwind" if i==72 else title(i,o),255)
     for k in tokens:
         icon=HEROES.index(k) if k in HEROES else 255
         icons.extend(struct.pack("<4H",name(k),flag(st.OWN[k]),icon,0))

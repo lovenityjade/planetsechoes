@@ -11,10 +11,6 @@ enum { BATTLES=TABS, LINK, PARTY, SUSPEND, AUTOSAVE, RESCUE, ACTIONS };
 #define BACKBUFFER (*(volatile int*)0x80062f58)
 #define RETURN EV[95]
 
-static int ship(void){
-    return !S.world&&(VAL(0xca4+184)==72||VAL(0xca4+184)==74);
-}
-
 static int available(int choice){
     if(choice<TABS)return enabled(choice);
     if(choice==BATTLES)return HAS(16);

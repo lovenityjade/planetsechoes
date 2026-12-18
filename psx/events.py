@@ -1,7 +1,7 @@
 """Special encounters, story beats, short credits and the single-disc finale."""
 from engine.data import HEROES,TURKS,AREAS
 from engine.settings import stream
-from .vm import bit,number,party,jump,wait,movie,item,add,setb,addw,setw,u16,game
+from .vm import Script,bit,number,party,jump,wait,movie,item,add,setb,addw,setw,u16,game
 from . import state as st
 from .actions import heading,gate,fight,line,refresh
 from .terrain import DECK
@@ -115,9 +115,37 @@ def ending(s,p,t):
     s.label("return").emit(jump(*DECK))
 
 
+BIRDS=("Kweh","Coco","Mint","Tide","Dusk","Sunny")
+COATS=("Yellow","Yellow","Green","Blue","Black","Gold")
+
+def racing_coat(field):
+    """Run the original Highwind stall's colour effect on the chosen bird."""
+    # The two yellows share one clip. Follow with green, blue, black
+    # and gold. Only the KAWAI commands and their wait are retained.
+    clips=[]
+    for i in range(len(field.old)):
+        if not field.old.startswith(b"\x28\x18\x06",i):continue
+        if field.old.startswith(b"\x28\x04\x06\x01\x29",i+27):
+            clips.append(field.old[i:i+32])
+    if field.name!="FSHIP_5" or len(clips)!=5:
+        raise ValueError("Unexpected Highwind chocobo colours")
+    s=Script(field.text)
+    for rider,clip in enumerate(clips[1:],3):
+        with s.when(3,87,0,rider):s.emit(clip).goto("ready")
+    s.emit(clips[0]).label("ready")
+    return s.build()
+
+def meet_racer(s):
+    # Observing the hold must never start breeding or change the race entry.
+    s.label("chocobo")
+    for i,(name,coat) in enumerate(zip(BIRDS,COATS)):
+        with s.when(3,87,0,i+1):
+            s.emit(number(14,68+2*i))
+            s.message(heading(name+"   "+coat)+"\nStamina  {NUM}\nWark!").goto("resume")
+    s.message("Wark!").goto("resume")
+
 def stables(s,o):
-    names=("Kweh","Coco","Mint","Tide","Dusk","Sunny")
-    colors=("Yellow","Yellow","Green","Blue","Black","Gold")
+    names,colors=BIRDS,COATS
     lineage=("Kweh and Coco","Kweh and Coco","Mint and Tide","Dusk and Coco")
     s.label("breed").emit(st.invoke(8),number(3,89))
     s.select([("Breed","pair"),("Choose a racer","choose-bird"),("Back","resume")],

@@ -328,8 +328,14 @@ def test_tracker_manual_and_shared_points(tab):
 def test_tracker_pending_room_selection_and_filters(tab):
     p,url=tab
     p.goto(url+"tracker.html?lang=en")
-    p.locator("#areas").select_option("tower")
+    p.locator("#areas").select_option("ship")
     rooms=p.locator("#rooms")
+    assert set(rooms.locator("option").all_text_contents())=={
+        "Highwind","Crew quarters","Outer deck","Operations","Chocobo hold"}
+    rooms.select_option("76")
+    assert p.locator("#location").inner_text()=="Chocobo hold"
+    assert p.locator("#next-room").is_hidden()
+    p.locator("#areas").select_option("tower")
     rooms.select_option("228")
     assert p.locator("#point-panel .check-row").count()==0
     assert not p.locator(".area-rooms .chosen .mark").count()

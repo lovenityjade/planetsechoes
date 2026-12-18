@@ -8,7 +8,7 @@ cannot trap a player in a map-load loop.
 import math
 import struct
 from engine.data import AREAS
-from engine.rooms import TITLES,entry,neighbors,title,original
+from engine.rooms import TITLES,entry,neighbors,title,original,ship_rooms
 from .passages import CLIMB,PANEL,OUTDOORS
 from . import atlas, state as st, travel
 from .ff7.ff7text import encode
@@ -18,8 +18,9 @@ from .vm import jump,setb
 REQUEST=237
 
 def links(p,room,key):
-    if room==72:return [74]
-    if room==74:return [72]
+    ship=ship_rooms(p.o)
+    if room in ship:
+        return [n for n in ship if n!=74] if room==74 else [74]
     targets=neighbors(key,p.o)[room]
     if room==entry(key,p.o):
         targets=[0]+targets
@@ -53,7 +54,7 @@ def locations(mesh,start,actors,targets):
     for i,dest,_ in gates(field):
         a,b,c,u,v,w=struct.unpack_from("<6h",field.map.sections[4],56+24*i)
         if dest<65:dest=0
-        if field.name=="FSHIP_4":dest=72
+        if field.name=="FSHIP_4" and targets==[72]:dest=72
         doors.setdefault(dest,[]).append(((a+u)//2,(b+v)//2,(c+w)//2))
     used=[]
     radius=max(65,min(580,round(scale*.39)))
@@ -73,7 +74,12 @@ def locations(mesh,start,actors,targets):
         # In COSMO the original entrance sits behind the campfire. Its
         # two narrow triangles admit the mesh search but repel the player.
         # Keep the exit on the same side of the fire as the arrival.
-        if field.name=="COSMO" and dest in (525,541):
+        if field.name=="FSHIP_4" and len(targets)>1:
+            # Use the position inside each retail doorway. The bridge
+            # uses a field script instead of a physical gateway line.
+            anchor={72:46,66:29,73:17,76:12}[dest]
+            q=next(p for p in points if p[3]==anchor)
+        elif field.name=="COSMO" and dest in (525,541):
             q=next(p for p in points if p[3]=={525:232,541:137}[dest])
         else:q=max(points,key=score)
         chosen[dest]=q

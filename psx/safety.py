@@ -8,7 +8,7 @@ import struct
 from collections import defaultdict
 from engine.data import AREAS
 from engine.goals import GOALS
-from engine.rooms import borders
+from engine.rooms import borders,ship_rooms
 from engine.quality import verify
 from . import menus, paths, state as st
 from .vm import jump, setb, setw, bit
@@ -195,7 +195,8 @@ def check_room(t,n):
 
 def audit(t,p):
     result=verify(p)
-    require(set(t.doors)==set(t.locations)|{72,74}==set(t.actors),0,"uncompiled room")
+    ship=set(ship_rooms(p.o))
+    require(set(t.doors)==set(t.locations)|ship==set(t.actors),0,"uncompiled room")
     graph={n:check_room(t,n) for n in t.doors}
     actual={(n,dest) for n,key in t.locations.items() for dest in graph[n]
             if dest and t.locations[dest]!=key}
@@ -212,7 +213,8 @@ def audit(t,p):
     for n,exits in graph.items():
         for dest in exits:incoming[dest].add(n)
     require(closure(0,incoming)==reachable,0,"no independent way back")
-    require(graph[72]==[74] and graph[74]==[72] and "pilot" in t.actors[72],72,"crew or pilot missing")
+    require(closure(72,graph)==ship and closure(72,incoming)==ship,72,"inaccessible cabin")
+    require("pilot" in t.actors[72] and "training" in t.actors[74],72,"crew or pilot missing")
     for k in p.routes:
         room=t.entry(k)
         require(0 in graph[room],room,"no world return")

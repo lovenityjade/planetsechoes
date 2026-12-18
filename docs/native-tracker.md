@@ -8,6 +8,10 @@ Le réglage **Donjons → Original** conserve les embranchements, les culs-de-sa
 
 Approche une flèche. Utilise R1 si plusieurs passages sont à portée, puis Carré pour prendre celui qui s’affiche. Rond sert à examiner un objet, ouvrir un coffre ou parler. Si tu es arrivé en vol, la sortie vers le monde te rend le Highwind à sa position de départ. Pour écourter les trajets, choisis **Compact** avant la génération. Les anciens fichiers sans ce choix se chargent en Compact.
 
+En mode Original, les quartiers de l’équipage donnent sur le pont extérieur, la salle des opérations et l’écurie. L’officier des opérations rappelle les objectifs et leurs destinataires. Le chocobo de l’écurie porte la couleur du coureur choisi à la ferme. Lui parler ne valide aucun check. En mode Compact, la passerelle et les quartiers restent accessibles.
+
+À bord, ouvre Map et appuie sur Carré pour afficher la salle actuelle. Avec Map Tracker, les flèches parcourent les cartes des salles du Highwind. Carré revient à la salle où se trouve l’équipe. Si seule la minicarte est activée, elle montre uniquement l’endroit actuel.
+
 Sur la carte du monde, Select fait défiler les vues du jeu. Avec Map Tracker, les carrés à contour noir sont dessinés sur la grande carte uniquement. Ils partagent les coordonnées de l’atlas et laissent le curseur du joueur au premier plan. Chaque point regroupe les checks visibles de toutes les entrées qui le partagent. Un point passe au gris une fois ces checks terminés. En course avec entrées mélangées, une entrée encore inconnue ne révèle que son accès.
 
 ## Commandes actuelles

@@ -100,7 +100,7 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
     from psx.safety import audit
     from psx.terrain import Terrain
     from psx.vm import jump
-    from engine.rooms import locations
+    from engine.rooms import locations,ship_rooms
     p=generate("Layers",dict(goals=["shards"],entrances=entrances,keycards="Separate",
         character_gating=True,sephiroth=True,remember_cursor=True))
     with Disc(".tmp/pristine/ff7-3.bin") as disc:
@@ -116,7 +116,9 @@ def test_original_passage_corruption_is_rejected(monkeypatch,entrances):
         for n,key in t.locations.items():
             idx=[i for i,c in enumerate(p.checks) if c.area==key]
             world.destination(l,t,p,n,key,idx,cast,songs)
-        assert audit(t,p)["fields"]==len(locations(p.routes,p.o))+2
+        assert audit(t,p)["fields"]==len(locations(p.routes,p.o))+len(ship_rooms(p.o))
+        assert "mission" in t.actors[73] and "chocobo" in t.actors[76]
+        assert {dest for dest,_,_ in t.doors[74]}=={72,66,73,76}
         if entrances=="Vanilla":
             from psx import state
             from psx.safety import check_room,routed

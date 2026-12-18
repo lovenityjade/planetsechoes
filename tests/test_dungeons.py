@@ -9,7 +9,7 @@ from engine.data import AREAS
 from engine.dungeons import TRAILS,TRANSIT,COPIES
 from engine.logic import checks_for
 from engine.plan import generate
-from engine.rooms import borders,entry,fields,locations,neighbors,original,title,walk,contact
+from engine.rooms import borders,entry,fields,locations,neighbors,original,title,walk,contact,ship_rooms
 from engine.settings import (DIFFICULTIES,LENGTHS,Invalid,envelope,parse_envelope,flags,
                              parse_flags,preset,typed)
 from psx.ff7.ff7text import encode
@@ -34,6 +34,16 @@ def test_default_and_legacy_tournaments():
     assert generate("Replay").seal!=generate("Replay",settings).seal
     with pytest.raises(Invalid):typed({"dungeon_layout":"Empty"})
 
+@pytest.mark.parametrize("mode",["Original","Compact"])
+def test_highwind_cabins(mode):
+    p=generate("Crew",{"dungeon_layout":mode})
+    ship=ship_rooms(p.o)
+    assert set(ship)==({66,72,73,74,76} if mode=="Original" else {72,74})
+    assert not set(ship).intersection(locations(p.routes,p.o))
+    assert set(links(p,74,None))==set(ship)-{74}
+    for room in ship:
+        if room!=74:assert links(p,room,None)==[74]
+
 def test_new_rooms_never_become_random_extra_checks():
     def signatures(mode):
         return [(c.id,c.room,c.area,c.kind,c.needs) for c in checks_for(typed({
@@ -45,7 +55,7 @@ def test_new_rooms_never_become_random_extra_checks():
     assert len(short)==175 and short.items()<=full.items()
     assert full.keys()-short.keys()==set(TRANSIT)
     assert set(COPIES)<=TRANSIT.keys()
-    n=len(set(full)|{0,72,74,116,768})
+    n=len(set(full)|{0,*ship_rooms(DEFAULTS),116,768})
     assert ROWS+8*n<=MODULES["directory"][0]-FIELD_BASE
 
 @pytest.mark.parametrize("mode",["Original","Compact"])

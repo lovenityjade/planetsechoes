@@ -148,8 +148,12 @@ class Walk:
             here=self.entity(me)
             gap=math.dist(here[:3],xyz)
             if stop():
+                # The renderer reads the previous field VM position.
+                # Release the pad and verify the prompt after the last
+                # movement frame before committing to Square or Circle.
                 self.g.run(8)
-                return
+                if stop():return
+                continue
             path=route(m,here[3],point[3],avoid)
             if j and j%24==0 and path and max(dist(here,v) for v in history[-24:])<scale*.32:
                 avoid.add((here[3],path[0]))
@@ -355,6 +359,32 @@ class Walk:
         self.steps("Triangle 160 Up Up Circle 210 @echoes Up Circle 44 @rescue Circle 1040")
         self.wait_for(72)
 
+def ship(g):
+    """Tour the active Highwind rooms and return via the original doors."""
+    from engine.rooms import ship_rooms
+    assert g.plan.start=="Highwind"
+    g.start()
+    rooms=ship_rooms(g.plan.o)
+    g.door(74)
+    for room in rooms[2:]:
+        g.door(room)
+        g.g.shot("aboard-"+str(room))
+        if room in (73,76):
+            g.actor(9)
+            g.g.run(100)
+            assert g.window(),(room,"No dialogue")
+            g.g.shot("talk-"+str(room))
+            g.press(delay=100)
+            if room==73:
+                assert g.window()==6,"Missing objectives"
+                g.g.shot("objectives")
+                g.press("Cross",100)
+            assert not g.window(),(room,"Conversation still open")
+        g.door(74)
+    g.door(72)
+    assert g.room()==72 and g.checked()==0
+    g.event("complete",cabins=len(rooms),seal=g.plan.seal)
+
 def refused(g,areas):
     """Test missing keys without leaving the field, then walk back out."""
     g.start()
@@ -498,6 +528,7 @@ def main():
     a.add_argument("profile")
     a.add_argument("--verbose",action="store_true")
     a.add_argument("--survey",help="all or comma-separated area keys")
+    a.add_argument("--ship",action="store_true")
     a.add_argument("--refused",help="comma-separated open regions with adjacent locked doors")
     a.add_argument("--approach",action="store_true")
     a.add_argument("--all-paths",action="store_true")
@@ -511,7 +542,8 @@ def main():
         core=Probe(base,args.profile)
         try:
             w=Walk(core,plan,disc,args.verbose)
-            if args.refused:refused(w,args.refused.split(","))
+            if args.ship:ship(w)
+            elif args.refused:refused(w,args.refused.split(","))
             elif args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths)
             else:shards(w,rescue=not args.walk_out)
         except Exception:

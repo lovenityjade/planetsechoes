@@ -40,6 +40,10 @@ class Field:
         # poses. Without it the base tiles expose their green fill colour.
         # Use the open doorway to the inner room. Both renderers read this.
         if self.name=="COLNE_5":out.extend((0xe0,0,1,2))
+        # Keep the sky behind the Highwind windows and the world on
+        # the monitor in Operations even with the story director gone.
+        if self.name=="FSHIP_25":out.extend((0xe0,0,1,1))
+        if self.name=="FSHIP_3":out.extend((0xe4,0,3,0xe0,0,3,1))
         return bytes(out)
 
     def initial_layers(self):
