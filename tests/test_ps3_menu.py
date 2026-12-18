@@ -378,3 +378,6 @@ def test_objective_summary_counts_active_rows_only(menu, fr):
     assert menu.row("required")[1] == "1 / 2"
     assert menu.row("targets")[1] == "3"
     assert ("2 parmi 3" if fr else "2 from 3") in menu.row("required")[2]
+    assert ("1 objectif sur 2" if fr else "Complete 1 of 2") in menu.row("required")[2]
+    menu.editor.assign("required", 2)
+    assert ("2 objectifs sur 2" if fr else "Complete 2 of 2") in menu.row("required")[2]

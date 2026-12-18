@@ -225,8 +225,12 @@ class Menu:
                 draws = e.max_reports()
                 needed = e.o["required"]
                 pool = len(e.o["goals"])
-                tip = self.t(f"Report {needed} of {draws} to their NPCs. The last report grants the reward.",
-                             f"Valide {needed} objectifs sur {draws} auprès de leurs PNJ. Le dernier rapport donne la récompense.")
+                if needed == 1:
+                    tip = self.t(f"Complete 1 of {draws} and report to its NPC for the reward.",
+                                 f"Valide 1 objectif sur {draws} auprès du PNJ concerné pour recevoir la récompense.")
+                else:
+                    tip = self.t(f"Complete {needed} of {draws} and report to each NPC. The last report grants the reward.",
+                                 f"Valide {needed} objectifs sur {draws} auprès de leurs PNJ. Le dernier rapport donne la récompense.")
                 if e.o["random_goals"]:
                     tip = self.t(f"Draw {draws} from {pool}. ", f"Tirage de {draws} parmi {pool}. ") + tip
             if f["kind"]=="number":
