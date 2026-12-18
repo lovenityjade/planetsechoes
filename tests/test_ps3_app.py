@@ -1,0 +1,64 @@
+"""Exercise the controller flow without a network or original game data."""
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from engine.patch import compile_patch
+from engine.settings import canonical
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    labels = Path(".tmp/ps3/en.json")
+    if not labels.exists():
+        pytest.skip("Generate labels with node ps3/locale.mjs")
+    monkeypatch.syspath_prepend(str(Path("ps3").resolve()))
+    monkeypatch.setitem(sys.modules, "_pedisplay", SimpleNamespace(
+        buttons=lambda: 0, render=lambda *args: None))
+    import pe_app
+    menu = pe_app.Menu(tmp_path, json.loads(labels.read_bytes()))
+    menu.editor.seed = "Private tournament"
+    menu.editor.assign("race", True)
+    menu.open("build")
+    monkeypatch.setattr(pe_app, "HOME", tmp_path)
+    monkeypatch.setattr(pe_app, "TRACKS", tmp_path)
+    monkeypatch.setattr(pe_app, "SIZES", (1, 2, 3))
+    for index in pe_app.SIZES:
+        (tmp_path / f"secret-{index}.bin").write_bytes(bytes(index))
+    yield pe_app, menu
+    sys.modules.pop("pe_app", None)
+    sys.modules.pop("pe_writer", None)
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_offline_and_retry(app, monkeypatch, capsys, fr):
+    module, menu = app
+    menu.fr = fr
+    sent = []
+    def fetch(data):
+        sent.append(data)
+        if len(sent) == 1:
+            raise ConnectionError("Private tournament")
+        return compile_patch(menu.editor.config())
+    monkeypatch.setitem(sys.modules, "_petransport", SimpleNamespace(fetch=fetch))
+    assert ("horloge" if fr else "clock") in module.create(menu)
+    # The same request is accepted after reconnection, then local media fail.
+    assert module.create(menu) == ("Échec du contrôle des originaux." if fr else "Original disc check failed.")
+    assert sent == [canonical(menu.editor.config()).encode()] * 2
+    assert all(b"secret-" not in data for data in sent)
+    assert len(list(module.TRACKS.iterdir())) == 3
+    logs = capsys.readouterr().out
+    assert "Private tournament" not in logs and "secret-" not in logs
+
+
+def test_missing_disc_and_invalid_rules_never_contact_service(app, monkeypatch):
+    module, menu = app
+    monkeypatch.setattr(module, "request_recipe", lambda cfg: pytest.fail("unexpected request"))
+    menu.editor.assign("permadeath", True)
+    menu.editor.assign("character_gating", True)
+    assert module.create(menu)
+    menu.editor.assign("character_gating", False)
+    (module.TRACKS / "secret-3.bin").unlink()
+    assert "PSXISO" in module.create(menu)

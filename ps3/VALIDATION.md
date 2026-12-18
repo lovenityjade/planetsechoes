@@ -39,13 +39,21 @@ With no internal card assigned the game paused Auto Save and allowed play to con
 
 The general suite passed 449 tests with 58 environment-dependent skips. The overlapping private runs covered the skipped groups with local US tracks (52 passed), Chromium and the remaining game integrations (238 passed, one DuckStation scenario skipped). The separate `test_duckstation_bridge` run then passed with the private emulator enabled. Do not add the totals. Most of these checks preceded the room progress change. The bridge test confirms the first tracked Kalm pickup and manual Sector 5 Key simulation in the desktop companion. The app is independent of that companion.
 
+## Recovery preview 04
+
+The initial RPCS3 package was built with the free-space check linked against libsysfs. During a fresh build of A5412E88 the emulator process was terminated at merge 9%. Only a receipt marker and a 32514048-byte temporary BIN remained. The first retry exposed an unsupported lstat call in the PPU runtime. The remaining data were intact. Replacing the two Python modules in the emulated installation with the 04b versions and loading slot 2 again reached verification, recovery and a fresh merge. The retry finished with no staging directory left. Both the BIN and CUE matched the Linux reference byte for byte using cmp. The BIN has the same 02fc…0b12 digest listed above and the CUE SHA-256 is `e7816dda27f27a33f29267d9d667734481f536f5f8bdac9d4486b21f86fa17ff`. This exercise used an abruptly terminated emulator process with the host filesystem still online.
+
+The 04c package (SHA-256 `0e24938239dcc71180c111973c3379a9c47272b21780e643deb864da569ad570`) reuses the 04 executable and includes the later menu and seed slot changes. Its staged pe_*.py files matched the sources at `3863213`. This is a private candidate. Prior hardware results apply to 03b and 03c.
+
+On Gaming-PC, 74 tests with PE_RETAIL enabled passed, including the private reference and race builds. After the latest menu changes all 53 PS3-specific tests passed separately. The latter include simulated network failure and retry, refusal of invalid media, request body checks, controller privacy in both languages, default location text widths and low-space handling. Host process-exit tests cover failures before, between and after the two renames. They use synthetic tracks. These tests do not simulate HDD write-cache loss or complete power failure on a console.
+
 ## Reproduce the game checks
 
 Set up the private test tree as in [field tests](../docs/field-tests.md). Use standard zlib 1.3.1 and Pillow 12.2.0 for the browser reference. Set BASE to the directory containing the reference build for the test seed, including the PE2 export, CUE and BIN. Use unique profile names.
 
 ```sh
 node ps3/locale.mjs
-python -m pytest -q tests/test_ps3_menu.py tests/test_ps3_settings.py tests/test_ps3_writer.py
+python -m pytest -q tests/test_ps3_*.py
 python tests/duck_walk.py "$BASE" fresh-duck --collect --limit 1
 python tests/reboot.py "$BASE" fresh-card --recover kalm.ground.328 kalm.chest.330
 python tests/traverse.py "$BASE" fresh-win --witness
