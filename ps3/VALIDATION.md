@@ -47,6 +47,20 @@ The 04c package (SHA-256 `0e24938239dcc71180c111973c3379a9c47272b21780e643deb864
 
 On Gaming-PC, 74 tests with PE_RETAIL enabled passed, including the private reference and race builds. After the latest menu changes all 53 PS3-specific tests passed separately. The latter include simulated network failure and retry, refusal of invalid media, request body checks, controller privacy in both languages, default location text widths and low-space handling. Host process-exit tests cover failures before, between and after the two renames. They use synthetic tracks. These tests do not simulate HDD write-cache loss or complete power failure on a console.
 
+## Installed package checks · 04c and 04d
+
+The 04c package was installed in RPCS3 and on the physical PS3. The private package transfer was checked by reading the installer back, then the four installed controller and writer scripts were compared against the build host. The hardware session and RPCS3 independently saved the same synthetic race configuration via controller actions. The two configuration files had identical SHA-256 digests. The home screen masked the name in RPCS3.
+
+RPCS3 built 357566 sectors and the BIN and CUE matched the browser-matched PC build byte for byte. The race output had no seed export or spoiler logs. In an isolated QA folder only, the saved test configuration was paired with a copy of the RPCS3 output for gameplay testing. The race walkthrough was refused. A PCSX-ReARMed exploration run reached 25 checks. Continue restored the last safe checkpoint with 24. After training to level 26, both Junon fights that had stopped earlier runs awarded their checks. The next run reached 34 checks and returned to the title screen at the underwater boss. This does not establish a full race completion.
+
+In a separate RPCS3 profile, an empty media directory stopped the job before networking. Temporarily withholding the trust bundle produced the French request error. Restoring the bundle and retrying three synthetic tracks of the right sizes reached source verification and failed without any output. Original media were never present in the fault profile.
+
+The 04d package (SHA-256 `67b845c6ec565db6ef0678693c76c5cae049c484bbe1ecff70e5d68e58896dcf`) includes the weight and controller changes in `a8afdef`. The package gate checked 440 entries. All 65 PS3 tests passed with the staged and installed directories. The RPCS3 controller test set the first weight to 1, cleared it and loaded the saved race. EBOOT matched its staged prefix with a 48-byte trailer. The gate checks runtime contents and installation integrity. It is not a legal or licensing review.
+
+On the physical PS3, 04c finished building the new race disc in about 14 minutes. The status log reached publication, the temporary directory disappeared and the PSXISO folder contained the expected 840995232-byte BIN and exact 86-byte CUE. The capture device stopped providing usable frames at application launch. Hardware progress was checked using the local status log, output metadata and CUE. The BIN stayed on the console. Its SHA-256 is unconfirmed. No claim of hardware gameplay on this second disc is made.
+
+On RPCS3 the installed 04d completed the same race in about four minutes. Both output files passed cmp against both 04c and the PC reference. The reference BIN SHA-256 is `f7e9fb16d21c2c6d46064c2870ed19b48b30b77bcabbd2b530b7912f5a7e0b90` and CUE SHA-256 is `8e3daa1f045e53a99a550883a438f17df8ea7fb1ccf6fd222f30982fa1403239`. No private race configuration is included here.
+
 ## Reproduce the game checks
 
 Set up the private test tree as in [field tests](../docs/field-tests.md). Use standard zlib 1.3.1 and Pillow 12.2.0 for the browser reference. Set BASE to the directory containing the reference build for the test seed, including the PE2 export, CUE and BIN. Use unique profile names.
@@ -61,4 +75,4 @@ python tests/traverse.py "$BASE" fresh-win --witness
 
 ## Open release checks
 
-Generate a fresh disc on the final package and test longer routes on hardware. Test physical controller input, insufficient space, interruptions, retry, invalid media and offline behavior. Review bilingual text fitting, the elapsed time on hardware and the package contents. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
+Restore capture and confirm the second physical BIN hash. Install 04d on hardware, exercise the revised settings with a real controller, build and play a fresh disc, and verify battle return, progression, save recovery and completion. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
