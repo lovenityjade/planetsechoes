@@ -112,6 +112,19 @@ python tests/ps3_grunt.py "$BASE" fresh-grunt
 python tests/ps3_grunt.py "$BASE" fresh-grunt-duck --duck
 ```
 
+## Isolated volume test on Gaming-PC
+
+On 2026-12-18 a private Linux mount namespace held a read-only bind mount of the three originals and a separate tmpfs for both PECHOES and PSXISO. The test replaced the PS3 free-space query with statvfs on that volume. The first attempt refused to build with 64 MiB free. The second started with 1152 MiB and the volume was reduced to 64 MiB during merge. The actual write failed with ENOSPC. Both attempts left the work and output directories empty.
+
+A third attempt exited with code 42 during world editing after a complete merge, leaving only private work. The retry recovered and produced the 357566-sector 7BD2826B BIN and CUE. Both passed cmp against the PC reference, and the three source CRC32 and SHA-256 checks passed after the retry. This tests the Linux writer path with the console transaction code. Physical HDD failure, firmware storage reporting and power loss remain unverified.
+
+From the private test tree with the browser-matched libraries and 1152 MiB of spare memory, run under the Gaming-PC temperature guard:
+
+```sh
+PYTHONPATH=.tmp/wasm/pil:. LD_LIBRARY_PATH="$PWD/.tmp/wasm/zlib-1.3.1" \
+  python ../film-guard.py unshare -Ur -m --propagation private python -u tests/ps3_volume.py "$BASE"
+```
+
 ## Open release checks
 
-Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Check insufficient space, interruption and retry on a safe test volume. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
+Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
