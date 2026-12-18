@@ -8,8 +8,9 @@ Le serveur calcule et vérifie la seed sans recevoir les disques. Le moteur loca
 
 ## Changelogs Discord
 
-- Toujours publier un changelog Discord lors de chaque changement majeur de Planet’s Echoes. Utiliser les salons appropriés, en anglais d’abord puis en français. Indiquer clairement si le changement est en développement, en test ou disponible, son effet pour les joueurs et les éventuelles actions requises.
-- Regrouper les corrections mineures par version ou par lot cohérent. Envoyer un seul récapitulatif par langue pour le lot, sans message par bug ou par commit. Inclure les correctifs du même lot dans l’annonce majeure quand c’est possible.
+- Toujours consigner les changements majeurs et les correctifs dans le changelog Discord. Publier un seul bloc daté par journée de changements (heure de Montréal, America/Toronto) dans chaque salon linguistique, en anglais d’abord puis en français.
+- Si le bloc du jour existe déjà, modifier ce même message pour ajouter les changements ultérieurs, même majeurs. Préserver les entrées précédentes, regrouper les correctifs par thème et condenser le bloc si nécessaire. Aucun message supplémentaire par bug, commit ou version le même jour.
+- Indiquer clairement si le changement est en développement, en test ou disponible, son effet pour les joueurs et les éventuelles actions requises.
 - Vérifier les publications existantes avant l’envoi pour éviter les doublons. Si Discord est inaccessible, conserver le texte à publier et signaler que l’envoi reste en attente. Ne jamais diffuser de seeds privées, de liens de téléchargement personnels ni de données de jeu.
 
 ## Principes de jeu
