@@ -8,9 +8,9 @@ import sys
 from .package_check import check
 
 ROOT = Path(__file__).resolve().parent
-REV = "04j"
+REV = "04k"
 NAME = "Planets-Echoes-Preview-" + REV
-EXPECTED = "37c130b5842e92bc50f9c7d43d9c3b6b3170a37493479efde826c7ca19995614"
+EXPECTED = "0c525031de2642c9c203bff4db3a56cb5d69309ec47595e658ca4cf374689172"
 NOTICES = ("README.md", "CURL.txt", "MBEDTLS.txt", "PSL1GHT.txt", "ZLIB.txt")
 
 

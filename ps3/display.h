@@ -76,8 +76,15 @@ static int buttons(void){
 }
 
 static int glyph(unsigned id,int x,int y,uint32_t color,int draw){
-    if(id==0x2019)id=39;
-    if(id==0x2014||id==0x2013)id=45;
+    // Barlow C1 atlas slots from assets.py. The font has no arrow.
+    switch(id){
+        case 0x153:id=128;break;
+        case 0x152:id=129;break;
+        case 0x2019:id=130;break;
+        case 0x2013:id=131;break;
+        case 0x2014:id=132;break;
+        case 0x2192:id='>';break;
+    }
     if(id<32||id>255)id=63;
     unsigned char *g=skin+W*H*4+(id-32)*1281;
     if(draw&&y>=20&&y<H-21&&x>=0&&x<W-32){

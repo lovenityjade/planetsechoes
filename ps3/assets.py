@@ -100,6 +100,9 @@ font=ImageFont.truetype('web/assets/fonts/BarlowSemiCondensed-Medium.ttf',25 if 
 data=bytearray()
 for i in range(32,256 if app else 127):
     c=chr(i) if chr(i).isprintable() else " "
+    # Reuse C1 control slots in the studio font only (see display.h).
+    if app:
+        c={128:"œ",129:"Œ",130:"’",131:"–",132:"—"}.get(i,c)
     cell=Image.new('L',(32,40))
     ImageDraw.Draw(cell).text((1,19),c,font=font,anchor='lm',fill=255)
     data.append(round(font.getlength(c)))

@@ -381,3 +381,52 @@ def test_objective_summary_counts_active_rows_only(menu, fr):
     assert ("1 objectif sur 2" if fr else "Complete 1 of 2") in menu.row("required")[2]
     menu.editor.assign("required", 2)
     assert ("2 objectifs sur 2" if fr else "Complete 2 of 2") in menu.row("required")[2]
+
+
+def test_translated_controls_keep_wire_values(menu):
+    menu.open("Victoire")
+    menu.editor.assign("goals", ["checks", "roster", "shards"])
+    menu.editor.assign("random_goals", True)
+    menu.editor.assign("goal_count", 2)
+    menu.editor.assign("reward", "Black Materia")
+    before = menu.editor.config()
+    menu.fr = True
+    assert menu.row("reward")[:2] == ("Récompense globale", "Matéria noire")
+    assert menu.row("random_goals")[:2] == ("Tirage des objectifs", "Oui")
+    assert menu.display("All", "entrances") == "Toutes"
+    assert menu.display("All", "banned_materia") == "All"
+    assert menu.display("Black Materia", "inventory") == "Black Materia"
+    menu.open("weights", "random_goals")
+    assert [r[0] for r in menu.view()[4]] == ["Non", "Oui"]
+    menu.press(2)
+    menu.open("weights", "reward")
+    assert [r[0] for r in menu.view()[4]] == ["Victoire", "Matéria noire"]
+    menu.press(2)
+    menu.open("plando")
+    assert menu.row("entrances")[0] == "Entrées"
+    menu.press(2)
+    menu.fr = False
+    assert menu.row("reward")[1] == "Black Materia"
+    assert menu.editor.config() == before
+
+
+def test_bilingual_setting_widths(menu):
+    from PIL import ImageFont
+    from pe_menu import FR_LABELS, FR_HELP
+    assert FR_LABELS.keys() <= FIELDS.keys() | SECTIONS.keys()
+    assert FR_HELP.keys() <= FIELDS.keys()
+    font = ImageFont.truetype("web/assets/fonts/BarlowSemiCondensed-Medium.ttf", 25)
+    widths = {}
+    def width(text):
+        for c in text:
+            if c not in widths:
+                widths[c] = round(font.getlength(c))
+        return sum(widths[c] for c in text)
+    for fr in (False, True):
+        menu.fr = fr
+        for k, f in FIELDS.items():
+            assert width(menu.title(k)) <= 354, k
+            if f["kind"] == "choice":
+                values = [menu.display(v, k) for v in f["options"]]
+                assert len(set(values)) == len(values), k
+                assert all(width(v) <= 256 for v in values), k

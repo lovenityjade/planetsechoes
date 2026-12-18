@@ -41,6 +41,126 @@ TITLES = {
 }
 
 
+# Keep every serialized identifier and US game name intact. Only translate
+# presentation strings, using the owning field to disambiguate values.
+FR_LABELS = {
+    "Wacky Modes": "Modes déjantés",
+    "random_goals": "Tirage des objectifs", "all_checks": "Tous les emplacements",
+    "hybrid_roster": "Stratège · recrues", "hybrid_checks": "Stratège · checks",
+    "hybrid_bosses": "Stratège · boss", "showdown": "Duel final", "zack_prayer": "La prière promise",
+    "entrances": "Mélange des entrées", "mix_groups": "Croiser villes et donjons",
+    "safe_start": "Départ sécurisé", "keep_final": "Conserver l’entrée finale",
+    "keycards": "Cartes Shinra", "progressive_vehicles": "Véhicules progressifs",
+    "random_start": "Départ aléatoire", "minigames": "Mini-jeux", "encounters": "Rencontres aléatoires",
+    "party_size": "Taille maximale de l’équipe", "starting_level": "Niveau initial",
+    "recruitment_level": "Niveau des recrues", "random_characters": "Recrues aléatoires",
+    "excluded_characters": "Personnages exclus", "restricted_characters": "Recrues difficiles d’accès",
+    "duplicates": "Personnages en double", "character_gating": "Accès liés aux personnages",
+    "character_stats": "Statistiques aléatoires", "permanent_party": "Équipe permanente",
+    "shared_exp": "EXP en réserve", "exp_split": "Partage de l’EXP",
+    "starting_equipment": "Équipement initial", "random_limits": "Limites aléatoires",
+    "maximum_knowledge": "Limites des autres héros", "avalanche": "Pour Avalanche !",
+    "legends": "Les légendes survivent", "outfits": "Tenues de Wall Market",
+    "progressive_items": "Objets progressifs", "monster_box": "Monstres en coffre",
+    "boss_box": "Boss en coffre", "empty_chests": "Coffres vides", "gil_chests": "Gils en coffre aléatoires",
+    "inventory": "Inventaire initial", "gil": "Gils", "drop_rate": "Chance de butin",
+    "drops": "Butin aléatoire", "steals": "Vols aléatoires", "morphs": "Objets de Morph aléatoires",
+    "steal_rate": "Réussite du vol", "rare_steal": "Chance de vol rare",
+    "reroll_battle": "Tirage à chaque combat", "boss_rewards": "Récompenses des boss",
+    "materia_level": "Progression des matérias", "materia_slots": "Emplacements aléatoires",
+    "materia_growth": "Croissance aléatoire", "random_mp": "Coût en MP aléatoire",
+    "enemy_skills": "Talents ennemis aléatoires", "skill_locations": "Sources des talents ennemis",
+    "summons": "Invocations aléatoires", "progressive_materia": "Matérias progressives",
+    "no_duplication": "Sans copie à la maîtrise", "banned_materia": "Matérias exclues",
+    "bossmizer": "Mélange des boss", "enemizer": "Mélange des ennemis",
+    "scaling": "Adaptation du niveau", "boss_hp": "PV des boss", "enemy_hp": "PV des ennemis",
+    "stat_variance": "Variation des stats ennemies", "weaknesses": "Faiblesses aléatoires",
+    "resistances": "Résistances aléatoires", "status_immunities": "Immunités aléatoires",
+    "no_escape": "Fuite interdite", "free_escape": "Fuite garantie", "free_sense": "Analyse gratuite",
+    "boss_sense": "Analyse des boss", "show_hp": "Afficher les PV ennemis",
+    "show_cap": "Afficher les dégâts plafonnés", "break_damage": "Dépasser 9 999 dégâts",
+    "break_hp": "Dépasser 9 999 PV", "shopsanity": "Prix des boutiques",
+    "sell_price": "Prix de revente", "no_selling": "Vente interdite", "no_shops": "Achats interdits",
+    "random_shops": "Articles aléatoires", "preserve_shop": "Garder les spécialités",
+    "limited_stock": "Stock limité", "unique_shops": "Boutiques uniques",
+    "exclude_ultimates": "Exclure les objets ultimes", "key_shops": "Objets clés en vente",
+    "character_shops": "Recrutement en boutique", "healing_shop": "Boutique de soins garantie",
+    "healing_items": "Soins garantis", "battle_square": "Arène aléatoire",
+    "fort_rewards": "Butin aléatoire au Fort Condor", "dig": "Fouilles aléatoires",
+    "safe": "Combinaison aléatoire", "piano": "Mélodie aléatoire", "password": "Mot de passe Shinra aléatoire",
+    "rocket_code": "Code de la fusée aléatoire", "date": "Rendez-vous aléatoire",
+    "opening": "Cinématique d’ouverture", "bike": "Moto de Cloud", "ending": "Cinématique de fin",
+    "always_run": "Course automatique", "fast_field": "Marche rapide",
+    "fast_world": "Carte du monde accélérée", "fast_battle": "Combats accélérés",
+    "no_intro": "Sans intro de combat", "instant_text": "Texte instantané",
+    "skip_fanfare": "Passer la fanfare", "fast_results": "Résultats accélérés",
+    "short_supernova": "Supernova abrégée", "save_anywhere": "Sauvegarder partout",
+    "auto_save": "Sauvegarde automatique", "phs_anywhere": "PHS partout",
+    "auto_sort": "Tri automatique", "chest_counter": "Compteur de coffres",
+    "remember_cursor": "Mémoriser le curseur", "skip_naming": "Garder les noms",
+    "breeding": "Élevage instantané", "highwind_speed": "Vitesse du Highwind",
+    "summon_length": "Animations d’invocation", "limit_length": "Animations des limites",
+    "permadeath": "Mort permanente", "solo": "Défi solo", "no_materia": "Sans matérias",
+    "no_summons": "Sans invocations", "no_items": "Sans objets", "no_healing": "Sans objets de soin",
+    "no_limits": "Sans limites spéciales", "no_equipment": "Équipement fixe",
+    "no_inns": "Sans auberges", "ironman": "Vie unique", "no_saving": "Sans sauvegarde",
+    "glass_cannon": "Canon de verre", "level_cap": "Niveau plafonné",
+    "silver": "Chocobo argenté", "sapphire": "Arme de saphir", "red_army": "Armée de chocobos rouges",
+    "sephiroth": "Les figurines", "turks": "Mon oncle bosse chez Squaresoft", "chair": "La chaise",
+    "frogs": "Final Grenouille VII", "one_hp": "Un seul PV", "materia_addict": "Accro aux matérias",
+    "no_magic": "Magie interdite", "pacifist": "Pacifiste", "lava": "Le sol est en lave",
+    "price_of_life": "Le prix de la vie", "last_standing": "Dernier survivant",
+    "tonberries": "Que des Tonberries !", "all_weapons": "Que des ARMES !",
+    "chair_only": "La chaise ou rien", "turks_everywhere": "Des Turks partout", "tax": "Taxe Shinra",
+    "map_tracker": "Suivi sur la carte", "character_tracker": "Suivi des recrues",
+    "boss_tracker": "Suivi des boss", "minimap": "Mini-carte", "random_music": "Musiques aléatoires",
+    "palettes": "Palettes aléatoires", "cosmetic_seed": "Seed d’apparence",
+    "race": "Mode course", "mystery": "Seed mystère", "weights": "Poids du tirage",
+    "spoilers": "Journal des révélations", "reveal": "Part révélée",
+    "playthrough": "Guide de progression", "spheres": "Étapes de progression", "plando": "Placements manuels",
+}
+
+FR_VALUES = {
+    "Victory": "Victoire", "Black Materia": "Matéria noire",
+    "Glitchless": "Sans glitch", "Glitch": "Avec glitches",
+    "Vanilla": "D’origine", "Towns": "Villes", "Dungeons": "Donjons",
+    "Regional": "Par région", "By type": "Par type", "All": "Toutes", "Decoupled": "Découplées",
+    "Grouped": "Groupées", "Separate": "Séparées", "Optional": "Facultatifs", "None": "Aucun",
+    "Required": "Obligatoires", "Off": "Non", "On": "Oui", "Random": "Au hasard",
+    "Average": "Moyenne", "Highest": "Maximum", "Mixed": "Mixte", "Locations": "Lieux",
+    "Chests": "Coffres", "Recruit copies": "Autoriser les doubles",
+    "Full": "Intégral", "Divide": "Répartir", "Unrestricted": "Sans restriction",
+    "Balanced": "Équilibré", "Progressive": "Progressif", "Vanilla tier": "Palier d’origine",
+    "Improved": "Améliorée", "Guaranteed": "Garanti", "Instant": "Immédiate",
+    "Fast": "Rapide", "Slow": "Lente", "Very Slow": "Très lente", "Never Level": "Bloquée",
+    "Location": "Lieu", "Player": "Équipe", "Hybrid": "Hybride",
+    "Free": "Gratuit", "Cheap": "Bon marché", "Affordable": "Abordable", "Expensive": "Cher",
+    "Short": "Abrégées", "Skip": "Passer", "Recommended": "Recommandés", "Custom": "Au choix",
+    "Partial": "Partiel", "Magic Defense": "Défense magique", "Damage": "Dégâts",
+    "Status": "États", "Overflow": "Dépassements", "item": "Objet", "materia": "Matéria",
+    "hero": "Héros", "key": "Objet clé", "boss": "Boss", "entrance": "Entrée",
+    "Sector gate skip": "Porte du secteur", "Stairwell skip": "Escalier", "Ropeway skip": "Téléphérique",
+    "Mansion clip": "Traversée du manoir", "Forest skip": "Forêt", "Glacier descent": "Descente du glacier",
+}
+
+FR_HELP = {
+    "auto_save": "Après une progression, sauvegarde au prochain passage sûr sur la carte 1, fichier 15. Modifiable dans Triangle puis Echoes. Indisponible en vie unique ou sans sauvegarde.",
+    "character_gating": "Des récompenses annexes exigent un héros précis. Incompatible avec la mort permanente.",
+    "random_shops": "Tire les marchandises à la création de la seed, même avec les prix d’origine. Activé dans les préréglages.",
+    "sephiroth": "Retrouve les figurines puis cherche Sephiroth en ville. Ajoute Dis Pair au butin. Incompatible avec le duel final.",
+    "last_standing": "Mort permanente avec relève par les réservistes vivants. Après une défaite, le combat reste à refaire. En duel final, la mort de Cloud met fin à la partie.",
+    "all_checks": "Le quota de checks suit le nombre d’emplacements actifs.",
+    "showdown": "Cloud seul contre Sephiroth. Chaque allié recruté peut prier une fois. En mort permanente, perdre Cloud termine la partie.",
+    "zack_prayer": "Rencontre Zack. Sa rare prière dépend de la survie d’Aerith et du fantôme de l’église.",
+    "minigames": "Choisis Aucun pour passer les épreuves. La scène de la moto reste disponible.",
+    "equipment": "Sans restriction autorise un équipement ultime dès le premier coffre. Progressif suit les paliers des objets progressifs.",
+    "materia_level": "Immédiate donne le niveau maximal. Rapide divise les paliers d’AP par quatre.",
+    "progressive_materia": "Les copies débloquent les paliers de la matéria. Incompatible avec une progression bloquée.",
+    "scaling": "Lieu reprend le niveau du boss local. Équipe utilise le niveau moyen arrondi vers le bas. Hybride fait la moyenne des deux, arrondie vers le haut. D’origine garde la puissance initiale.",
+    "shopsanity": "Gratuit met les prix à zéro. D’origine conserve les prix du jeu. Les autres profils tirent les prix au hasard. Articles aléatoires contrôle le contenu.",
+}
+
+
 class Menu:
     def __init__(self, directory, labels=None, tracks=None):
         self.tracks = Path(tracks or "/dev_hdd0/PSXISO")
@@ -59,6 +179,8 @@ class Menu:
         return fr if self.fr else en
 
     def title(self, k):
+        if self.fr and k in FR_LABELS:
+            return FR_LABELS[k]
         if k in FIELDS:
             return FIELDS[k]["label"] if self.fr else self.en["fields"][k][0]
         if k in SECTIONS:
@@ -129,13 +251,16 @@ class Menu:
             return DIFFICULTIES[i], LENGTHS[j], HOURS[j]
         return self.en["levels"][i], self.en["lengths"][j], self.en["hours"][j]
 
-    def display(self, value):
+    def display(self, value, field=None):
         if type(value) is bool:
             return self.t("On","Oui") if value else self.t("Off","Non")
         if isinstance(value, (dict,list)):
             return str(len(value))
         if value in AREAS:
             return AREAS[value].name
+        if field and (FIELDS[field]["kind"] == "choice" or field in ("tricks", "custom_fixes", "spoiler_types")):
+            if self.fr:
+                return str(FR_VALUES.get(value, value))
         return str(value if self.fr else self.en["choices"].get(value,value)) or "-"
 
     def locked(self, item):
@@ -155,7 +280,7 @@ class Menu:
         dependencies = {"showdown": True} if item == "zack_prayer" else FIELDS[item].get("when", {})
         for parent, value in dependencies.items():
             if o[parent] != value:
-                return "-", self.t("Requires ", "Nécessite ") + self.title(parent) + " / " + self.display(value)
+                return "-", self.t("Requires ", "Nécessite ") + self.title(parent) + " / " + self.display(value, parent)
 
     def row(self, item):
         key, group, _, pos = self.stack[-1]
@@ -214,8 +339,8 @@ class Menu:
             if disabled:
                 return self.title(item), *disabled
             f = FIELDS[item]
-            tip = f["help"] if self.fr else self.en["fields"][item][1]
-            value = self.display(e.o[item])
+            tip = FR_HELP.get(item, f["help"]) if self.fr else self.en["fields"][item][1]
+            value = self.display(e.o[item], item)
             if item == "targets":
                 # Saved presets keep quotas for deselected goals. Only the
                 # current list has rows on the next screen.
@@ -250,7 +375,8 @@ class Menu:
             return self.title(key), "PSXISO", self.t("Confirm to verify all three originals and build the disc locally.",
                 "Confirme pour vérifier les trois originaux et créer le disque sur la console.")
         if key in ("weights","plando") and group is None:
-            return self.title(item), str(len(e.o[key].get(item,{}))), self.title(key)
+            name = self.t(*TITLES[item]) if key == "plando" else self.title(item)
+            return name, str(len(e.o[key].get(item,{}))), self.title(key)
         value = e.read(key,item,group)
         if key in ("goals","targets"):
             g = GOALS[item]
@@ -259,7 +385,7 @@ class Menu:
                 cap = e.caps()[item]
                 if item == "hybrid":
                     return name, "-", self.t("Set the three Hybrid quotas in Victory. Report to Shera.",
-                                             "Règle les trois quotas Hybrid dans Victoire. Fais ton rapport à Shera.")
+                                             "Règle les trois quotas du stratège dans Victoire. Fais ton rapport à Shera.")
                 if item == "heart":
                     return name, "-", g.npc + " / " + tip
                 if item == "checks" and e.o["all_checks"]:
@@ -271,7 +397,10 @@ class Menu:
                 if value > cap:
                     value = str(value) + " > " + str(cap)
             return name, self.display(value), g.npc+" / "+tip
-        name = self.display(item)
+        if key == "weights" and item in ("false", "true"):
+            name = self.display(item == "true")
+        else:
+            name = self.display(item, group if key == "weights" else key)
         if "." in name:
             area, _, rest = name.partition(".")
             if area in AREAS:
@@ -285,11 +414,11 @@ class Menu:
                     short = "Temple" if region == "Temple of the Ancients" else region
                     return short + " / " + detail, self.display(value), region + " / " + detail
                 name = region + " / " + rest
-        tip = self.title(group or key)
+        tip = self.t(*TITLES[group]) if key == "plando" and group else self.title(group or key)
         if key == "weights":
             tip = self.title(group) + self.t(
                 ". Use positive weights for Mystery Seed. A dash removes the choice. Zero disables it.",
-                ". Donne un poids positif pour Mystery Seed. Un tiret retire le choix. Zéro le désactive.")
+                ". Donne un poids positif pour la seed mystère. Un tiret retire le choix. Zéro le désactive.")
             if value == -1:
                 return name, "-", tip
         return name, self.display(value), tip
@@ -332,7 +461,8 @@ class Menu:
         key, group, rows, pos = self.stack[-1]
         start = max(0, min(pos-3, len(rows)-7))
         shown = [self.row(k) for k in rows[start:start+7]]
-        return (self.title(group or key), pos+1, len(rows), pos-start,
+        heading = self.t(*TITLES[group]) if key == "plando" and group else self.title(group or key)
+        return (heading, pos+1, len(rows), pos-start,
                 [(a,b) for a,b,_ in shown], self.message or shown[pos-start][2], self.fr)
 
     def press(self, b):
