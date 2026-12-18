@@ -86,7 +86,7 @@ These are emulator tests. Physical PS1, PS2, PS3 and Vita compatibility still ne
 
 All four Beginner presets keep Instant materia, three starting characters at level 16 and unrestricted equipment. The level setting is Hybrid with an adjustment of +5. Average the active team's levels, round down, then average that value with the encounter's reference level, round up and add five. Boss HP uses 100% of the hybrid HP calculation. The level rule also applies to regular enemies, which keep their 55% HP multiplier. Imported tournament rules keep their explicit values.
 
-On PCSX-ReARMed, a level 17 team with the same three members and initial equipment opened the following fights with Ice 3. These were separate controlled runs at level 17 to reproduce a player report. The table shows the first enemy's remaining HP after the spell, including any earlier self-damage.
+On PCSX-ReARMed, a level 17 team with the same three members and initial equipment opened the following fights with Ice 3 in Compact. These were separate controlled runs at level 17 to reproduce a player report. The table shows the first enemy's remaining HP after the spell, including any earlier self-damage.
 
 | Encounter | Previous preset | Revised preset | New starting HP |
 | --- | ---: | ---: | ---: |
@@ -97,3 +97,22 @@ On PCSX-ReARMed, a level 17 team with the same three members and initial equipme
 | Jenova BIRTH | 1,160 | 2,817 | 3,645 |
 
 Stronger weapons, elemental weaknesses and spell combinations can still finish a battle in one hit. There is no minimum turn count.
+
+### Repeating the test in Original
+
+```sh
+python tests/trials.py sample ice
+python tests/ice.py .tmp/trial/sampleice opening
+```
+
+The test uses `Highwind 74` (seal `6866C258`), a Beginner Sprint with the starting level changed to 17. Each formation gets a fresh boot with Cloud, Tifa and Vincent. The controller walks to the boss, selects Ice 3 from the Magic menu and verifies the 52 MP cost. It waits for the first loss of party HP after casting without queuing a second attack. Pass `--battle 288` and a new profile name to repeat just Fort Condor.
+
+| Encounter | Level | Max HP | Just before Ice 3 | After Ice 3 | Next party HP loss |
+| --- | ---: | ---: | ---: | ---: | --- |
+| CMD. Grand Horn | 23 | 2,645 | 2,645 | 1,484 | Tifa 191 |
+| Guard Scorpion | 20 | 2,045 | 2,045 | 1,407 | Cloud 59 |
+| Air Buster | 21 | 2,245 | 2,245 | 1,615 | Cloud 113 |
+| Aps | 23 | 2,545 | 2,204 | 1,397 | Cloud 84, Tifa 85, Vincent 76 |
+| Jenova BIRTH | 26 | 3,645 | 3,645 | 2,807 | Cloud 182, Tifa 179 |
+
+The HP losses are observations from one run. Attack choice, target and damage can vary. The regression checks the difficulty, starting boss HP, survival of the opening spell and a subsequent hit on the party.

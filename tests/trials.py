@@ -38,6 +38,9 @@ def recipe(name):
             dungeon_layout="Original" if name=="returns" else "Compact")
     if name=="compact":
         return "Highwind 1",dict(preset(DIFFICULTIES[0],LENGTHS[0]),dungeon_layout="Compact")
+    if name=="ice":
+        # Same three heroes as the level-17 reference on the short routes.
+        return "Highwind 74",dict(preset(DIFFICULTIES[0],LENGTHS[0]),starting_level=17)
     if name=="all":
         from expedition import qualification
         return "Jade 100",qualification()
@@ -50,7 +53,7 @@ def recipe(name):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("prefix",help="Unused local trial prefix")
-    ap.add_argument("cases",nargs="+",choices=(*PRESETS,*LEADERS,"all","heart","presets","explore","compact","returns","shortreturns"))
+    ap.add_argument("cases",nargs="+",choices=(*PRESETS,*LEADERS,"all","heart","presets","explore","compact","ice","returns","shortreturns"))
     opt=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",opt.prefix):ap.error("Invalid prefix")
     inputs=sorted((ROOT/".tmp/pristine").glob("ff7-?.bin"))
