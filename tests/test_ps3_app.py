@@ -62,3 +62,34 @@ def test_missing_disc_and_invalid_rules_never_contact_service(app, monkeypatch):
     menu.editor.assign("character_gating", False)
     (module.TRACKS / "secret-3.bin").unlink()
     assert "PSXISO" in module.create(menu)
+
+
+def test_private_offline_proof(app, monkeypatch, capsys):
+    from hashlib import sha256
+    from psx.base import make_cue
+    from psx.disc import RAW
+    module, menu = app
+    menu.tracks = module.TRACKS
+    monkeypatch.setattr(module, "request_recipe", lambda *_: pytest.fail("unexpected request"))
+    data = bytes(RAW * 3)
+    track = module.TRACKS / "Planets-Echoes-A012BC34.bin"
+    track.write_bytes(data)
+    make_cue(track)
+    menu.open("verify")
+    assert module.inspect(menu).startswith("CUE OK")
+    assert capsys.readouterr().out == f"Readback A012BC34 SHA-256 {sha256(data).hexdigest()}\n"
+    monkeypatch.setattr(module, "buttons", lambda: 2 | 8)
+    assert module.inspect(menu) == "Cancelled."
+    monkeypatch.setattr(module, "buttons", lambda: 0)
+    track.with_suffix(".cue").write_bytes(b"incorrect")
+    assert not module.inspect(menu).startswith("CUE OK")
+    assert capsys.readouterr().out == ""
+    assert track.read_bytes() == data
+
+
+def test_local_log_failure_does_not_reject_completed_disc(app, monkeypatch):
+    module, menu = app
+    def fail(*args, **kwargs):
+        raise OSError("no space")
+    monkeypatch.setattr(module, "print", fail, raising=False)
+    module.disc_result("Built", "A012BC34", "0" * 64)

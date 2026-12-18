@@ -43,6 +43,15 @@ def diagnosis(exc, stage):
     return where[-1] if where else type(exc).__name__
 
 
+def disc_result(operation, seal, digest):
+    """Local proof of a completed build or offline readback. No PE2 content."""
+    try:
+        print(operation, seal, "SHA-256", digest, flush=True)
+    except OSError:
+        # The disc has already been published or verified successfully.
+        pass
+
+
 def create(menu):
     t = menu.t
     last = None
@@ -65,7 +74,8 @@ def create(menu):
             return t("Keep one US BIN per disc in PSXISO.", "Garde un BIN US par disque dans PSXISO.")
         progress("network", 0)
         receipt = request_recipe(config)
-        seal, _, _ = generate(config, receipt, paths, HOME, TRACKS, progress)
+        seal, _, digest = generate(config, receipt, paths, HOME, TRACKS, progress)
+        disc_result("Built", seal, digest)
         return t("Disc saved in PSXISO. ", "Disque enregistré dans PSXISO. ") + seal
     except InterruptedError:
         return t("Cancelled.", "Annulé.")
@@ -95,7 +105,8 @@ def inspect(menu):
     last = -1
     def progress(x):
         nonlocal last
-        if buttons() in (-1, 2):
+        key = buttons()
+        if key < 0 or key & 2:
             raise InterruptedError()
         pct = int(100*x)
         if pct != last:
@@ -107,6 +118,7 @@ def inspect(menu):
         return menu.t("Cancelled.", "Annulé.")
     except (OSError, ValueError):
         return menu.t("Check the BIN and CUE in PSXISO.", "Vérifie le BIN et le CUE dans PSXISO.")
+    disc_result("Readback", seal, digest)
     return "CUE OK. BIN SHA-256 " + " ".join(digest[i:i+16] for i in range(0,64,16))
 
 
