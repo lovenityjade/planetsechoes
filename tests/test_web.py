@@ -179,6 +179,11 @@ def test_player_flow(tab,tmp_path):
     assert p.locator(".runner canvas").evaluate("n=>n.getAnimations().length") == 1
     assert p.locator(".milestones li").count()==4
     assert p.locator(".private-link input").get_attribute("type")=="password"
+    p.get_by_text("Afficher",exact=True).click()
+    assert p.locator(".private-link input").get_attribute("type")=="text"
+    assert p.locator(".private-link input").input_value()==p.url
+    p.get_by_text("Masquer",exact=True).click()
+    assert p.locator(".private-link input").get_attribute("type")=="password"
     p.locator(".pause-transfer").click()
     p.locator(".discs").wait_for()
     assert "Reprise à" in p.locator(".discs").inner_text()
@@ -248,6 +253,37 @@ def test_hosted_generator_and_outage(tab):
     available=True
     p.locator("#create").click()
     p.get_by_text("Generate disc",exact=True).wait_for()
+
+@browser
+def test_mobile_build_dock(tab):
+    p,url=tab
+    for lang in ["fr","en"]:
+        p.goto(url+"?lang="+lang)
+        p.locator("#validation.good").wait_for()
+        for width in (320,390,740):
+            p.set_viewport_size({"width":width,"height":640})
+            p.evaluate("window.scrollTo(0,0)")
+            assert p.locator("#summary-hash").inner_text()==p.locator("#hash").inner_text()
+            box=p.locator("#create").bounding_box()
+            assert 0<=box["y"]<640 and box["y"]+box["height"]<=640
+            assert box["x"]>=0 and box["x"]+box["width"]<=width
+            p.locator("#seed-overview").click()
+            assert 0<=p.locator("#seed").bounding_box()["y"]<400
+            p.locator("#create").click()
+            assert p.locator("#modal .terms").is_visible()
+            p.locator("#close").click()
+        p.locator('#seed').fill("")
+        p.locator("#validation.bad").wait_for()
+        assert p.locator("#create").is_disabled()
+        p.locator("#seed-overview").click()
+        assert p.locator("#validation").bounding_box()["y"]<500
+        p.locator("#seed").fill("Phone test")
+        p.locator("#validation.good").wait_for()
+        p.locator('[data-page="guide"]').click()
+        assert not p.locator(".launch").is_visible()
+        p.locator('[data-page="generator"]').click()
+        p.set_viewport_size({"width":1200,"height":840})
+        assert not p.locator("#seed-overview").is_visible()
 
 
 @browser

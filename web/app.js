@@ -23,6 +23,11 @@ $("#version").textContent="v"+C.version+" · Alpha";
 $("#seed").value=state.seed;
 $("#seed").oninput=e=>{state.seed=e.target.value;update();};
 $("#reroll").onclick=()=>{state.seed=randomId();$("#seed").value=state.seed;update();};
+$("#seed-overview").onclick=()=>{
+  const bad=$("#validation.bad");
+  (bad||$("#summary")).scrollIntoView({block:bad?"center":"start"});
+  (bad?.querySelector("button")||$("#summary")).focus({preventScroll:true});
+};
 $("#music").onclick=chooseMusic;
 $("#disc-skin").onclick=()=>{
   if(!skinDisc){$("#skin-file").click();return;}
@@ -63,6 +68,7 @@ document.addEventListener("keydown",e=>{
 function validation(type,message,section) {
   const node=$("#validation");
   node.className="validation "+type;
+  if(type==="bad"&&!active)$("#summary-hash").textContent=msg("À corriger");
   const dest=section?button(message,()=>pages.enter(section),"link"):el("span","",message);
   node.replaceChildren(dest);
 }
@@ -72,6 +78,7 @@ function readout(data) {
   $("#custom").textContent=state.custom?msg("Sur mesure"):C.levels[state.level];
   const digest=data?.hash;
   $("#hash").textContent=digest??"········";
+  $("#summary-hash").textContent=active?.hash??digest??"········";
   displaySeal($("#seal"),data?.icons||[]);
   const prop=data?.tracker, isHidden=o.race||o.mystery;
   $("#readout").replaceChildren(
@@ -113,7 +120,7 @@ function update() {
       $("#create").disabled=false;
     }catch(e){
       if(round!==revision)return;
-      if(hosted&&service&&(!e.status||e.status>=500)){
+      if(hosted&&service&&!active&&(!e.status||e.status>=500)){
         service=null;update();return;
       }
       validation("bad",e.message);
@@ -236,7 +243,8 @@ function terms(next=()=>{}) {
   const text=el("div","terms",
     el("p","",msg("Planet’s Echoes est une création indépendante de TheLovenityJade. Ce mode de jeu non officiel n’est ni affilié à Square Enix ni approuvé par cette société. Final Fantasy VII et les éléments d’origine appartiennent à leurs ayants droit.")),
     el("p","",msg("Utilise tes propres copies des trois disques US. Conserve tes originaux et tes sauvegardes. Ne publie ni les pistes, ni le jeu modifié, ni les fichiers de carte extraits de ta copie.")),
-    el("p","",msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » transfère tes trois pistes au serveur via Cloudflare. Les copies serveur sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif.")),
+    el("p","",hosted?msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » transfère tes trois pistes au serveur via Cloudflare. Les copies serveur sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif."):
+      msg("L’interface et la musique sont lues sur ton appareil. « Envoyer et générer » envoie tes pistes au générateur local. Ses copies sont supprimées avant la livraison, en cas d’échec, sur demande ou après une heure de transfert inactif.")),
     el("p","",msg("Ton lien privé expire 24 h après génération. Toute personne qui le détient peut récupérer ou effacer l’archive. Le code de téléchargement ne figure ni dans la seed, ni dans les flags.")),
     el("p","",msg("Cette alpha peut contenir des bugs. En acceptant, tu autorises également la lecture du Main Theme depuis ta copie. Tu peux couper la musique à tout moment.")));
   modal(msg("Conditions d’utilisation"),text,actions(button(msg("Fermer"),close),button(msg("J’accepte"),()=>{
@@ -250,7 +258,15 @@ const joburl=token=>location.origin+location.pathname+"#job="+token;
 function privateLink(job) {
   const node=input("password",joburl(job.token),msg("Lien privé de récupération"));
   node.readOnly=true;node.autocomplete="off";
-  return el("div","private-link",el("label","teal",msg("Lien privé sans compte")),
+  const reveal=button(msg("Afficher"),()=>{
+    const hidden=node.type==="password";
+    node.type=hidden?"text":"password";
+    reveal.textContent=hidden?msg("Masquer"):msg("Afficher");
+    reveal.setAttribute("aria-expanded",String(hidden));
+    if(hidden){node.focus();node.select();}
+  },"link");
+  reveal.setAttribute("aria-expanded","false");
+  return el("div","private-link",el("div","title-row",el("span","teal",msg("Lien privé sans compte")),reveal),
     el("div","form-row",node,button(msg("Copier"),copy(node))),help(msg("Garde ce lien pour retrouver le téléchargement. Toute personne qui le possède peut aussi l’effacer.")));
 }
 function cancelJob(job) {
@@ -281,12 +297,19 @@ function downloadJob(job) {
       const response=await api("job/download",{},job.token);
       const size=Number(response.headers.get("content-length"));
       let bytes=0;
-      const stream=response.body.pipeThrough(new TransformStream({transform(chunk,controller){
-        bytes+=chunk.length;controller.enqueue(chunk);b.textContent=msg("Téléchargement ")+Math.floor(bytes*100/size)+" %";
-      }}));
+      const stream=response.body.pipeThrough(new TransformStream({
+        transform(chunk,controller){
+          bytes+=chunk.length;controller.enqueue(chunk);
+          b.textContent=msg("Téléchargement ")+(size?Math.floor(bytes*100/size)+" %":diskSize(bytes));
+        },
+        flush(){
+          // Abort the writable stream before an incomplete file replaces the
+          // player's destination, including on a truncated response body.
+          if(!bytes||(size&&bytes!==size))throw Error(msg("Téléchargement incomplet. Réessaie avant l’expiration du lien."));
+        }
+      }));
       if(handle) await stream.pipeTo(await handle.createWritable());
       else download(await new Response(stream,{headers:{"Content-Type":"application/zip"}}).blob(),name);
-      if(bytes!==size)throw Error(msg("Téléchargement incomplet. Réessaie avant l’expiration du lien."));
     } finally {b.textContent=msg("Télécharger le ZIP");b.disabled=false;}
   });
 }
@@ -314,7 +337,7 @@ async function poll(job) {
   }
 }
 async function transfer(job){
-  job.paused=false;job.transferring=true;job.localStage=null;
+  job.paused=false;job.transferring=true;job.localStage=null;job.baseline=null;
   showJob(job);
   try{
     for(let n=1;n<=3&&job.phase==="waiting";n++){
@@ -362,6 +385,10 @@ function uploadPrompt(job=null,message="") {
     try {
       if(!job) {
         const response=await api("job",{method:"POST",body:{configuration:cfg,accepted:true}});
+        if(response.hash!==hash){
+          await api("job",{method:"DELETE"},response.token);
+          throw Error(msg("Le hash a changé. Recharge la page avant tout transfert."));
+        }
         active={...response,stopping:false};
         history.replaceState(null,"",joburl(active.token));
         $("#create").textContent=msg("Rouvrir ma partie");
@@ -403,7 +430,7 @@ function uploadPrompt(job=null,message="") {
     message?el("p","warning",message):null,choose,
     el("div","title-row",button(msg("Choisir les pistes BIN"),()=>choose.click()),volume),rows,
     job?help(msg("Resélectionne les pistes manquantes. La reprise est possible pendant une heure après le dernier bloc reçu.")):
-      help(msg("Le serveur effacera ses trois copies avant de te remettre un lien privé valide 24 h.")),
+      help(msg("Le serveur effacera ses trois copies avant de rendre le ZIP disponible pendant 24 h.")),
     actions(music,button(msg("Fermer"),close),create));
   if(job)block.append(privateLink(job),button(msg("Supprimer maintenant"),()=>cancelJob(job),"danger"));
   paint();

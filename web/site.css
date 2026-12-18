@@ -245,6 +245,8 @@ button.toggle[aria-checked=true] .toggle-dot:before{left:auto;right:8px;border-c
 .disc-row span{flex:1;font-size:.94rem}
 .disc-row button{min-width:26px;height:26px}
 #build-note{font-size:.83rem;line-height:1.25;text-align:center}
+.launch{display:contents}
+#seed-overview{display:none}
 .music-toggle{margin-right:auto}
 .progress .title-row{flex-wrap:nowrap}
 .phase{font-size:1.07rem}
@@ -311,6 +313,22 @@ progress::-moz-progress-bar{background:linear-gradient(#bbfff2,#13b9aa)}
 }
 @media (max-width:740px){
  html{scrollbar-gutter:auto}
+ html:has(#generator:not([hidden])){scroll-padding-bottom:94px}
+ body:has(#generator:not([hidden])) .shell{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ .launch{
+   position:fixed;z-index:6;bottom:0;inset-inline:0;display:grid;
+   grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;
+   padding:9px 3vw calc(9px + env(safe-area-inset-bottom));
+   background:linear-gradient(100deg,#0c205f,#030b2f 66%);
+   border-top:2px solid #9ab8ef;box-shadow:0 -5px 24px #0008
+ }
+ #seed-overview{display:grid;justify-items:start;padding:0 6px;min-width:102px;font-size:.86rem}
+ #seed-overview span:after{content:" ↓";color:var(--aqua)}
+ #summary-hash{letter-spacing:.05em;color:var(--ink);font-size:.97rem}
+ .launch #create{min-height:44px}
+ .launch #build-note{display:none}
+ .validation.bad+.stack #summary-hash{color:var(--gold)}
+ body:has(#generator:not([hidden]))>#toast{bottom:90px}
  .shell{width:95%}.top{flex-direction:column;align-items:stretch;padding-top:11px}
  .brand{justify-content:center}
  .brand img{width:min(68vw,275px)}

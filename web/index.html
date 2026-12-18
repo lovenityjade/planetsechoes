@@ -47,7 +47,7 @@
         </div>
         <div id="sheet"></div>
       </section>
-      <aside id="summary" class="stack">
+      <aside id="summary" class="stack" tabindex="-1">
         <section class="window summary">
           <div class="summary-head"><h2>Ma seed</h2><span class="flag" id="custom">Standard</span></div>
           <label class="small" for="seed">Numéro de seed</label>
@@ -60,8 +60,13 @@
           <dl id="readout"></dl>
           <div class="validation" id="validation" aria-live="polite"></div>
           <div class="stack small-gap">
-            <button class="primary" id="create" disabled>Générer le disque</button>
-            <small id="build-note" class="hint" hidden></small>
+            <div class="launch">
+              <button id="seed-overview" class="link" aria-controls="summary">
+                <span>Ma seed</span><strong id="summary-hash">········</strong>
+              </button>
+              <button class="primary" id="create" disabled>Générer le disque</button>
+              <small id="build-note" class="hint" hidden></small>
+            </div>
             <button id="save">Sauvegarder la seed</button>
             <div class="duo"><button id="export">Exporter</button><button id="import">Importer</button></div>
             <button class="link" id="flag-string">Flag String</button>

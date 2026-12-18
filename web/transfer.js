@@ -55,7 +55,19 @@ export function paintJob(job,service){
     change($("small",node),verified?"✓":Math.min(99,Math.floor(100*bytes/disc.size))+" %");
   });
   $(".transfer-volume").hidden=!waiting;
-  if(waiting)change($(".transfer-volume"),diskSize(sent)+" / "+diskSize(total));
+  if(waiting){
+    job.baseline??={at:performance.now(),done};
+    const seconds=(performance.now()-job.baseline.at)/1000;
+    let detail=diskSize(sent)+" / "+diskSize(total);
+    if(seconds>5&&done>job.baseline.done&&done<total){
+      // Estimate only the transfer. A queued build has no known duration.
+      const speed=(done-job.baseline.done)/seconds;
+      const left=Math.ceil((total-done)/speed);
+      detail+=" · "+diskSize(speed)+"/s · "+msg("Envoi restant ≈ ")+
+        (left>=60?Math.ceil(left/60)+" min":left+" s");
+    }
+    change($(".transfer-volume"),detail);
+  }
 }
 
 // Only the server's acknowledged offset can advance an upload. A lost
