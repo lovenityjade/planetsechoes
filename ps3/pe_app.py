@@ -84,7 +84,7 @@ def create(menu):
     except ConnectionError:
         return t("Request failed. Check rules, network and clock.", "Échec de la demande. Vérifie les règles, le réseau et l’horloge.")
     except Invalid as exc:
-        return str(exc) if menu.fr else menu.en["errors"].get(str(exc), "Invalid rules. Review objectives and incompatible settings.")
+        return menu.problem(exc, building=True)
     except OSError as exc:
         diagnosis(exc, last)
         if exc.errno == errno.ENOSPC:

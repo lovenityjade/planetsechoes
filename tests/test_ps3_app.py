@@ -93,3 +93,37 @@ def test_local_log_failure_does_not_reject_completed_disc(app, monkeypatch):
         raise OSError("no space")
     monkeypatch.setattr(module, "print", fail, raising=False)
     module.disc_result("Built", "A012BC34", "0" * 64)
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_bilingual_configuration_errors_and_race_privacy(app, monkeypatch, fr):
+    from engine.settings import Invalid
+    module, menu = app
+    menu.fr = fr
+    monkeypatch.setattr(module, "request_recipe", lambda _: pytest.fail("unexpected request"))
+    menu.editor.assign("permadeath", True)
+    menu.editor.assign("character_gating", True)
+    assert ("mort permanente" if fr else "Character Gating") in module.create(menu)
+    for mode in ("random_goals", "mystery"):
+        menu.editor.assign(mode, True)
+        message = module.create(menu)
+        assert ("en privé" if fr else "privately") in message
+        assert "mort permanente" not in message and "Character Gating" not in message
+        menu.editor.assign(mode, False)
+    for error in (OSError("/dev_hdd0/Private tournament"), Invalid("Private tournament")):
+        assert "Private tournament" not in menu.problem(error)
+    menu.editor.assign("race", False)
+    message = menu.problem(Invalid("La région de validation de Au cœur du Cratère est exclue."))
+    assert ("Au cœur du Cratère" if fr else "Heart of the Crater") in message
+
+
+def test_every_static_rule_error_has_an_english_label(app):
+    import ast
+    from pe_menu import FR_ERRORS
+    _, menu = app
+    tree = ast.parse(Path("engine/settings.py").read_text())
+    errors = {node.args[1].value for node in ast.walk(tree)
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and node.func.id == "require" and isinstance(node.args[1], ast.Constant)}
+    assert errors <= menu.en["errors"].keys()
+    assert FR_ERRORS.keys() <= menu.en["errors"].keys()

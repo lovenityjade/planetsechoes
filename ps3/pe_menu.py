@@ -161,6 +161,39 @@ FR_HELP = {
 }
 
 
+FR_ERRORS = {
+    "Race Mode": "Quitte le mode course pour modifier cette règle.",
+    "Heart of the Crater": "Au cœur du Cratère se joue seul.",
+    "Heart of the Crater se joue seul, hors tirage aléatoire.": "Au cœur du Cratère se joue seul, sans tirage.",
+    "Permadeath et Character Gating sont incompatibles.": "Désactive les accès liés aux personnages pour jouer en mort permanente.",
+    "Progressive Materia et Never Level sont incompatibles.": "Les matérias progressives sont incompatibles avec la progression bloquée.",
+    "Free Escape et No Escape sont incompatibles.": "Choisis entre la fuite garantie et la fuite interdite.",
+    "No Shops interdit les achats obligatoires et les boutiques garanties.": "Si les achats sont interdits, désactive les objets clés en vente, le recrutement en boutique et la boutique de soins garantie.",
+    "Maximum Knowledge nécessite Random Limit Breaks.": "Active les limites aléatoires pour apprendre les limites des autres héros.",
+    "La prière de Zack requiert Final Showdown.": "Active le duel final pour la prière de Zack.",
+    "Sephiroth recrutable est incompatible avec Final Showdown.": "Désactive Les figurines pour jouer le duel final.",
+    "Final Showdown nécessite une finale contre Sephiroth.": "Pour le duel final, choisis la récompense Matéria noire ou l’objectif Au cœur du Cratère.",
+    "Cloud doit pouvoir être recruté pour Final Showdown.": "Retire Cloud des personnages exclus pour le duel final.",
+    "Un défi solo avec Final Showdown impose Cloud au départ.": "Commence avec Cloud pour un défi solo avec duel final.",
+    "Le défi solo avec Aerith requiert Legends Never Die.": "Active Les légendes survivent pour jouer en solo avec Aerith.",
+    "Materia Addict requiert la magie, les matérias et Fire.": "Accro aux matérias nécessite la magie, les matérias et Fire.",
+    "No Materia exclut les pouvoirs et techniques liés aux matérias.": "Sans matérias, désactive les options d’analyse gratuite, de matérias progressives, de talents ennemis et de mélange des invocations.",
+    "Free Sense nécessite Sense.": "Retire Sense des matérias exclues pour utiliser l’analyse gratuite.",
+    "Pacifist interdit les objectifs de combat.": "Retire les objectifs de combat pour jouer en mode pacifiste.",
+    "Pacifist nécessite une victoire directe.": "Choisis la récompense Victoire pour jouer en mode pacifiste.",
+    "100 % Locations avec boss requiert des combats.": "Désactive Tous les emplacements en mode pacifiste avec des boss.",
+    "Pacifist nécessite des mini-jeux facultatifs ou désactivés.": "En mode pacifiste, rends les mini-jeux facultatifs ou désactive-les.",
+    "Hybrid doit avoir au moins un quota positif.": "Fixe au moins un quota positif pour La voie du stratège.",
+}
+
+FR_NPCS = {
+    "Kalm Traveler": "Voyageur de Kalm", "Commander": "Commandant", "Pilot": "Pilote",
+    "Corel elder": "Doyen de Corel", "Foreman": "Contremaître", "Ancient": "Ancien",
+    "Keeper": "Gardien", "Mayor Domino": "Maire Domino", "Miner": "Mineur",
+    "Gast's assistant": "Assistant de Gast", "Expedition chief": "Chef d’expédition",
+}
+
+
 class Menu:
     def __init__(self, directory, labels=None, tracks=None):
         self.tracks = Path(tracks or "/dev_hdd0/PSXISO")
@@ -381,22 +414,23 @@ class Menu:
         if key in ("goals","targets"):
             g = GOALS[item]
             name, tip = (g.fr,g.desc) if self.fr else self.en["goals"][item]
+            npc = FR_NPCS.get(g.npc, g.npc) if self.fr else g.npc
             if key == "targets":
                 cap = e.caps()[item]
                 if item == "hybrid":
                     return name, "-", self.t("Set the three Hybrid quotas in Victory. Report to Shera.",
                                              "Règle les trois quotas du stratège dans Victoire. Fais ton rapport à Shera.")
                 if item == "heart":
-                    return name, "-", g.npc + " / " + tip
+                    return name, "-", npc + " / " + tip
                 if item == "checks" and e.o["all_checks"]:
-                    return name, "100%", g.npc + " / " + tip
+                    return name, "100%", npc + " / " + tip
                 if not cap:
                     return name, "-", self.t("Unavailable with the current rules. Change the rules or remove this objective.",
                                              "Indisponible avec ces règles. Change les règles ou retire cet objectif.")
                 tip = (self.t("Maximum ", "Maximum ") + str(cap) + ". " + tip)
                 if value > cap:
                     value = str(value) + " > " + str(cap)
-            return name, self.display(value), g.npc+" / "+tip
+            return name, self.display(value), npc+" / "+tip
         if key == "weights" and item in ("false", "true"):
             name = self.display(item == "true")
         else:
@@ -465,6 +499,30 @@ class Menu:
         return (heading, pos+1, len(rows), pos-start,
                 [(a,b) for a,b,_ in shown], self.message or shown[pos-start][2], self.fr)
 
+    def problem(self, exc, *, building=False):
+        """Only display known rule names. Exception text can contain local paths."""
+        o = self.editor.o
+        if building and o["race"] and (o["mystery"] or o["random_goals"]):
+            return self.t("Invalid race rules. Review the draw and its limits privately.",
+                          "Règles de course invalides. Vérifie le tirage et ses limites en privé.")
+        msg = str(exc)
+        if isinstance(exc, Invalid):
+            if msg in self.en["errors"]:
+                if not self.fr:
+                    return self.en["errors"][msg]
+                return FR_ERRORS.get(msg, msg)
+            for key, field in FIELDS.items():
+                if msg == "Valeur invalide pour " + field["label"] + ".":
+                    return self.t("Invalid value for ", "Valeur invalide pour ") + self.title(key) + "."
+                if msg == "La région de " + field["label"] + " est exclue.":
+                    return self.t("Include the region for ", "Inclus la région de ") + self.title(key) + "."
+            for key, goal in GOALS.items():
+                if msg == "La région de validation de " + goal.fr + " est exclue.":
+                    return self.t("Include the turn-in region for " + self.en["goals"][key][0],
+                                  "Inclus la région de validation de " + goal.fr) + "."
+        return self.t("Invalid setting or file. Check rules and limits.",
+                      "Fichier ou réglage invalide. Vérifie les règles et les limites.")
+
     def press(self, b):
         self.message = ""
         try:
@@ -475,7 +533,7 @@ class Menu:
             elif isinstance(exc, FileNotFoundError):
                 self.message = self.t("Empty slot.", "Case libre.")
             else:
-                self.message = str(exc) if self.fr else self.en["errors"].get(str(exc), "Invalid setting or file. Check the selected rules and limits.")
+                self.message = self.problem(exc)
 
     def action(self, b):
         page = self.stack[-1]
