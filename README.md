@@ -6,6 +6,7 @@
   A PlayStation exploration randomizer by <strong>TheLovenityJade</strong><br>
   <a href="https://planetsechoes.com/">Website</a> ·
   <a href="https://discord.gg/wew3qaqPbB">Discord</a> ·
+  <a href="KNOWN_ISSUES.md">Known Issues · Problèmes connus</a> ·
   <a href="tracker/README.md">Companion tracker</a>
 </p>
 

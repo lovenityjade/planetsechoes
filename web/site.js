@@ -171,6 +171,28 @@ export function save(key,value,storage=localStorage) {
   storage.setItem("pe2."+key,JSON.stringify(value));
 }
 
+const issues = [
+  ["Signalements et risques","Reports and risks",[
+    ["Décor abîmé après le menu","Damaged scenery after closing the menu","Un correctif restaure les textures après le tracker de cartes. Si le décor reste corrompu dans DuckStation, précise la salle, le menu ouvert, le moteur graphique et la version de l’émulateur. Joins une capture recadrée.","A fix restores textures after viewing tracker maps. If scenery stays corrupted in DuckStation, include the room, menu, renderer and emulator version. Attach a cropped screenshot."],
+    ["Blocage en exploration","Stuck while exploring","La vérification du disque ne garantit pas que chaque parcours est jouable. À pied, essaie R1 pour changer de passage, puis Carré. Si tu restes coincé, utilise Triangle → Echoes → Rescue. Garde une sauvegarde manuelle séparée quand les règles le permettent.","Disc checks cannot guarantee every route is playable. On foot, press R1 to cycle exits, then Square. If stuck, try Triangle → Echoes → Rescue. Keep a separate manual save when the rules allow it."],
+    ["Boss en Débutant","Beginner bosses","Les boss ont été renforcés après des victoires en un coup avec Ice 3. Instant reste actif. Si le problème revient, indique le boss, les niveaux de l’équipe, le sort et les dégâts infligés et reçus.","Bosses were adjusted after reports of one-hit wins with Ice 3. Instant remains enabled. If this happens again, include the boss, party levels, spell and damage dealt and received."]
+  ]],
+  ["Fonctionnalités partielles","Partial features",[
+    ["Donjons et entrées","Dungeons and entrances","Original conserve les chemins d’exploration avec les mécanismes du scénario ouverts. Le mélange des entrées agit entre régions. Les anciens fichiers sans choix de donjon utilisent Compact, qui raccourcit les trajets.","Original keeps exploration paths with story locks open. Entrance shuffle works between regions. Older files without a layout use Compact, which shortens routes."],
+    ["Gold Saucer et élevage","Gold Saucer and breeding","Random Date propose une courte scène en télécabine. À la ferme, les couples sont prédéfinis et l’écurie accueille six chocobos.","Random Date offers a short gondola scene. The farm uses preset breeding pairs and has six stalls."],
+    ["Final Showdown et Sapphire Weapon","Final Showdown and Sapphire Weapon","Les prières affichent des portraits. Sapphire Weapon utilise un modèle recoloré d’Ultimate Weapon avec son propre combat.","Prayers appear as portrait cards. Sapphire Weapon uses a recolored Ultimate Weapon model with its own encounter."],
+    ["Tracker web en direct","Live web tracker","Le suivi automatique utilise le journal de DuckStation. Active Web tracker dans Echoes et configure le journal. Les relevés s’arrêtent pendant les menus, combats et cinématiques. Le tracker intégré fonctionne hors ligne.","Automatic updates use the DuckStation log. Enable Web tracker in Echoes and configure logging. Updates pause during menus, battles and cutscenes. The in-game tracker works offline."],
+    ["Sauvegarde automatique","Auto Save","Le jeu écrit après une progression à un point sûr, dans le fichier 15 de la carte 1. Une erreur suspend les écritures. Ironman utilise une suspension à usage unique. No Saving désactive les sauvegardes.","Progress is saved at safe checkpoints in slot 15 on card 1. An error pauses writes. Ironman uses a single-use suspend save. No Saving disables saves."]
+  ]],
+  ["Fonctionnalités absentes","Unavailable features",[
+    ["Doublons jouables et Turks","Playable duplicates and Turks","Recruit copies donne +5 en Force et Vitalité au héros déjà recruté. Impossible de jouer deux exemplaires du même héros. Les quatre Turks débloquent une attaque de soutien collective. Ils ne peuvent pas rejoindre l’équipe active.","Recruit copies grants +5 Strength and Vitality to an existing recruit. You cannot field two copies of one hero. The four Turks unlock a shared support attack and cannot join the active party."],
+    ["Formats et langues du jeu","Disc formats and game languages","Le générateur accepte uniquement les trois pistes BIN US d’origine en MODE2/2352. Les fichiers ISO, CHD, les autres régions et la traduction française du jeu ne sont pas pris en charge. Le site est bilingue.","The generator accepts only the three original US MODE2/2352 BIN tracks. ISO files, CHD files, other regions and French in-game text are unsupported. The website is bilingual."]
+  ]],
+  ["À valider","Still under test",[
+    ["Consoles et combinaisons de règles","Consoles and rule combinations","Les deux voies de victoire ont été atteintes sous DuckStation. PS1, PS2, PS3 et Vita restent à valider sur matériel réel. L’équilibrage et la fin de partie restent à vérifier pour l’ensemble des combinaisons.","Both victory paths have reached the credits in DuckStation. PS1, PS2, PS3 and Vita still need hardware verification. Balance and completion have yet to be verified across all rule combinations."]
+  ]]
+];
+
 function initAlpha(){
   const languages=$(".language-switch");
   const picker=languages.cloneNode(true);
@@ -203,6 +225,28 @@ function initAlpha(){
   const github=link("https://github.com/lovenityjade/planetsechoes/issues/new?template=bug_report.yml","GitHub ↗");
   const discord=link("https://discord.gg/wew3qaqPbB","Discord ↗");
   for(const a of [github,discord]){a.target="_blank";a.rel="noopener noreferrer";}
+  const caption=english?"Known Issues":"Problèmes connus";
+  const details=el("dialog","window modal alpha");
+  details.id="known-issues";
+  details.setAttribute("aria-labelledby","issues-title");
+  const titleIssues=el("h2","",caption);
+  titleIssues.id="issues-title";
+  const close=button(english?"Close":"Fermer",()=>details.close(),"primary");
+  const body=el("div","stack",el("div","small teal","ALPHA · v"+C.version+" · 2026-12-18"),
+    el("p","caution",english?"Fixes apply to newly generated discs. Keep your original ZIP and back up your memory card before switching builds.":"Les correctifs concernent les disques nouvellement générés. Conserve ton ZIP d’origine et copie ta carte mémoire avant de changer de version."));
+  const lang=english?1:0;
+  for(const group of issues){
+    body.append(el("h3","teal",group[lang]));
+    for(const item of group[2])body.append(el("p","",el("strong","",item[lang])," — ",item[lang+2]));
+  }
+  const list=link("https://github.com/lovenityjade/planetsechoes/blob/main/KNOWN_ISSUES.md"+(english?"#english":"#français"),"GitHub ↗");
+  list.target="_blank";list.rel="noopener noreferrer";
+  const bug=github.cloneNode(true);
+  bug.textContent=report+" ↗";
+  body.append(help(prompt),actions(list,bug,button(english?"Close":"Fermer",()=>details.close(),"link")));
+  details.append(el("div","title-row",titleIssues,close),body);
+  document.body.append(details);
+  const showIssues=()=>{details.showModal();details.scrollTop=0;};
   // A quick trip to the tracker can unload this page before "close" fires.
   const key="pe.alpha."+C.version;
   const remember=()=>{try{sessionStorage.setItem(key,"seen");}catch{}};
@@ -214,14 +258,16 @@ function initAlpha(){
   proceed.id="alpha-continue";
   proceed.autofocus=true;
   panel.append(heading,el("div","stack",el("div","small teal","PLANET’S ECHOES  ·  v"+C.version),
-    el("p","",scope),el("p","caution",warning),el("div","bug-help",el("h3","",report),help(prompt)),
+    el("p","",scope),el("p","caution",warning),button(english?"Known Issues · Partial and unavailable features":"Problèmes connus · Fonctions partielles et absentes",showIssues,"link teal"),el("div","bug-help",el("h3","",report),help(prompt)),
     actions(github,discord,proceed)));
   document.body.append(panel);
   const open=()=>panel.showModal();
   const header=$(".tools")||$(".topnav");
   const reportButton=button(report,open,"link");
   reportButton.id="report-bug";
-  header.append(reportButton);
+  const issuesButton=button(caption,showIssues,"link");
+  issuesButton.id="show-issues";
+  header.append(issuesButton,reportButton);
   let seen=false;
   try{seen=sessionStorage.getItem(key)==="seen";}catch{}
   if(!seen&&!location.hash.startsWith("#job="))open();

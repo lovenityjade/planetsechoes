@@ -620,6 +620,29 @@ def test_alpha_remembers_continue_before_the_next_frame(tab):
     assert p.locator("#alpha").is_hidden()
 
 @browser
+def test_known_issues(tab):
+    p,url=tab
+    doc=(Path(__file__).resolve().parents[1]/"KNOWN_ISSUES.md").read_text()
+    p.set_viewport_size({"width":375,"height":780})
+    for page,lang,caption in (("","fr","Problèmes connus"),("tracker.html","en","Known Issues")):
+        p.evaluate("sessionStorage.clear()")
+        p.goto(url+page+"?lang="+lang)
+        p.locator("#alpha button",has_text=caption).click()
+        panel=p.locator("#known-issues[open]")
+        assert panel.locator("h2").inner_text()==caption
+        assert panel.locator("h3").count()==4
+        assert panel.evaluate("d=>d.scrollWidth<=d.clientWidth")
+        entries=panel.locator("p:has(strong)").all_text_contents()
+        assert len(entries)>=11
+        for entry in entries:
+            assert entry in doc.replace("**","")
+        p.keyboard.press("Escape")
+        p.locator("#alpha-continue").click()
+        p.locator("#show-issues").click()
+        panel.locator(".title-row button").click()
+        assert not panel.count()
+
+@browser
 def test_public_alpha_and_language(tab):
     p,url=tab
     p.route("**/ff7pe/api/**",lambda route:route.fulfill(status=404))
