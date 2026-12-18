@@ -126,7 +126,11 @@ def test_field_loader_every_lookup():
         dst[site:site+12]=words(0x00041840,0x00641821,0x000318c0)
     for i in range(787):
         struct.pack_into("<6I",dst,FIELD_TABLE+i*24,*(i*6+j for j in range(6)))
-    selected=set(range(65,787,4))
+    from engine.data import AREAS
+    selected={n for a in AREAS.values() for n,_ in a.rooms}
+    assert len(selected)==175
+    with pytest.raises(ValueError,match="Too many active"):
+        compact_fields(dst.copy(),selected|{220,221,222,223})
     compact_fields(dst,selected)
     g=Guest("field")
     g.write(FIELD_BASE,dst)
@@ -138,7 +142,8 @@ def test_field_loader_every_lookup():
         room=i if i<65 or i in selected or i in (72,74,116,768) else 72
         assert struct.unpack_from("<6I",dst,FIELD_TABLE+pos)==tuple(room*6+j for j in range(6))
 
-def test_full_directory_preserves_all_five_loader_slots():
+@pytest.mark.parametrize("world_slots",[True,False])
+def test_full_directory_preserves_all_five_loader_slots(world_slots):
     from psx.native import FIELD_BASE,FIELD_TABLE,FIELD_END,LOOKUPS,expanded_fields
     from unicorn.mips_const import UC_MIPS_REG_V1,UC_MIPS_REG_T0
     active={i for i in range(65,787) if i%7<5}
@@ -146,6 +151,9 @@ def test_full_directory_preserves_all_five_loader_slots():
     for site,src,out in LOOKUPS:
         dst[site:site+12]=words(src<<16|out<<11|64,out<<21|src<<16|out<<11|33,out<<16|out<<11|192)
     def triple(i):
+        if world_slots and 1<=i<=64:
+            a=55071+i*3
+            return (a,2048,a+1,2048,a+2,2048)
         dat=(1,2047,2048,2049,65535)[i%5]
         mip=(3072,65535,65536,131072,524287)[i%5]
         models=(1843,65535,65536,131071,262143)[i%5]
@@ -1282,6 +1290,54 @@ def test_field_arrow_caption_and_nearest_exit_is_not_persistent():
         assert not render(-40,70,56)
         g.set(a,0,1)
     assert len(windows)==2 and not g.get(EV+102,2)
+    # On a ledge both prompts can be closer than one step. Cycling cannot
+    # trigger a transition, and a distant exit is never offered.
+    g.set(pos-1,0,1)
+    g.set(0x9ac74,8)
+    assert render(10,24,54)==1 and g.get(pos-1,1)==0
+    g.set(0x9ac74,0)
+    assert render(10,24,54)==1
+    g.set(0x9ac74,128)
+    assert render(10,24,54)==1 and g.get(pos-1,1)==1
+    g.set(0x9ac74,8)
+    assert render(10,24,54)==2
+    assert render(-195,50,100)==1
+    assert render(-224,50,100)==0 and g.get(pos-2,1)==0
+
+def test_retail_arrow_pages_follow_player_and_preserve_pending_action():
+    from psx.passages import HEADER,MAGIC,Port
+    g=Guest("passages")
+    g.write(MODULES["doors"][0],payload("doors"))
+    g.stub(0x800abfe8)
+    g.stub(0x8001f1bc)
+    doors=0x80120000
+    at=doors+684
+    for i in range(12):g.set(doors+24*i+18,0x7fff,2)
+    # Three walk triangles share two floors with overlapping XY coordinates.
+    a=Port(2,(25,33,80,0),"Jump",120)
+    b=Port(7,(400,129,80,0),"West",120)
+    c=Port(3,(25,33,600,1),"Left",120)
+    data=HEADER.pack(MAGIC,3,0)+struct.pack("<4H",16,116,16,0)
+    data+=bytes([0,2,0,0])+a.record()+b.record()
+    data+=bytes([2,1,0,0])+c.record()
+    g.write(at,data)
+    def render(tri,button,x=25):
+        g.set(0x9ac74,button)
+        g.write(EV+198,struct.pack("<3hH",x,33,600 if tri==1 else 80,tri))
+        g.call("entry",0x800e4df0,0,doors)
+        assert all(g.get(doors+i*24+18,2)==0x7fff for i in range(12))
+        return g.get(0x75f12,1),g.get(0x75f11,1)
+    assert render(0,128)==(1,1)
+    assert g.get(doors+492+28)==1
+    assert render(1,0)==(3,1)
+    assert g.get(doors+492+28)==0 and not g.get(doors+24+22,2)
+    assert render(1,128)==(3,3)
+    assert render(2,0)==(1,3)
+    assert render(0,128,600)==(0,3)
+    assert render(0,128,400)==(2,2)
+    # Same trigger buffer with a plain room immediately after a tall one.
+    g.set(at,0)
+    assert render(0,128)==(1,1)
 
 def test_rescue_while_on_foot_is_dispatched_once_when_control_returns():
     g=Guest("approach")

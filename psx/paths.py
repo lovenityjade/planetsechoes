@@ -8,7 +8,8 @@ cannot trap a player in a map-load loop.
 import math
 import struct
 from engine.data import AREAS
-from engine.rooms import TITLES,entry,neighbors,title
+from engine.rooms import TITLES,entry,neighbors,title,original
+from .passages import CLIMB,PANEL,OUTDOORS
 from . import atlas, state as st, travel
 from .ff7.ff7text import encode
 from .terrain import gates,dist
@@ -23,6 +24,7 @@ def links(p,room,key):
     if room==entry(key,p.o):
         targets=[0]+targets
         if p.routes[key].back not in ("Highwind",key):targets.append(-1)
+    elif original(p.o) and room in OUTDOORS:targets=[0]+targets
     return targets
 
 def locations(mesh,start,actors,targets):
@@ -98,12 +100,22 @@ def install(mesh,start,actors,targets,options=None):
 
 def listen(s,targets):
     for i,n in enumerate(targets,1):
-        with s.when(5,REQUEST,0,i):s.goto("exit/"+str(n))
+        with s.when(5,REQUEST,0,i):s.goto("exit/"+str(i))
 
 def follow(s,t,p,room,key,targets):
-    for n in targets:
-        s.label("exit/"+str(n)).emit(0x33,1,0x4a,1)
+    floor=t.floors.get(room)
+    for i,n in enumerate(targets,1):
+        s.label("exit/"+str(i)).emit(0x33,1,0x4a,1)
         if n==0:s.goto("home")
+        elif n==PANEL:
+            from .menus import pages
+            options=[(title(v,p.o),"floor/"+str(v)) for v in links(p,room,key)]
+            pages(s,"levels","Choose floor",options,"resume")
+            for dest,end in floor.panels.items():
+                x,y,_,tri=end.point
+                s.label("floor/"+str(dest)).emit(jump(dest,x,y,tri,end.facing)).goto("resume")
+        elif n==room:s.emit(CLIMB).goto("resume")
+        elif n>0 and floor:s.emit(jump(*floor.rows[i-1].arrival())).goto("resume")
         else:
             dest=n if n>0 else entry(p.routes[key].back,p.o)
             s.emit(jump(*t.points[dest])).goto("resume")

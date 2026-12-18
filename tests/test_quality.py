@@ -88,3 +88,53 @@ def test_physical_safety_is_independent_of_rescue(monkeypatch):
         data=layout[335].map.sections[4]
         data[548]^=1
         with pytest.raises(ValueError,match="arrow"):audit(t,p)
+
+@pytest.mark.skipif(os.getenv("PE_RETAIL")!="1",reason="private US disc required")
+def test_original_passage_corruption_is_rejected(monkeypatch):
+    import struct
+    from psx import world,passages
+    from psx.disc import Disc
+    from psx.layout import Layout
+    from psx.models import Cast
+    from psx.safety import audit
+    from psx.terrain import Terrain
+    from psx.vm import jump
+    from engine.rooms import locations
+    p=generate("Layers",dict(goals=["shards"],entrances="Decoupled",keycards="Separate",
+        character_gating=True,sephiroth=True,remember_cursor=True))
+    with Disc(".tmp/pristine/ff7-3.bin") as disc:
+        from psx.outfits import flashback
+        l=Layout(disc)
+        l.walking=True
+        monkeypatch.setattr(l,"install",lambda *args,**kw:None)
+        t=Terrain(l,p.routes,p.o)
+        cast=Cast(l)
+        flashback(cast)
+        songs=[world.theme(l[335])]
+        world.crew(l,t,p,cast,songs)
+        for n,key in t.locations.items():
+            idx=[i for i,c in enumerate(p.checks) if c.area==key]
+            world.destination(l,t,p,n,key,idx,cast,songs)
+        assert audit(t,p)["fields"]==len(locations(p.routes,p.o))+2
+        floor=t.floors[749]
+        lanes=[v for v in floor.rows if v.target==750]
+        assert len(lanes)==5 and len({v.arrival() for v in lanes})==5
+        for v in lanes:
+            assert v.mate.mate is v and v.mate.target==749
+        for n in (749,123,317,604,628,665,747,766):
+            assert any(p.motion for p in t.floors[n].rows)
+        assert set(t.floors[233].panels)==set(world.paths.links(p,233,"tower"))
+        assert len(t.floors[233].rows)==1
+        with monkeypatch.context() as m:
+            scripts=l[749].scripts
+            a,b=lanes[:2]
+            m.setitem(scripts,(0,0),scripts[0,0].replace(jump(*a.arrival()),jump(*b.arrival())))
+            with pytest.raises(ValueError,match="absent exit command"):audit(t,p)
+        for actor in (1,4,6,l[355].ev.numModels):
+            with monkeypatch.context() as m:
+                m.setitem(l[355].scripts,(actor,4),b"\0")
+                with pytest.raises(ValueError,match="leader movement"):audit(t,p)
+        raw=l[604].map.sections[4]
+        off=struct.unpack_from("<H",raw,740+passages.HEADER.size)[0]
+        raw[740+off+4]^=1
+        with pytest.raises(ValueError,match="passage record"):audit(t,p)

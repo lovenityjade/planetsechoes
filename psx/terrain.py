@@ -182,6 +182,10 @@ class Terrain:
             else:
                 self.points[room]=(room,*mesh.landing(incoming[room]))
         self.points[72]=DECK
+        self.floors={}
+        if layout.expanded and getattr(layout,"walking",False):
+            from .passages import connect
+            self.floors=connect(self)
 
     def entry(self,key):
         return entry(key,self.options)

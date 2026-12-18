@@ -35,15 +35,33 @@ def menu_roundtrip(w,profile,label):
     room=w.room()
     checks=w.checked()
     before=capture("before")
+    # KawaiLoadEyesMouthTexToVram changes 16x32 words per face while the
+    # party blinks. Take the modal value in this band as the eyes-open
+    # reference, then require one complete matching frame after every exit.
+    eyes=np.s_[256:384,768:832]
+    def another():
+        w.g.run(12)
+        snapshot(w.g.pad,profile)
+        return read_vram(profile)
+    before=before.copy()
+    before[eyes]=np.median([before[eyes],another()[eyes],another()[eyes]],axis=0)
     def verify(name):
         after=capture(name)
-        different=before!=after
-        # Omit both live framebuffers including menu overscan. Do not mask
-        # any of the game's resident textures, palettes or atlas upload area.
-        different[:480,:364]=False
+        for attempt in range(6):
+            different=before!=after
+            # Omit the framebuffers and menu overscan. Texture and palette
+            # comparisons include the entire atlas area and all faces.
+            different[:480,:364]=False
+            if not different.any() or different.sum()!=different[eyes].sum() or attempt==5:break
+            w.event("blink",changed=int(different.sum()))
+            after=another()
         w.event(name,changed=int(different.sum()),tiles=int(different[:112,768:848].sum()),
                 palette=int(different[255,768:].sum()))
         assert w.room()==room and w.checked()==checks
+        if different.any():
+            y,x=np.nonzero(different)
+            w.event("residue",bounds=[int(x.min()),int(y.min()),int(x.max()),int(y.max())],
+                    words=[[int(i),int(j),int(before[j,i]),int(after[j,i])] for i,j in zip(x[:4],y[:4])])
         assert not different.any(),f"unrestored VRAM after {label}/{name}"
     def enter():
         w.steps("Triangle 330 Up Up Circle 260 Circle 250")

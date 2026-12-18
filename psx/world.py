@@ -10,7 +10,7 @@ from . import state as st,travel,menus,events,actions,atlas,ledger,legends,paths
 from .terrain import DECK,Terrain,Mesh,connect,marker,gates,TREASURES
 from .layout import Layout
 from .native import patch_field
-from .models import Cast,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
+from .models import Cast,CLIMBERS,PARTY_BCX,party_models,CONTACTS,CHEST,ORB,POTION
 
 def theme(field):
     return next((x for x in field.ev.extras if x[:4]==b"AKAO" and len(x)>80),None)
@@ -71,7 +71,7 @@ def loop(s,commands,room,p,*,targets=None):
     # stationary actor by the landing point.
     for key in (128,8,32):
         with s.key(key,held=True):s.goto("release")
-    s.emit(setb(5,239,0),setb(5,paths.REQUEST,0))
+    s.emit(setb(5,239,0),setb(5,paths.REQUEST,0),setb(5,236,0))
     s.label("idle").emit(wait(1))
     with s.when(3,st.MENU_RETURN,1,0):
         with s.test((3,st.MENU_RETURN,4)):
@@ -131,7 +131,8 @@ def bridge(s,p,t,room,mesh,start,actors):
     if room==72:
         with s.when(3,st.WELCOME,0,0):
             s.emit(setb(3,st.WELCOME,1))
-            s.message(actions.heading("Pilot")+"\nReady when you are!\n〇  Talk      ☐  Take an exit\n△  Menu  /  Echoes")
+            extra="\nR1  Cycle nearby paths" if t.floors else ""
+            s.message(actions.heading("Pilot")+"\nReady when you are!\n〇  Talk      ☐  Take an exit"+extra+"\n△  Menu  /  Echoes")
         menus.safe_stop(s,p.o,room)
         commands=["pilot","mission","navigator"]
     else:commands=["training","mission","rest"]
@@ -264,8 +265,16 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
     objects=[]
     commands=[]
     hosts={}
+    floor=t.floors.get(room)
+    reserved=[]
+    climb=()
+    if floor:
+        reserved=[(x,y,i,0) for row in floor.rows for x,y,z,i in [row.point]]
+        if any(p.motion=="ladder" for p in floor.rows):
+            climb=CLIMBERS
+            for i,model in climb.items():refs[i]=model
     def add_actor(model,action,opened=None,chest=False,near=False):
-        point=mesh.target(landing[1:],[landing[1:],*(z[0] for z in objects)],scale,near=near,
+        point=mesh.target(landing[1:],[landing[1:],*reserved,*(z[0] for z in objects)],scale,near=near,
                           preferred=TREASURES.get(room) if model in (CHEST,ORB,POTION) else None)
         refs.append(model)
         objects.append((point,opened,chest))
@@ -318,11 +327,18 @@ def destination(layout,t,p,room,key,all_checks,cast,songs):
                   len(cast.source(n).models[j].texture)>20 for n,j in refs[9:]):model=(335,9)
                 add_actor(model,"hidden/"+name)
     if layout.walking:
-        targets=paths.links(p,room,key)
-        t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets,p.o)
+        if floor:
+            t.doors[room]=floor.install()
+            targets=[row[0] for row in t.doors[room]]
+        else:
+            targets=paths.links(p,room,key)
+            t.doors[room]=paths.install(mesh,landing[1:],[row[0] for row in objects],targets,p.o)
         t.actors[room]=dict(zip(commands,(row[0] for row in objects),strict=True))
     cast.assign(room,refs)
     player(field,p)
+    if floor:
+        from .passages import movement
+        movement(field,floor.rows,paths.REQUEST,guest=p.o["sephiroth"],climbers=climb)
     if room==489 and p.o["date"]:
         for j in range(9):
             field.set(j+1,2,place(-5150,-6903,5,0,z=815)+bytes([0xc7,1,0x7e,1,0xa4,1]))

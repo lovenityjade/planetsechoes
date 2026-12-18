@@ -11,6 +11,8 @@ from .compress import compress,unpack
 PARTY_BCX=(0,2,3,1,4,6,7,8,5)
 # Slot 438 contains all nine stock field models with only their built-in animations.
 BASE_MODELS=438
+# The Bone Village BSX has just one extra clip for each normal story leader.
+CLIMBERS={0:(617,0),3:(617,1),5:(617,2)}
 CHEST=(340,3)
 POTION=(351,3)
 ORB=(351,4)
@@ -137,7 +139,7 @@ CONTACTS={
     "pagoda":(586,13),"temple":(600,9),"bone":(617,4),"cliff":(686,8),
     "crater":(744,1),"weapons":(72,8),"maze":(700,8),"mideel":(712,9),
 }
-SHARED_ACTORS={room for room,_ in [*CONTACTS.values(),CHEST,ORB,POTION]} | {72,335,345,343,438,497,511,515,786,282}
+SHARED_ACTORS={room for room,_ in [*CONTACTS.values(),CHEST,ORB,POTION]} | {72,335,345,343,438,497,511,515,617,786,282}
 
 def party_models():
     return [(BASE_MODELS,j) for j in range(9)]

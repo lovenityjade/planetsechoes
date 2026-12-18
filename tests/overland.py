@@ -6,6 +6,8 @@ directions and verify the rendered door/field state after each transition.
 """
 import argparse,heapq,json,math,struct
 from pathlib import Path
+from collections import deque
+from typing import NamedTuple
 from engine.data import AREAS
 from engine.rooms import locations,entry,original,walk,neighbors
 from engine.dungeons import COPIES
@@ -14,6 +16,7 @@ from engine.settings import parse_envelope
 from psx import paths, state as st
 from psx.approach import coordinates
 from psx.disc import Disc
+from psx.passages import HEADER,MAGIC,ACTION,PANEL,LIFTS,root
 from psx.layout import Layout
 from psx.terrain import Mesh,dist
 from retro import Probe,ROOT
@@ -42,6 +45,15 @@ def route(mesh,start,dest):
         dest=parent[dest]
     return path[::-1]
 
+class Opening(NamedTuple):
+    index:int
+    xyz:tuple
+    triangle:int
+    target:int
+    landing:int
+    reverse:int
+    radius:int=0
+
 class Walk:
     def __init__(self,core,plan,source,verbose=False):
         self.g=core
@@ -53,6 +65,7 @@ class Walk:
         self.meshes={}
         self.rooms=locations(plan.routes,plan.o)
         self.trace=[]
+        self.crossed=set()
     def read(self,addr,fmt="B"):
         result=struct.unpack("<"+fmt,self.g.memory(addr,struct.calcsize("<"+fmt)))
         return result[0] if len(result)==1 else result
@@ -171,17 +184,120 @@ class Walk:
                 print("move",j,here,"toward",point,"via",goal,"pad",key,ticks,"left",len(path),flush=True)
             self.g.run(ticks,key)
         raise RuntimeError(f"Unable to approach {point} from {here} in {self.room()}")
-    def door(self,target):
+    def openings(self):
+        if not original(self.plan.o):return []
+        a=self.triggers()+740
+        magic,count,current=HEADER.unpack(self.g.memory(a,HEADER.size))
+        if magic!=MAGIC:return []
+        assert count==len(self.mesh().centers)
+        offsets=set(self.read(a+HEADER.size,str(count)+"H") if count>1 else [self.read(a+HEADER.size,"H")])
+        assert current in offsets
+        rows=[]
+        for at in sorted(offsets):
+            first,size=self.read(a+at,"2B")
+            assert 0<size<=12 and first==len(rows)
+            buf=self.g.memory(a+at+4,size*ACTION.size)
+            for j,r in enumerate(ACTION.iter_unpack(buf),1):
+                assert r[1]==0x7fff and r[3]==0x4550
+                rows.append(Opening(first+j,r[4:7],*r[8:],r[2]))
+        return rows
+
+    def approach(self,opening):
+        goal=(*opening.xyz,opening.triangle)
+        def ready():
+            near=self.read(0x75f12)
+            if near==opening.index:return True
+            if not near:return False
+            actor=self.entity(self.player())
+            if math.dist(actor[:3],opening.xyz)>=opening.radius-3:return False
+            seen=set()
+            while near and near not in seen:
+                seen.add(near)
+                self.press("R1",12)
+                near=self.read(0x75f12)
+                if near==opening.index:
+                    self.event("select",index=near)
+                    return True
+            return False
+        self.move(goal,ready)
+        assert self.read(0x75f12)==opening.index
+        self.crossed.add((self.room(),opening.index))
+
+    def cross(self,opening):
         n=self.room()
-        i=paths.links(self.plan,n,self.rooms.get(n)).index(target)
+        expected=root(self.mesh(),opening.landing)
+        self.approach(opening)
+        label=f"step-{n}-{opening.index}"
+        self.g.shot(label)
+        self.g.run(4,"Square")
+        self.g.run(22)
+        if self.verbose:self.g.shot(label+"-moving")
+        for _ in range(100):
+            if not self.read(0x9ac26) and self.entity(self.player())[3]==opening.landing:break
+            self.g.run(27)
+        else:
+            raise RuntimeError(f"Field movement {n}.{opening.index}, expected {opening.landing}, "
+                               f"got {self.entity(self.player())}, lock {self.read(0x9ac26)}")
+        self.g.run(24)
+        assert self.room()==n and root(self.mesh(),self.entity(self.player())[3])==expected
+        self.event("cross",index=opening.index,triangle=opening.landing)
+
+    def passage(self,choices,rows):
         m=self.mesh()
-        xyz=self.read(self.triggers()+548+16*i,"3i")
-        t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
-        self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
+        start=root(m,self.entity(self.player())[3])
+        visited={start}
+        queue=deque([(start,[])])
+        while queue:
+            group,seq=queue.popleft()
+            here=[p for p in choices if root(m,p.triangle)==group]
+            if here:
+                for p in seq:self.cross(p)
+                return min(here,key=lambda p:math.dist(p.xyz,self.entity(self.player())[:3]))
+            for p in rows:
+                if p.target!=self.room() or root(m,p.triangle)!=group:continue
+                new=root(m,p.landing)
+                if new not in visited:
+                    visited.add(new)
+                    queue.append((new,seq+[p]))
+        raise RuntimeError(f"Missing crossing in {self.room()} from {start} to {choices}")
+
+    def floor(self,triangle):
+        m=self.mesh()
+        if root(m,self.entity(self.player())[3])!=root(m,triangle):
+            self.passage([Opening(0,m.centers[triangle],triangle,0,0,0)],self.openings())
+
+    def door(self,target,*,index=None):
+        n=self.room()
+        m=self.mesh()
+        rows=self.openings()
+        if rows:
+            choices=[p for p in rows if p.target in (target,PANEL) and (index is None or index==p.index)]
+            opening=self.passage(choices,rows)
+            self.approach(opening)
+        else:
+            i=paths.links(self.plan,n,self.rooms.get(n)).index(target)
+            xyz=self.read(self.triggers()+548+16*i,"3i")
+            t=min(m.components[self.entity(self.player())[3]],key=lambda t:math.dist(xyz,m.centers[t]))
+            self.move((*xyz,t),lambda:self.read(0x75f12)==i+1)
         self.g.shot("door-"+str(n)+"-"+str(target))
         self.g.run(3,"Square")
+        if n in LIFTS and rows:
+            self.g.run(70)
+            assert self.window()==6
+            self.g.shot("panel-"+str(n))
+            idx=paths.links(self.plan,n,self.rooms[n]).index(target)
+            while idx>=8:
+                for _ in range(8):self.press("Down",14)
+                self.press(delay=80)
+                idx-=8
+            for _ in range(idx):self.press("Down",14)
+            self.press(delay=32)
         self.g.run(510)
-        if target>0:self.wait_for(target)
+        if target>0:
+            self.wait_for(target)
+            if rows and n not in LIFTS:
+                expected=opening.landing
+                assert root(self.mesh(),self.entity(self.player())[3])==root(self.mesh(),expected),(n,target,expected)
         else:
             self.g.run(380)
             assert self.read(0xa0000,"I")==0x2057454e
@@ -189,6 +305,7 @@ class Walk:
     def actor(self,i,*,approach_only=False):
         me=self.player()
         npc=self.entity(i)
+        self.floor(npc[3])
         base=0x74ea4+132*i
         radius=self.read(base+0x6e,"H")+self.read(0x74ea4+132*me+0x6c,"H")
         assert not self.read(base+0x5b)
@@ -217,7 +334,7 @@ class Walk:
         self.steps("Triangle 160 Up Up Circle 210 @echoes Up Circle 44 @rescue Circle 1040")
         self.wait_for(72)
 
-def survey(g,areas,actors):
+def survey(g,areas,actors,*,all_paths=False):
     g.start()
     g.pilot()
     missed=[]
@@ -235,17 +352,34 @@ def survey(g,areas,actors):
                     missed.append((room,i))
                     g.event("miss",actor=i,error=str(e))
                     g.g.shot(f"miss-{room}-{i}")
+        if all_paths:
+            # Visit every local crossing and its reverse, including dead
+            # ends that contain no progression item and optional ladders.
+            for p in g.openings():
+                if p.target==room and (room,p.index) not in g.crossed:
+                    g.floor(p.triangle)
+                    g.cross(p)
         for n in neighbors(k,g.plan.o)[room]:
             if n in seen:continue
             g.door(n)
             visit(k,n)
             g.door(room)
+        if all_paths:
+            for p in g.openings():
+                if p.target<=0 or p.target==room or (room,p.index) in g.crossed:continue
+                g.door(p.target,index=p.index)
+                g.door(room,index=p.reverse)
+            if room in LIFTS:
+                for dest in paths.links(g.plan,room,k):
+                    g.door(dest)
+                    g.door(room)
     for k in areas:
         g.fly(k)
         visit(k,entry(k,g.plan.o))
         assert set(neighbors(k,g.plan.o))<=seen
         g.door(0)
-    g.event("complete",missed=missed,areas=len(areas),fields=len({v["room"] for v in g.trace if v["action"]=="enter"}),
+    g.event("complete",missed=missed,areas=len(areas),paths=len(g.crossed),
+            steps=sum(v["action"]=="cross" for v in g.trace),fields=len({v["room"] for v in g.trace if v["action"]=="enter"}),
             interactions=sum(v["action"]=="nearby" for v in g.trace))
     assert not missed
 
@@ -292,6 +426,7 @@ def main():
     a.add_argument("--verbose",action="store_true")
     a.add_argument("--survey",help="all or comma-separated area keys")
     a.add_argument("--approach",action="store_true")
+    a.add_argument("--all-paths",action="store_true")
     a.add_argument("--walk-out",action="store_true")
     args=a.parse_args()
     base=args.folder.resolve()
@@ -302,7 +437,7 @@ def main():
         core=Probe(base,args.profile)
         try:
             w=Walk(core,plan,disc,args.verbose)
-            if args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach)
+            if args.survey:survey(w,list(plan.routes) if args.survey=="all" else args.survey.split(","),args.approach,all_paths=args.all_paths)
             else:shards(w,rescue=not args.walk_out)
         except Exception:
             core.shot("stopped")

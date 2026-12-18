@@ -28,6 +28,9 @@ expand:
   addu  $t0,$t0,$t1
   addiu $t0,$t0,-0x5a48      /* 0x800da5b8: five ordinary US records */
   andi  $at,$t2,1023
+  sltiu $t5,$at,960
+  beqz  $t5,world
+  sll   $t4,$at,1
   sll   $at,$at,3
   addu  $at,$at,$t1
   lhu   $t1,-0x59d0($at)     /* 0x800da630: low halves */
@@ -55,6 +58,7 @@ expand:
   or    $t3,$t3,$t5
   sw    $t1,16($t0)
   sw    $t3,20($t0)
+finish:
   lw    $t0,0($sp)
   lw    $t1,4($sp)
   lw    $t2,8($sp)
@@ -63,3 +67,17 @@ expand:
   lw    $t5,20($sp)
   jr    $ra
   addiu $sp,$sp,24
+world:
+  addu  $t4,$t4,$at
+  ori   $t1,$zero,52194       /* 55074 + 3 * (slot - 960) */
+  addu  $t1,$t1,$t4
+  addiu $t3,$zero,2048
+  sw    $t1,0($t0)
+  addiu $t1,$t1,1
+  sw    $t1,8($t0)
+  addiu $t1,$t1,1
+  sw    $t1,16($t0)
+  sw    $t3,4($t0)
+  sw    $t3,12($t0)
+  b     finish
+  sw    $t3,20($t0)

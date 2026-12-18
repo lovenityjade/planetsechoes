@@ -14,7 +14,7 @@ from engine.settings import (DIFFICULTIES,LENGTHS,Invalid,envelope,parse_envelop
                              parse_flags,preset,typed)
 from psx.ff7.ff7text import encode
 from psx.native import MODULES,ROWS,FIELD_BASE
-from psx.paths import links
+from psx.paths import links,OUTDOORS
 
 def test_default_and_legacy_tournaments():
     assert original(typed({}))
@@ -45,7 +45,7 @@ def test_new_rooms_never_become_random_extra_checks():
     assert len(short)==175 and short.items()<=full.items()
     assert full.keys()-short.keys()==set(TRANSIT)
     assert set(COPIES)<=TRANSIT.keys()
-    n=len(set(full)|set(range(65))|{72,74,116,768})
+    n=len(set(full)|{0,72,74,116,768})
     assert ROWS+8*n<=MODULES["directory"][0]-FIELD_BASE
 
 @pytest.mark.parametrize("mode",["Original","Compact"])
@@ -63,7 +63,7 @@ def test_every_room_reachable_both_ways_from_world(mode):
             assert n not in exits and all(n in graph[dest] for dest in exits)
             assert len(set(exits))==len(exits)
             targets=links(p,n,k)
-            assert (0 in targets)==(n==start)
+            assert (0 in targets)==(n==start or original(p.o) and n in OUTDOORS)
             assert 0<len(targets)<=12
             labels=[title(dest,p.o) for dest in targets]
             assert len(set(labels))==len(labels)

@@ -17,6 +17,15 @@ def recipe(name):
     if name in PRESETS:
         d,t=map(int,name)
         return "Highwind "+str(NUMBERS[d][t]),preset(DIFFICULTIES[d],LENGTHS[t])
+    if name=="explore":
+        from engine.data import KEYS,VEHICLES
+        # Only public startup settings. Visit even optional branches without
+        # needing to interrupt the route for a randomized key or plot scene.
+        return "Every path",dict(goals=["shards"],opening=False,ending=False,
+            always_run=True,instant_text=True,start_area="Highwind",start_count=3,
+            keycards="Separate",inventory={n:1 for n in (*KEYS,*VEHICLES) if n!="Black Materia"})
+    if name=="compact":
+        return "Highwind 1",dict(preset(DIFFICULTIES[0],LENGTHS[0]),dungeon_layout="Compact")
     if name=="all":
         from expedition import qualification
         return "Jade 100",qualification()
@@ -29,7 +38,7 @@ def recipe(name):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("prefix",help="Unused local trial prefix")
-    ap.add_argument("cases",nargs="+",choices=(*PRESETS,"all","heart","presets"))
+    ap.add_argument("cases",nargs="+",choices=(*PRESETS,"all","heart","presets","explore","compact"))
     opt=ap.parse_args()
     if not re.fullmatch("[A-Za-z0-9_-]+",opt.prefix):ap.error("Invalid prefix")
     inputs=sorted((ROOT/".tmp/pristine").glob("ff7-?.bin"))

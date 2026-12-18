@@ -45,12 +45,71 @@ def routed(program,i,n):
         seek+=struct.unpack_from("<H",program,seek)[0]
     return program[seek:]
 
+def floors(t,n,tri):
+    """Check the actual PS1 pages and add only completed field movements.
+
+    Intermediate jump frames never grant control. The only walkmesh edge
+    added for a sequence is the one from its first to its last triangle.
+    """
+    from .passages import HEADER,ACTION,MAGIC,CLIMB,root
+    area=t.floors[n]
+    mesh=area.mesh
+    field=mesh.field
+    extra=memoryview(field.map.sections[4])[740:]
+    require(len(extra)>=HEADER.size,n,"missing page directory")
+    sig,count,current=HEADER.unpack_from(extra)
+    require(sig==MAGIC and count==len(mesh.centers),n,"page header")
+    offsets=struct.unpack_from(f"<{count}H",extra,HEADER.size)
+    require(current==offsets[tri],n,"wrong initial page")
+    pages=area.pages()
+    graph=[adj.copy() for adj in mesh.adj]
+    for i,at in enumerate(offsets):
+        require(at==offsets[root(mesh,i)] and at%4==0 and at+4<=len(extra),n,"page offset")
+    def check_point(q):
+        x,y,z,k=q
+        require(k in mesh.view and mesh.area[k] and mesh.visible((x,y,k,0)),n,"invisible landing")
+    seen=set()
+    require(len(area.rows)==len(t.doors[n]),n,"wrong number of exits")
+    for group,rows in pages.items():
+        off=offsets[group]
+        first,size,_=struct.unpack_from("<BBH",extra,off)
+        require(first==rows[0].index-1 and size==len(rows) and 1<=size<=12,n,"invalid floor index")
+        for j,p in enumerate(rows):
+            index=first+j+1
+            require(index not in seen and index==p.index,n,"overlapping floor indices")
+            seen.add(index)
+            require(t.doors[n][index-1]==(p.target,p.point,p.radius),n,"invalid physical exit")
+            pos=off+4+ACTION.size*j
+            require(extra[pos:pos+ACTION.size]==p.record(),n,"invalid passage record")
+            check_point(p.point)
+            if not p.motion:continue
+            require(p.target==n and p.mate.mate is p and p.mate in area.rows,n,"one-way crossing")
+            require(routed(field.scripts[0,0],index,n).startswith(CLIMB),n,"missing movement request")
+            start=p.point
+            for q,facing in p.via:
+                check_point(q)
+                if facing is not None:
+                    require(abs(q[2]-start[2])>=12,n,"short ladder")
+                start=q
+            require(start==p.mate.point,n,"wrong crossing endpoint")
+            test=bytes((0x15,0x50,paths.REQUEST,index,0))
+            for hero in [*range(1,10),*([field.ev.numModels] if t.options["sephiroth"] else [])]:
+                body=field.scripts.get((hero,4),b"")
+                k=body.find(test)
+                require(k>=0 and any(body[k+7:].startswith(p.move(anim)) for anim in (1,3)),
+                        n,"missing leader movement")
+            graph[p.point[3]].add(start[3])
+    require(len(seen)==len(area.rows),n,"missing floor")
+    return graph
+
 def check_room(t,n):
+    from .passages import PANEL,group_for
     mesh=t.meshes[n]
     field=mesh.field
     room,x,y,tri,face=t.points[n]
     require(n==room and mesh.visible((x,y,tri,face)) and mesh.area[tri],n,"invalid spawn")
-    both=reversible(tri,mesh.adj)
+    area=t.floors.get(n)
+    both=reversible(tri,floors(t,n,tri) if area else mesh.adj)
     def floor(x,y,i):
         require(i in both and mesh.area[i] and mesh.visible((x,y,i,0)),n,"unreachable floor")
     points=set()
@@ -64,20 +123,35 @@ def check_room(t,n):
     data=field.map.sections[4]
     exits=set()
     rows=t.doors[n]
-    require(0<len(rows)<=12,n,"missing or excess exits")
+    require(0<len(rows)<=(255 if area else 12),n,"missing or excess exits")
     require(all(struct.unpack_from("<H",data,56+24*j+18)[0]==0x7fff for j in range(12)),n,"retired gateway")
     for j,(target,point,radius) in enumerate(rows):
         u,v,z,i=point
         floor(u,v,i)
         require((u,v,z) not in exits,n,"overlapping exits")
         exits.add((u,v,z))
-        require(struct.unpack_from("<HH",data,56+24*j+20)==(radius,0x4550) and
-                0<radius<=1024,n,"door mask")
-        require(struct.unpack_from("<4i",data,548+16*j)==(u,v,z,2 if target<=0 else 1),n,"missing arrow")
+        if not area or group_for(mesh,point)==area.main:
+            require(j<12 and struct.unpack_from("<HH",data,56+24*j+20)==(radius,0x4550) and
+                    0<radius<=1024,n,"door mask")
+            require(struct.unpack_from("<4i",data,548+16*j)==(u,v,z,2 if target in (0,-1) else 1),
+                    n,"missing arrow")
         branch=routed(program,j+1,n)
-        if target>0:
-            require(target in t.doors and branch.startswith(jump(*t.points[target])),n,"absent exit command")
-            require(any(other==n for other,_,_ in t.doors[target]),n,"one-way local passage")
+        if target==PANEL:
+            require(area and area.panels,n,"missing lift")
+            for dest,end in area.panels.items():
+                a,b,_,q=end.point
+                require(jump(dest,a,b,q,end.facing) in branch,n,"missing floor button")
+        elif target==n:
+            require(area and area.rows[j].motion,n,"unexpected loop")
+        elif target>0:
+            landing=area.rows[j].arrival() if area else t.points[target]
+            require(target in t.doors and branch.startswith(jump(*landing)),n,"absent exit command")
+            if area:
+                mate=area.rows[j].mate
+                require(mate in t.floors[target].rows and
+                        (mate.mate is area.rows[j] or mate.target==PANEL and n in t.floors[target].panels),
+                        n,"unpaired doorway")
+            else:require(any(other==n for other,_,_ in t.doors[target]),n,"one-way local passage")
         elif target==0:
             require(jump(45,0,0,0,0) in branch[:96],n,"missing world exit")
         else:
@@ -85,7 +159,7 @@ def check_room(t,n):
             require(branch.startswith(jump(*t.points[back])),n,"missing decoupled passage")
     rescue=setb(3,st.MENU_RETURN,0)+setb(3,st.PENDING,0)+b"\x33\1\x4a\1"+jump(*t.points[72])
     require(rescue in program,n,"no rescue")
-    return [target for target,_,_ in rows if target>=0]
+    return [target for target,_,_ in rows if target>=0 and target!=n]+(list(area.panels) if area else [])
 
 def audit(t,p):
     result=verify(p)

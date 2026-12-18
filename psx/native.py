@@ -14,8 +14,9 @@ CONFIG=0x3c680
 # The last configuration table (gondola) ends at CONFIG + 214.
 CLOCK_SLOT=CONFIG+224
 LINK_SLOT=0x3ed80
-DOORS_SLOT=0x3bd30
-MODULES={"directory":(FIELD_BASE+0x3b880,0x110),
+DOORS_SLOT=0x3bca0
+MODULES={"directory":(FIELD_BASE+0x3b940,0x130),
+         "passages":(FIELD_BASE+0x3ba70,DOORS_SLOT-0x3ba70),
          "doors":(FIELD_BASE+DOORS_SLOT,OFFSETS-DOORS_SLOT),
          "field":(FIELD_BASE+CLOCK_SLOT,LINK_SLOT-CLOCK_SLOT),
          "companion":(FIELD_BASE+LINK_SLOT,FIELD_END-LINK_SLOT),
@@ -98,14 +99,23 @@ def expanded_fields(dst,fields):
     Keep US room IDs in scripts, card data and both trackers. The sector and
     two large lengths share six high bits in the logical-to-physical index.
     """
-    rooms=sorted(set(range(65))|set(fields)|{72,74,116,768})
+    requested=set(range(65))|set(fields)|{72,74,116,768}
+    original=dst[FIELD_TABLE:FIELD_END]
+    # The 64 US world markers each consist of three consecutive, single
+    # sector files. Pack just the first LBA in the lookup, using its range
+    # to distinguish these entries from field slots. Keep nonstandard
+    # records on the general path so the decoder can be tested in isolation.
+    flags={}
+    for n in range(1,65):
+        start=55071+3*n
+        if struct.unpack_from("<6I",original,24*n)==(start,2048,start+1,2048,start+2,2048):
+            flags[n]=0x3c0+n-1
+    rooms=sorted(requested-flags.keys())
     here=MODULES["directory"][0]-FIELD_BASE
     if (rooms[0]<0 or rooms[-1]>=787 or ROWS+len(rooms)*8>here or
             ROWS!=0x3a630 or OFFSETS!=0x3c000):
         raise ValueError("Expanded field directory does not fit")
-    original=dst[FIELD_TABLE:FIELD_END]
     records=bytearray()
-    flags={}
     for i,room in enumerate(rooms):
         start,dat,art,mim,actors,bsx=struct.unpack_from("<6I",original,24*room)
         if (not start<1<<17 or not 0<dat<1<<16 or not 0<mim<1<<19 or not 0<bsx<1<<18 or
@@ -203,7 +213,13 @@ def patch_field(layout,rooms,plan):
     movement(dst,plan.o)
     if getattr(layout,"walking",False):
         if dst[0x2a00:0x2a04]!=words(jump(0x800abfe8,True)):raise ValueError("Unexpected field arrow renderer")
-        dst[0x2a00:0x2a04]=words(jump(MODULES["doors"][0],True))
+        renderer=MODULES["doors"][0]
+        if getattr(layout,"expanded",False):
+            renderer=MODULES["passages"][0]
+            off=renderer-FIELD_BASE
+            pages=payload("passages")
+            dst[off:off+len(pages)]=pages
+        dst[0x2a00:0x2a04]=words(jump(renderer,True))
         exits=payload("doors")
         dst[DOORS_SLOT:DOORS_SLOT+len(exits)]=exits
     config=field_config(plan)
