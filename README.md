@@ -4,7 +4,7 @@
 
 <p align="center">
   A PlayStation exploration randomizer by <strong>TheLovenityJade</strong><br>
-  <a href="https://thelovenityjade.me/ff7pe/">Website</a> ·
+  <a href="https://planetsechoes.com/">Website</a> ·
   <a href="https://discord.gg/wew3qaqPbB">Discord</a> ·
   <a href="tracker/README.md">Companion tracker</a>
 </p>
@@ -15,11 +15,11 @@ Rediscover Final Fantasy VII like never before! Planet’s Echoes transforms the
 
 **Experimental alpha.** The private generator verifies three North American MODE2/2352 tracks, builds one PS1 CD with its own title seal, field events, shuffled rewards and native tracker, then verifies the sectors. Both a direct NPC victory and a victory after the final boss have reached the credits in DuckStation. A successful build does not establish that every rule is implemented, balanced or beatable. PS1, PS2, PS3 and Vita hardware remain unverified.
 
-- [Prepare a seed](https://thelovenityjade.me/ff7pe/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
+- [Prepare a seed](https://planetsechoes.com/) with 20 difficulty and duration presets, 25 objectives and tournament exports. The public site is static. PS1 menu elements are decoded in memory when you select a personal disc.
 - [Run the private generator](docs/private-service.md) to create a game from your own images. Read the instructions before sharing any download link. Open the extracted CUE in DuckStation.
-- Press **R1** in the field for the [in-game tracker](docs/native-tracker.md), or **Square** to explore a room. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Options → Web tracker** in-game for DuckStation.
+- Press **Triangle → Echoes** for the [in-game tracker](docs/native-tracker.md), objectives and settings. Use **Select** to see tracker squares on the large world map. Ordinary encounters start disabled by default. To use the [web companion](tracker/README.md), import the private tracking files and enable **Echoes → Web tracker** in-game for DuckStation.
 - Press **Cross** to back out of a field prompt. **Square → Crew quarters → Square → Battle practice** offers repeatable battles even with encounters off. Regular rewards and permanent deaths apply. Practice never checks off locations or bosses and is hidden in Pacifist mode.
-- To change the leader or travel with fewer members, open **Square → Party** and select the characters in order. Choose **Finish** to leave the last slots empty. Hidden recruits stay off the map. Ask around town for rumors.
+- To change the leader or travel with fewer members, open **Triangle → Echoes → Party** and select your party in order, then choose **Confirm**. Hidden recruits stay off the map. Ask around town for rumors.
 
 ## Development
 

@@ -34,3 +34,9 @@ Les deux options de progression ajoutent des fichiers texte en français, avec l
 
 Le fichier `spoiler.json` garde les champs historiques et expose les mêmes données sous `playthrough.actions` et `sphere_details` quand les options correspondantes sont activées.
 
+
+## Adresses publiques
+
+Le site principal [planetsechoes.com](https://planetsechoes.com/) et le raccourci [ff7pe.com](https://ff7pe.com/) partagent la même origine après redirection. Le raccourci conserve le chemin et la requête. Le configurateur et le tracker proviennent du répertoire statique sélectionné par le lien `/srv/ff7pe/current`. Le fichier [planetsechoes.caddy](../ops/planetsechoes.caddy) est importé au premier niveau du Caddyfile. L’ancien [lien sous /ff7pe](https://thelovenityjade.me/ff7pe/) reste accessible via [ff7pe.caddy](../ops/ff7pe.caddy).
+
+Les seeds sauvegardées dans le navigateur restent liées à leur origine. Pour transférer une seed de l’ancienne adresse vers la nouvelle, utiliser l’export du tournoi, puis l’import sur planetsechoes.com. Les deux configurations publiques limitent les méthodes à GET et HEAD. Seule l’instance privée accepte les disques.
