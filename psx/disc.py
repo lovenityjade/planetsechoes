@@ -42,7 +42,7 @@ def engine():
     lib.pe_init()
     return lib
 
-def check_sectors(path,progress=None):
+def check_sectors(path,progress=None,*,digest=None):
     """Scan the whole track, including inactive sectors. Return (LBA, issue) pairs."""
     result=[]
     count=track_size(path)//RAW
@@ -52,6 +52,7 @@ def check_sectors(path,progress=None):
             for start in range(0,count,chunk):
                 data=f.read(chunk*RAW)
                 if len(data)!=min(chunk,count-start)*RAW:raise OSError("Short sector scan")
+                if digest is not None:digest.update(data)
                 errors=codec("pe_scan",data,chunk*4,start)
                 result.extend(divmod(x,4) for x, in struct.iter_unpack("<i",errors))
                 if progress:progress((start+len(data)//RAW)/count)
@@ -59,6 +60,8 @@ def check_sectors(path,progress=None):
         errors=(ct.c_int*4096)()
         for start in range(0,count,4096):
             data=f.read(4096*RAW)
+            if len(data)!=min(4096,count-start)*RAW:raise OSError("Short sector scan")
+            if digest is not None:digest.update(data)
             n=engine().pe_scan(data,start,len(data)//RAW,errors,4096)
             result.extend(divmod(x,4) for x in errors[:n])
             if progress:progress((start+len(data)//RAW)/count)

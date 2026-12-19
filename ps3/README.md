@@ -18,9 +18,15 @@ This is a private test build. Keep the three US MODE2/2352 tracks in `/dev_hdd0/
 
 8. Before playing, assign a PS1 internal memory card to **Slot 1** in the PS3 menu. Check for the small **1** next to the card name. Leave a block free for file 15. If you see **Auto Save paused**, check the assignment, return to **Triangle → Echoes → Auto Save**, turn it back on and return to the Highwind. Wait for the write to finish before quitting.
 
+### Shared PS3 and Vita cache design
+
+`psx/base_cache.py` streams at most 1 MiB at a time. PS3 uses this module in preview 04m. A future Vita client can supply its own private writable directory and three source paths. There is no Vita generator binary or Vita hardware benchmark yet. Do not ship the cache with a client or put it under the game loader’s scan path.
+
+The fixed base SHA-256 is independent of seed, settings and server replies. The metadata stamp is a change detector. A same-size substitution retaining both filename and timestamp may evade that detector, but its contents are never used on the fast path. Only bytes matching the pinned base digest may enter customization. The first build and rebuilds still check both CRC32 and SHA-256 of each original. Cache creation requires space for both copies. The separate disc inspection command remains available after generation.
+
 ### After a reset during generation
 
-Reload the saved configuration and choose **Create disc** again. The console requests a fresh receipt and verifies all three original tracks. It restarts unfinished packing if the private work directory belongs to the same receipt. If the final BIN already moved into PSXISO, it checks the entire BIN against the local checksum recorded before publication, then finishes the CUE. It refuses unexpected files, changed output and work directories from older builds without a matching marker. Never delete an original to make space.
+Reload the saved configuration and choose **Create disc** again. The console requests a fresh receipt and checks the three source files. Preview 04m can reuse a previously verified base. It restarts unfinished packing if the private work directory belongs to the same receipt. If the final BIN already moved into PSXISO, it checks the entire BIN against the local checksum recorded before publication, then finishes the CUE. It refuses unexpected files, changed output and work directories from older builds without a matching marker. Never delete an original to make space.
 
 See [private validation](VALIDATION.md) for tested versions, real hardware observations and remaining checks.
 

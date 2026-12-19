@@ -18,6 +18,7 @@ psx/archive.py
 psx/atlas.py
 psx/audit.py
 psx/base.py
+psx/base_cache.py
 psx/battle.py
 psx/build.py
 psx/card.py

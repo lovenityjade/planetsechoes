@@ -15,6 +15,8 @@ STAGES = {
     "recover": ("Verifying interrupted build", "Vérification du disque interrompu"),
     "network": ("Requesting seed", "Demande de seed"),
     "identify": ("Checking discs", "Vérification des CD"),
+    "reuse": ("Checking saved base", "Contrôle de la base locale"),
+    "prepare": ("Saving base for later", "Préparation de la base"),
     "merge": ("Combining discs", "Fusion des disques"),
     "party": ("Party", "Équipe"),
     "battles": ("Battles", "Combats"),
@@ -74,7 +76,7 @@ def create(menu):
             return t("Keep one US BIN per disc in PSXISO.", "Garde un BIN US par disque dans PSXISO.")
         progress("network", 0)
         receipt = request_recipe(config)
-        seal, _, digest = generate(config, receipt, paths, HOME, TRACKS, progress)
+        seal, _, digest = generate(config, receipt, paths, HOME, TRACKS, progress, reuse=True)
         disc_result("Built", seal, digest)
         return t("Disc saved in PSXISO. ", "Disque enregistré dans PSXISO. ") + seal
     except InterruptedError:

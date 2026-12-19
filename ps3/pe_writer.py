@@ -12,8 +12,7 @@ from psx.base import make_cue
 from psx.build import edit
 from psx.disc import RAW, LIMIT, Disc, sha, check_sectors
 from psx.merge import identify_inputs, merge
-
-BASE_HASH = "c5c695b1b115facabb72a53937e35fe2b45ccfcd8cc9405b2c37d1b4ac617819"
+from psx.base_cache import BASE_BYTES, BASE_HASH, BaseCache
 
 
 def inspect_disc(folder, seal, progress):
@@ -57,25 +56,24 @@ def confirm(config, receipt):
     return plan
 
 
-def customize(track, plan, progress):
-    if sha(track) != BASE_HASH:
+def customize(track, plan, progress, *, verified=False):
+    if not verified and sha(track) != BASE_HASH:
         raise ValueError("Unexpected merge result")
     with Disc(track, scratch=True) as d:
         report = edit(d, plan, progress)
     count = report["sectors"]
     if count > LIMIT or os.path.getsize(track) != count * RAW:
         raise ValueError("Incorrect disc size")
-    if check_sectors(track, lambda x: progress("verify", .80+.13*x)):
+    digest = hashlib.sha256()
+    if check_sectors(track, lambda x: progress("verify", .80+.18*x), digest=digest):
         raise ValueError("Corrupt XA sectors")
     with Disc(track) as d:
         if not d.read("SYSTEM.CNF").startswith(b"BOOT = cdrom:\\SCUS_941.63;1"):
             raise ValueError("Incorrect boot executable")
         if any(e.lba+e.n > d.count for e in d.files.values()):
             raise ValueError("Invalid extent")
-    progress("digest", .94)
-    digest = sha(track)
     make_cue(track)
-    return count, digest
+    return count, digest.hexdigest()
 
 
 def publish(track, destination):
@@ -100,8 +98,11 @@ def check_space():
         from _petransport import free_bytes
         # Allow for the maximum track, temporary field snapshot and metadata.
         available = free_bytes()
-        if available is not None and available < RAW * LIMIT + 128 * 1024**2:
+        reserve = RAW * LIMIT + 128 * 1024**2
+        if available is not None and available < reserve:
             raise OSError(errno.ENOSPC, "Insufficient PS3 storage")
+        return available is not None and available >= reserve + BASE_BYTES + 1024**2
+    return True
 
 
 def interrupted(stage, marker, track, final, progress):
@@ -154,7 +155,7 @@ def interrupted(stage, marker, track, final, progress):
     return result
 
 
-def generate(config, receipt, sources, work, destination, progress):
+def generate(config, receipt, sources, work, destination, progress, *, reuse=False):
     plan = confirm(config, receipt)
     filename = f"Planets-Echoes-{plan.seal}.bin"
     work, destination = Path(work), Path(destination)
@@ -165,7 +166,11 @@ def generate(config, receipt, sources, work, destination, progress):
     if not stage.exists() and (final.exists() or final.with_suffix(".cue").exists()):
         raise FileExistsError("Seed already exists")
     progress("identify", .01)
-    ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
+    sources = tuple(sources)
+    cache = BaseCache(work, sources) if reuse else None
+    warm = cache is not None and cache.hit()
+    if not warm:
+        ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
     if stage.exists():
         progress("recover", .09)
         recovered = interrupted(stage, marker, track, final, progress)
@@ -173,14 +178,29 @@ def generate(config, receipt, sources, work, destination, progress):
             return plan.seal, *recovered
     if final.exists() or final.with_suffix(".cue").exists():
         raise FileExistsError("Seed already exists")
-    check_space()
+    capacity = check_space()
     stage.mkdir()
     ready = stage / "verified.sha256"
     try:
         with marker.open("xb"):
             pass
-        merge(ordered, track, lambda x: progress("merge", .09+.14*x))
-        count, digest = customize(track, plan, progress)
+        keep = False
+        if warm and not cache.restore(track, lambda x: progress("reuse", .01+.22*x)):
+            progress("identify", .01)
+            ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
+            warm = False
+        if not warm:
+            keep = cache is not None and capacity and cache.safe()
+            span = .10 if keep else .14
+            merge(ordered, track, lambda x: progress("merge", .09+span*x))
+            if keep:
+                cache.prepare(track, lambda x: progress("prepare", .19+.04*x))
+        if warm or keep:
+            count, digest = customize(track, plan, progress, verified=True)
+        else:
+            count, digest = customize(track, plan, progress)
+        if cache:
+            cache.check_sources()
         with ready.open("xb") as f:
             if f.write(digest.encode("ascii")) != len(digest):
                 raise OSError("Short checksum write")

@@ -12,6 +12,12 @@ This private preview requires a PS3 that already supports homebrew packages and 
 
 The console sends the seed name and settings over HTTPS to generate a small recipe. The three discs stay on your console. The server can see your connection information. Once installed and set up, you can use the controller for every new seed.
 
+### Reusing the discs in preview 04m
+
+Leave about 2 GB free for the first build. It checks each original by CRC32 and SHA-256 and keeps one private merged base (about 841 MB) in `/dev_hdd0/PECHOES/base-v1/`. With room for only the output and temporary files, the app can still build without storing a base.
+
+Keep the three original BINs in PSXISO. Later builds check their names, sizes and modification times, then verify the saved base by SHA-256 while copying it to a new working file. A missing disc stops the build. Changed metadata or a damaged base triggers full verification and a fresh merge. To force a full check, close the app and remove only the dedicated `base-v1` cache folder. Keep the cache private. It contains game data.
+
 ### Build and play
 
 1. Open **Planet’s Echoes** under Game. Use Cross to select and Circle to go back. Choose **Presets**, then difficulty and length. Apply the preset before customizing it.
@@ -41,6 +47,12 @@ The console sends the seed name and settings over HTTPS to generate a small reci
 Cette version privée nécessite une PS3 déjà configurée pour les applications maison et les images de disques PS1. Les essais ont été faits avec webMAN MOD. La compatibilité avec une PS3 sans modification reste à vérifier. Installe seulement le paquet vérifié du projet. Garde les trois **BIN américains MODE2/2352** directement dans `/dev_hdd0/PSXISO/`, un par disque. Conserve les originaux et au moins 1 Go d’espace libre. Vérifie la date, l’heure et la connexion Internet de la console.
 
 La console envoie le nom de la seed et ses réglages par HTTPS. Le serveur voit aussi les informations de connexion et renvoie une petite recette. Les trois disques restent sur ta PS3. Une fois l’installation terminée, tu peux créer tes parties à la manette.
+
+### Réutiliser les disques dans la version 04m
+
+Prévois environ 2 Go libres pour la première création. La console vérifie le CRC32 et le SHA-256 des trois originaux et garde une seule base fusionnée (environ 841 Mo) dans `/dev_hdd0/PECHOES/base-v1/`. Si tu as seulement assez de place pour le disque final et les fichiers temporaires, la création reste possible sans conserver de base.
+
+Laisse les trois BIN dans PSXISO. Pour les prochaines seeds, la console vérifie leurs noms, tailles et dates de modification. Elle vérifie le SHA-256 de la base en la copiant dans un nouveau fichier de travail. Un CD manquant bloque la création. Un changement détecté ou une base endommagée déclenche la vérification complète et une nouvelle fusion. Pour forcer cette vérification, ferme l’application et supprime uniquement le dossier de cache `base-v1`. Ne partage jamais ce dossier, il contient des données du jeu.
 
 ### Créer une partie et jouer
 

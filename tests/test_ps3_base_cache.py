@@ -1,0 +1,120 @@
+"""Synthetic media for the shared console cache and PS3 generation path."""
+import hashlib
+import os
+import pytest
+
+from engine.settings import envelope
+from engine.patch import compile_patch
+from ps3 import pe_writer as writer
+from psx import base_cache as bc
+
+
+@pytest.fixture
+def fixture(tmp_path, monkeypatch):
+    blobs = [b"A"*3, b"B"*5, b"C"*7]
+    paths = [tmp_path / f"original-{i}.bin" for i in range(3)]
+    for p, b in zip(paths, blobs):
+        p.write_bytes(b)
+    base = b"".join(blobs)
+    monkeypatch.setattr(bc, "SIZES", tuple(map(len, blobs)))
+    monkeypatch.setattr(bc, "BASE_BYTES", len(base))
+    monkeypatch.setattr(bc, "BASE_HASH", hashlib.sha256(base).hexdigest())
+    monkeypatch.setattr(bc, "CHUNK", 4)
+    calls = []
+    def identify(files, progress):
+        calls.append("identify")
+        if [f.read_bytes() for f in files] != blobs:
+            raise ValueError("Original corrupted")
+        return files
+    def merge(files, track, progress):
+        calls.append("merge")
+        track.write_bytes(base)
+    def edit(track, plan, progress, *, verified=False):
+        assert track.read_bytes() == base
+        calls.append("cached" if verified else "full")
+        track.write_bytes(plan.seal.encode())
+        writer.make_cue(track)
+        return 1, hashlib.sha256(track.read_bytes()).hexdigest()
+    monkeypatch.setattr(writer, "identify_inputs", identify)
+    monkeypatch.setattr(writer, "merge", merge)
+    monkeypatch.setattr(writer, "customize", edit)
+    def build(seed, progress=lambda *a: None):
+        cfg = envelope(seed, {})
+        return writer.generate(cfg, compile_patch(cfg), paths, tmp_path, tmp_path,
+                               progress, reuse=True)
+    return build, calls, bc.BaseCache(tmp_path, paths), paths
+
+
+def test_reuse_different_seed(fixture):
+    build, calls, cache, paths = fixture
+    first = build("first")
+    second = build("second")
+    assert first != second and cache.hit()
+    assert calls == ["identify", "merge", "cached", "cached"]
+    assert bc.BaseCache(cache.folder.parent, reversed(paths)).hit()
+    assert cache.base.read_bytes() == b"".join(p.read_bytes() for p in paths)
+    assert b"first" not in cache.ready.read_bytes()
+
+
+@pytest.mark.parametrize("change", ["truncate", "bitflip", "stamp", "mtime"])
+def test_refresh(fixture, change):
+    build, calls, cache, paths = fixture
+    build("first")
+    if change == "truncate":
+        cache.base.write_bytes(b"bad")
+    elif change == "bitflip":
+        cache.base.write_bytes(b"Z" * bc.BASE_BYTES)
+    elif change == "stamp":
+        cache.ready.write_bytes(b"junk")
+    else:
+        os.utime(paths[1], (100, 100))
+    build("second")
+    assert calls.count("identify") == calls.count("merge") == 2
+    assert bc.BaseCache(cache.folder.parent, paths).hit()
+
+
+def test_missing_or_replaced_original(fixture):
+    build, calls, cache, paths = fixture
+    build("first")
+    paths[0].write_bytes(b"BAD")
+    os.utime(paths[0], (100, 100))
+    with pytest.raises(ValueError, match="corrupted"):
+        build("second")
+    paths[2].unlink()
+    with pytest.raises(FileNotFoundError):
+        build("second")
+    assert calls.count("merge") == 1
+
+
+@pytest.mark.parametrize("phase", ["prepare", "reuse"])
+def test_cancel_and_retry(fixture, phase):
+    build, calls, cache, paths = fixture
+    if phase == "reuse":
+        build("first")
+    def cancel(step, fraction):
+        if step == phase:
+            raise InterruptedError()
+    with pytest.raises(InterruptedError):
+        build("second", cancel)
+    assert cache.hit() == (phase == "reuse")
+    assert not cache.partial.exists()
+    assert not list(cache.folder.parent.glob("stage-*"))
+    build("second")
+    assert cache.hit()
+
+
+def test_low_space_fallback(fixture, monkeypatch):
+    build, calls, cache, paths = fixture
+    monkeypatch.setattr(writer, "check_space", lambda: False)
+    build("first")
+    assert calls == ["identify", "merge", "full"]
+    assert not cache.folder.exists()
+
+
+def test_unknown_files_preserved(fixture):
+    build, calls, cache, paths = fixture
+    cache.folder.mkdir()
+    foreign = cache.folder/"unknown"
+    foreign.write_bytes(b"keep")
+    build("first")
+    assert calls[-1] == "full" and foreign.read_bytes() == b"keep"

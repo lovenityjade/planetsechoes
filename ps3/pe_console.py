@@ -9,8 +9,8 @@ track_size = os.path.getsize
 class mapped:
     """Cache a page for the many small ISO and sector-header reads.
 
-    Scratch writes go straight to the file and update the cached page.
-    Large sequential reads bypass the cache entirely.
+    Adjacent scratch edits share a dirty range. Drain it before page
+    eviction, direct reads, extension, explicit flush or close.
     """
     page_size = 2352 * 32
 
@@ -20,11 +20,22 @@ class mapped:
         self.file = track_open(path, 'r+b' if scratch else 'rb')
         self.offset = 0
         self.page = b''
+        self.dirty = None
+
+    def _drain(self):
+        if self.dirty is None:
+            return
+        lo, hi = self.dirty
+        self.file.seek(self.offset + lo)
+        if self.file.write(self.page[lo:hi]) != hi - lo:
+            raise OSError("Short track write")
+        self.dirty = None
 
     def __len__(self):
         return self.size
 
     def _read(self, at, count):
+        self._drain()
         self.file.seek(at)
         block = self.file.read(count)
         if len(block) != count:
@@ -47,8 +58,8 @@ class mapped:
         if end - start > self.page_size:
             return self._read(start, end - start)
         if start < self.offset or end > self.offset + len(self.page):
-            self.offset = start
             self.page = self._read(start, min(self.page_size, self.size - start))
+            self.offset = start
             if self.scratch:
                 self.page = bytearray(self.page)
         i = start - self.offset
@@ -60,6 +71,16 @@ class mapped:
         start, end, step = key.indices(self.size)
         if step != 1 or end - start != len(data):
             raise ValueError("Write would resize track")
+        if not data:
+            return
+        if start >= self.offset and end <= self.offset + len(self.page):
+            lo, hi = start - self.offset, end - self.offset
+            self.page[lo:hi] = data
+            if self.dirty:
+                lo, hi = min(lo, self.dirty[0]), max(hi, self.dirty[1])
+            self.dirty = (lo, hi)
+            return
+        self._drain()
         self.file.seek(start)
         if self.file.write(data) != len(data):
             raise OSError("Short track write")
@@ -74,16 +95,21 @@ class mapped:
         if size < self.size or size > 359850 * 2352 or size % 2352:
             raise ValueError("Invalid track extension")
         if size != self.size:
+            self._drain()
             self.file.seek(size - 1)
             if self.file.write(b'\0') != 1:
                 raise OSError("Cannot extend track")
             self.size = size
 
     def flush(self):
+        self._drain()
         self.file.flush()
 
     def close(self):
-        self.file.close()
+        try:
+            self._drain()
+        finally:
+            self.file.close()
 
 
 class FieldSnapshot:

@@ -405,8 +405,8 @@ class Menu:
             return self.title(item), "SHA-256", self.t("Read the local BIN and check its CUE. No connection needed.",
                 "Lis le BIN local et vérifie son CUE. Aucune connexion requise.")
         if key == "build":
-            return self.title(key), "PSXISO", self.t("Confirm to verify all three originals and build the disc locally.",
-                "Confirme pour vérifier les trois originaux et créer le disque sur la console.")
+            return self.title(key), "PSXISO", self.t("Keep all three discs. The first build prepares a reusable local base.",
+                "Garde les trois CD. La première création prépare une base réutilisable.")
         if key in ("weights","plando") and group is None:
             name = self.t(*TITLES[item]) if key == "plando" else self.title(item)
             return name, str(len(e.o[key].get(item,{}))), self.title(key)
