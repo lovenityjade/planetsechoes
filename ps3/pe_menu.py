@@ -30,7 +30,7 @@ TITLES = {
     "load": ("Load a seed", "Charger une seed"),
     "language": ("Language", "Langue"),
     "verify": ("Check a disc", "Vérifier un disque"),
-    "build": ("Create disc", "Créer le disque"),
+    "build": ("Discs", "Disques"),
     "level": ("Difficulty", "Difficulté"),
     "length": ("Duration", "Durée"),
     "apply": ("Apply preset", "Appliquer"),
@@ -203,6 +203,8 @@ class Menu:
         self.editor = Editor(self.roll())
         self.stack = []
         self.message = ""
+        self.last_disc = None
+        self.out_of_memory = False
         self.open("home")
 
     def roll(self):
@@ -261,7 +263,8 @@ class Menu:
         if not rows:
             self.message = self.t("No active entries.", "Aucune entrée active.")
             return
-        self.stack.append([key, group, rows, 0])
+        cursor = rows.index(self.last_disc) if key == "verify" and self.last_disc in rows else 0
+        self.stack.append([key, group, rows, cursor])
 
     def slot_label(self, index):
         path = self.slot(index)
@@ -340,8 +343,8 @@ class Menu:
                               "Sauvegarde locale de la seed et des règles. Garde les fichiers de course privés."),
                 "load":self.t("Restore a saved configuration.", "Rétablis une configuration sauvegardée."),
                 "language":"English / Français",
-                "build":self.t("Use three US BINs in PSXISO. Only the seed and settings go online.",
-                               "Place les trois BIN US dans PSXISO. Seuls la seed et les réglages sont envoyés.")}
+                "build":self.t("Create a disc or check one offline. Only your seed and settings go online.",
+                               "Crée un disque ou vérifie-le hors ligne. Seuls la seed et les réglages sont envoyés.")}
             if item == "seed" and e.o["race"]:
                 tips[item] = self.t("The race seed is hidden. Select to review privacy options.",
                                     "Le nom est masqué. Sélectionne pour gérer son affichage.")
@@ -405,8 +408,9 @@ class Menu:
             return self.title(item), "SHA-256", self.t("Read the local BIN and check its CUE. No connection needed.",
                 "Lis le BIN local et vérifie son CUE. Aucune connexion requise.")
         if key == "build":
-            return self.title(key), "PSXISO", self.t("Keep all three discs. The first build prepares a reusable local base.",
-                "Garde les trois CD. La première création prépare une base réutilisable.")
+            return self.t("Create disc", "Créer le disque"), "PSXISO", self.t(
+                "Keep all three US BINs in PSXISO. The first build saves a local copy for later seeds.",
+                "Garde les trois BIN US dans PSXISO. La première création conserve une copie locale pour les prochaines seeds.")
         if key in ("weights","plando") and group is None:
             name = self.t(*TITLES[item]) if key == "plando" else self.title(item)
             return name, str(len(e.o[key].get(item,{}))), self.title(key)

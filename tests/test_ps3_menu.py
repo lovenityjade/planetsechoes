@@ -121,6 +121,30 @@ def test_verify_list(menu, tmp_path):
 
 
 @pytest.mark.parametrize("fr", [False, True])
+def test_last_successful_disc_is_selected_for_offline_check(menu, tmp_path, fr):
+    menu.tracks = tmp_path
+    menu.fr = fr
+    menu.press(32)
+    assert menu.view()[4][-1][0] == ("Disques" if fr else "Discs")
+    menu.press(1)
+    assert menu.view()[4][0][0] == ("Créer le disque" if fr else "Create disc")
+    menu.last_disc = "EE102030"
+    for n in range(12):
+        (tmp_path / f"Planets-Echoes-{n:08X}.bin").touch()
+    last = tmp_path / "Planets-Echoes-EE102030.bin"
+    last.touch()
+    menu.press(64)
+    menu.press(1)
+    view = menu.view()
+    assert view[4][view[3]][0] == menu.last_disc
+    assert menu.press(1) == "inspect"
+    menu.press(2)
+    last.unlink()
+    menu.press(1)
+    assert menu.view()[1] == 1
+
+
+@pytest.mark.parametrize("fr", [False, True])
 def test_race_seed_hidden_after_loading(menu, fr):
     menu.fr = fr
     secret = "Private tournament"

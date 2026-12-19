@@ -56,20 +56,16 @@ def disc_result(operation, seal, digest):
 
 def create(menu):
     t = menu.t
-    if getattr(menu, "writer_used", False):
-        return t("Save your seed and reopen the app to build again.",
-                 "Sauvegarde ta seed et relance l’appli pour recréer un disque.")
+    restart = t("Low memory. Save your seed and reopen the app.",
+                "Mémoire faible. Sauvegarde ta seed et relance l’appli.")
+    if menu.out_of_memory:
+        return restart
     last = None
     def progress(stage, fraction):
         nonlocal last
         key = buttons()
         if key < 0 or key & 2:
             raise InterruptedError()
-        # A second world build can exhaust the PPU heap even after gc.
-        # Reject only repeat writer sessions. Setup and network retries,
-        # slot management and offline inspection remain available.
-        if stage == "party":
-            menu.writer_used = True
         pct = int(100*fraction)
         if (stage,pct) != last:
             last = stage,pct
@@ -85,6 +81,7 @@ def create(menu):
         progress("network", 0)
         receipt = request_recipe(config)
         seal, _, digest = generate(config, receipt, paths, HOME, TRACKS, progress, reuse=True)
+        menu.last_disc = seal
         disc_result("Built", seal, digest)
         return t("Disc saved in PSXISO. ", "Disque enregistré dans PSXISO. ") + seal
     except InterruptedError:
@@ -95,6 +92,11 @@ def create(menu):
         return t("Request failed. Check rules, network and clock.", "Échec de la demande. Vérifie les règles, le réseau et l’horloge.")
     except Invalid as exc:
         return menu.problem(exc, building=True)
+    except MemoryError:
+        # Keep editing, saving and local inspection available. A failed
+        # allocation must not trigger repeated network or write attempts.
+        menu.out_of_memory = True
+        return restart
     except OSError as exc:
         diagnosis(exc, last)
         if exc.errno == errno.ENOSPC:
@@ -105,8 +107,7 @@ def create(menu):
         stage = last[0] if last else "network"
         if stage == "identify" and isinstance(exc, ValueError):
             return t("Original disc check failed.", "Échec du contrôle des originaux.")
-        reason = t("Not enough memory", "Mémoire insuffisante") if isinstance(exc, MemoryError) else t("Build stopped", "Création interrompue")
-        return f"{reason}. {t(*STAGES[stage])} ({code})"
+        return f"{t('Build stopped', 'Création interrompue')}. {t(*STAGES[stage])} ({code})"
 
 
 def inspect(menu):

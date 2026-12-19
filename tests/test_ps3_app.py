@@ -131,18 +131,41 @@ def test_every_static_rule_error_has_an_english_label(app):
 
 @pytest.mark.parametrize("fr", [False, True])
 @pytest.mark.parametrize("cancel", [False, True])
-def test_second_writer_needs_fresh_process(app, monkeypatch, fr, cancel):
+def test_repeat_creation_after_success_or_cancel(app, monkeypatch, fr, cancel):
     module, menu = app
     menu.fr = fr
     requests = []
     monkeypatch.setattr(module, "request_recipe", lambda cfg: requests.append(cfg))
     def fake_generate(config, receipt, paths, home, tracks, progress, reuse):
         progress("party", .24)
-        if cancel:
+        if cancel and len(requests) == 1:
             raise InterruptedError
-        return "AA1100BB", 1, "0"*64
+        return ("AA1100BB" if len(requests) == 1 else "1234BEEF"), 1, "0"*64
     monkeypatch.setattr(module, "generate", fake_generate)
     first = module.create(menu)
     assert ("AA1100BB" in first) != cancel
-    assert ("relance" if fr else "reopen") in module.create(menu)
-    assert len(requests) == 1
+    assert menu.last_disc == (None if cancel else "AA1100BB")
+    menu.editor.seed = "Second seed"
+    assert "1234BEEF" in module.create(menu)
+    assert menu.last_disc == "1234BEEF"
+    assert [r["seed"] for r in requests] == ["Private tournament", "Second seed"]
+
+
+@pytest.mark.parametrize("fr", [False, True])
+def test_only_memory_failure_requires_restart(app, monkeypatch, fr, capsys):
+    module, menu = app
+    menu.fr = fr
+    calls = []
+    monkeypatch.setattr(module, "request_recipe", lambda cfg: calls.append(cfg))
+    def exhaust(config, receipt, paths, home, tracks, progress, reuse):
+        progress("routes", .65)
+        raise MemoryError("Private tournament")
+    monkeypatch.setattr(module, "generate", exhaust)
+    first = module.create(menu)
+    assert ("relance" if fr else "reopen") in first
+    assert module.create(menu) == first
+    assert len(calls) == 1
+    assert "Private tournament" not in first + capsys.readouterr().out
+    menu.editor.save(menu.slot(1))
+    assert menu.slot(1).is_file()
+    assert "Private tournament" not in menu.slot_label(1)
