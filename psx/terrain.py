@@ -1,5 +1,5 @@
 """Derive walkable landing pads and field interactions from the player's actual maps."""
-import struct,math
+import struct,math,sys
 from collections import defaultdict
 from engine.data import AREAS,TREASURE_IDS
 from engine.rooms import locations,entry,original
@@ -35,15 +35,51 @@ def triangle_area(points):
 def dist(p,q):
     return math.hypot(p[0]-q[0],p[1]-q[1])
 
+class _WalkmeshRows:
+    """Index the original field section without retaining every Python object.
+
+    The PS3 builds hundreds of rooms at once. A triangle needs just 24
+    bytes in the source, but expanding all its coordinates and neighbours
+    into live lists, tuples and sets leaves little room for compression.
+    """
+    __slots__ = ("source", "count", "adjacency")
+
+    def __init__(self, source, count, *, adjacency=False):
+        self.source = source
+        self.count = count
+        self.adjacency = adjacency
+
+    def __len__(self):
+        return self.count
+
+    def __getitem__(self, index):
+        if index < 0:
+            index += self.count
+        if not 0 <= index < self.count:
+            raise IndexError(index)
+        if self.adjacency:
+            offset = 4 + 24*self.count + 6*index
+            return {i for i in struct.unpack_from("<hhh", self.source, offset)
+                    if 0 <= i < self.count}
+        p = struct.unpack_from("<hhhxxhhhxxhhh", self.source, 4 + 24*index)
+        return [p[:3], p[3:6], p[6:]]
+
+
 class Mesh:
-    def __init__(self,field):
+    def __init__(self,field,*,packed=sys.platform=="ps3"):
         source=field.map.sections[1]
         n=struct.unpack_from("<I",source)[0]
         if n==0 or len(source)<4+n*30:raise ValueError("Missing walkmesh in "+field.name)
-        self.polys=[[struct.unpack_from("<hhh",source,4+24*i+8*v) for v in range(3)] for i in range(n)]
-        self.centers=[centroid(p) for p in self.polys]
-        self.area=[triangle_area(p) for p in self.polys]
-        self.adj=[set(x for x in struct.unpack_from("<hhh",source,4+24*n+6*i) if 0<=x<n) for i in range(n)]
+        self.polys=_WalkmeshRows(source,n)
+        self.adj=_WalkmeshRows(source,n,adjacency=True)
+        if not packed:
+            self.polys=list(self.polys)
+            self.adj=list(self.adj)
+        self.centers=[]
+        self.area=[]
+        for poly in self.polys:
+            self.centers.append(centroid(poly))
+            self.area.append(triangle_area(poly))
         self.components={}
         for i in range(n):
             if i not in self.components:
