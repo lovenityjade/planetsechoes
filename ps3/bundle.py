@@ -5,13 +5,12 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 import sys
 
-from .package_check import check
+from .package_check import check, NOTICES
 
 ROOT = Path(__file__).resolve().parent
-REV = "04o"
+REV = "04p"
 NAME = "Planets-Echoes-Preview-" + REV
-EXPECTED = "5a55f181c0137e26e058a69257ed21b958d89fec7d499c83d5c4dc79b71006ed"
-NOTICES = ("README.md", "CURL.txt", "MBEDTLS.txt", "PSL1GHT.txt", "ZLIB.txt")
+EXPECTED = "13c667a04e5b7277fe660d97c13457691eb8d58a58f70e413584100a0c90f5ea"
 
 
 def bundle(stage, installed):

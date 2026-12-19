@@ -15,7 +15,7 @@ test "$(grep -c 'BEGIN CERTIFICATE' "$dir/USRDIR/roots.pem")" = 2
 cp ICON0.PNG "$dir/"
 make_self_npdrm pyqa.elf "$dir/USRDIR/EBOOT.BIN" "$content" >studio-self.log
 sfo --title "Planet's Echoes" --appid "$id" -f "$PS3DEV/bin/sfo.xml" "$dir/PARAM.SFO"
-(cd ../.. && python -m ps3.package_check ".tmp/ps3/$dir")
+(cd ../.. && python -m ps3.package_check --stage-notices ".tmp/ps3/$dir")
 out="$dir.pkg"
 pkg --contentid "$content" "$dir/" "$out" >studio-pkg.log
 package_finalize "$out"

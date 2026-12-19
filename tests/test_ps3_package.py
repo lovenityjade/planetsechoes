@@ -6,6 +6,24 @@ import pytest
 from ps3.package_check import check, inventory
 
 
+def test_private_installer_contains_native_notices(tmp_path):
+    from hashlib import sha256
+    from ps3.package_check import stage_notices
+    (tmp_path / "USRDIR").mkdir()
+    stage_notices(tmp_path)
+    notices = inventory(tmp_path / "USRDIR/notices")
+    assert set(notices) == {"README.md", "CURL.txt", "MBEDTLS.txt", "PSL1GHT.txt",
+                            "ZLIB.txt", "NEWLIB.txt", "GCC-RUNTIME.txt", "GPL-3.0.txt"}
+    for name, digest in {
+        "NEWLIB.txt": "4c85ccccc1da6cd480ccd8dedf3580350f2e33d570aa338de90a77dde8b3caeb",
+        "GCC-RUNTIME.txt": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+        "GPL-3.0.txt": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    }.items():
+        assert sha256(notices[name].read_bytes()).hexdigest() == digest
+    with pytest.raises(FileExistsError):
+        stage_notices(tmp_path)
+
+
 def test_link_rejected(tmp_path):
     (tmp_path / "module.py").write_text("")
     (tmp_path / "alias.py").symlink_to("module.py")
@@ -32,6 +50,9 @@ def test_installed_payload(candidate):
     "USRDIR/py314/pe_menu.py",
     "USRDIR/py314/native/card.code",
     "USRDIR/py314/logo.rgb",
+    "USRDIR/notices/README.md",
+    "USRDIR/notices/NEWLIB.txt",
+    "USRDIR/notices/GCC-RUNTIME.txt",
     "USRDIR/offline.pek",
     "USRDIR/roots.pem",
 ])

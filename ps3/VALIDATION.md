@@ -93,7 +93,7 @@ Using the identical reference image on Gaming-PC, both PCSX-ReARMed and DuckStat
 
 The retail dispatcher calls SysBattleSwirlInit before loading BATTLE.X into RAM at 0x801B0000, unpacking it to 0x800A0000 and entering the battle module. The swirl can still be visible while other work runs. A frozen image alone cannot identify the failing instruction. See the FFVII US decompilation, src/main/144D8.c and src/main/swirl.c.
 
-Three private diagnostic copies keep the same title code. Never identify them by that code, distribute them or use them in a race. Both passed the raw sector scan. The source SHA-256 stayed unchanged.
+Three private diagnostic copies keep the same title code. Never identify them by that code, distribute them or use them in a race. All three passed the raw sector scan. The source SHA-256 stayed unchanged.
 
 - **No swirl** changes the transition instructions and sector integrity bytes in sector 33 only. SHA-256 `b3e8b69eb6654d27fb8716ae1aea3b1ac87f50459d76459bc0566ff40b3ec33d`.
 - **Short seek** keeps the original animation and identical compressed battle code. It copies 65 sectors of payload from LBA 357498 into an empty gap starting at 54500 and updates both the ISO directory and YAMADA entry. The old copy remains in place. The gap is specific to this image. SHA-256 `027e3b285894acaf2b4d1941ae71e27ce45a1e395fbb84111845b06cfdf7e19e`.
@@ -266,6 +266,20 @@ python tests/ps3_station.py station-near --training "$BASE" --short-seek .tmp/gr
 ```
 
 Here BASE is the 7BD2826B reference, SECOND is F7CF78FA, and the short-seek image is created by the earlier trace command. The packaging path rejects both private diagnostic metadata and debug navigation.
+
+## Repeated writer allocations · 04p
+
+The Grunt freeze happens during PS1 gameplay. A separate failure in the PS3 app happened while building a second disc. An instrumented private SELF used the PS3 allocator's `mallinfo` and the same saved configuration for three consecutive customizations. Each started with a fresh copy of the verified local base. This isolates the writer from networking and the menu guard. No diagnostic executable, source disc or saved configuration is part of the installer.
+
+The original writer failed on the second pass at 65% when compressing the first world map texture archive. RPCS3 reported a failed 4 MiB allocation with 0x37a000 bytes available. The allocator still reported many smaller free chunks. This path previously surfaced as an invalid stream. The PPU codec now reports an allocation failure separately.
+
+The new writer reads triangle coordinates and neighbours from their original field section on demand. It keeps the projected centres, areas and connected groups for routing. The LZSS encoder stores only the next 18 cost decisions in a 32-entry ring and retains three bytes of token data per input byte instead of eight. The old and new encoders produced identical streams for 440 synthetic inputs, 789 field files and 22 world map files. Of those field inputs, 82 were compared as stored bytes. Both encoders' outputs were decoded and compared to the input.
+
+At the first world sample (38%), allocated memory fell from 163099 to 101887 KiB. These are allocator samples, not full-process peak measurements. All three optimized BINs matched the 357566-sector F7CF78FA reference by SHA-256 and direct byte comparison. The optimized process finished normally. No CELL_ENOMEM was logged. This test exercised the writer on the same settings three times. The installed controller workflow is tested separately.
+
+### Private installer
+
+The SHA-256 of the private 04p installer is `13c667a04e5b7277fe660d97c13457691eb8d58a58f70e413584100a0c90f5ea`. RPCS3 installed all 449 expected files. The package check and the PS3 and storage tests passed (152 tests with the private US media). The installer includes eight native notices in `USRDIR/notices`. Their presence does not establish distribution permission for every asset.
 
 ## Open release checks
 

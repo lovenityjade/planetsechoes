@@ -3,7 +3,6 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
-import sys
 import tarfile
 
 BUILD = Path(".tmp/ps3")
@@ -13,6 +12,23 @@ LIBS = {"encodings", "string", "collections", "re", "json", "importlib",
         "pathlib", "logging", "urllib", "compression", "zipfile"}
 APP = ("pe_console", "pe_image", "pe_portraits", "pe_writer", "pe_settings",
        "pe_menu", "pe_app")
+NOTICES = ("README.md", "CURL.txt", "MBEDTLS.txt", "PSL1GHT.txt", "ZLIB.txt",
+           "NEWLIB.txt", "GCC-RUNTIME.txt", "GPL-3.0.txt")
+
+
+def notice_files():
+    for name in NOTICES:
+        path = Path(__file__).with_name("notices") / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f"Missing notice {name}")
+        yield "USRDIR/notices/" + name, path.read_bytes()
+
+
+def stage_notices(root):
+    (root / "USRDIR/notices").mkdir()
+    for name, data in notice_files():
+        with (root / name).open("xb") as out:
+            out.write(data)
 
 
 def python_sources():
@@ -97,6 +113,10 @@ def packaged_eboot(data):
 def check(root, installed=None):
     files = inventory(root)
     required = {"PARAM.SFO", "ICON0.PNG", "USRDIR/EBOOT.BIN", "USRDIR/roots.pem"}
+    for key, data in notice_files():
+        if key not in files or files[key].read_bytes() != data:
+            raise ValueError(f"Missing or modified notice {key}")
+        required.add(key)
     for name, data in payload_files():
         key = PREFIX + name
         if key in required or key not in files or files[key].read_bytes() != data:
@@ -127,4 +147,15 @@ def check(root, installed=None):
 
 
 if __name__ == "__main__":
-    print(check(*(Path(arg) for arg in sys.argv[1:])), "package entries checked")
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("stage", type=Path)
+    parser.add_argument("installed", type=Path, nargs="?")
+    parser.add_argument("--stage-notices", action="store_true",
+                        help="Add native notices to a fresh packaging directory before checking")
+    args = parser.parse_args()
+    if args.stage_notices:
+        if args.installed:
+            parser.error("Installation verification must be read-only")
+        stage_notices(args.stage)
+    print(check(args.stage, args.installed), "package entries checked")
