@@ -13,7 +13,7 @@ from engine.plan import generate
 from engine.settings import parse_envelope
 from psx.disc import Disc
 from psx.menus import DRILLS
-from ps3_grunt import NO_SWIRL, SHORT_SEEK, REFERENCE, verify_image
+from ps3_grunt import NO_SWIRL, SHORT_SEEK, TAIL_PAD, REFERENCE, verify_image
 from retro import Probe, ROOT
 from traverse import Journey
 
@@ -84,7 +84,7 @@ def main():
     if plan.seal != "7BD2826B" or not __debug__:
         parser.error("Requires the incident seed and enabled assertions")
     cases = [f"drill-{i}" for i in range(len(DRILLS))] + sorted(plan.traps) + ["fort.boss.288"]
-    verify_image(base, {NO_SWIRL, SHORT_SEEK} if args.variant else {REFERENCE})
+    verify_image(base, {NO_SWIRL, SHORT_SEEK, TAIL_PAD} if args.variant else {REFERENCE})
     if args.case:
         index = cases.index(args.case)
         with Disc(ROOT/".tmp/pristine/ff7-3.bin") as disc:

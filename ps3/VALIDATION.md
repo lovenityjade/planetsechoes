@@ -93,18 +93,20 @@ Using the identical reference image on Gaming-PC, both PCSX-ReARMed and DuckStat
 
 The retail dispatcher calls SysBattleSwirlInit before loading BATTLE.X into RAM at 0x801B0000, unpacking it to 0x800A0000 and entering the battle module. The swirl can still be visible while other work runs. A frozen image alone cannot identify the failing instruction. See the FFVII US decompilation, src/main/144D8.c and src/main/swirl.c.
 
-Two private diagnostic copies keep the same title code. Never identify them by that code, distribute them or use them in a race. Both passed the raw sector scan. The source SHA-256 stayed unchanged.
+Three private diagnostic copies keep the same title code. Never identify them by that code, distribute them or use them in a race. Both passed the raw sector scan. The source SHA-256 stayed unchanged.
 
 - **No swirl** changes the transition instructions and sector integrity bytes in sector 33 only. SHA-256 `b3e8b69eb6654d27fb8716ae1aea3b1ac87f50459d76459bc0566ff40b3ec33d`.
 - **Short seek** keeps the original animation and identical compressed battle code. It copies 65 sectors of payload from LBA 357498 into an empty gap starting at 54500 and updates both the ISO directory and YAMADA entry. The old copy remains in place. The gap is specific to this image. SHA-256 `027e3b285894acaf2b4d1941ae71e27ce45a1e395fbb84111845b06cfdf7e19e`.
+- **Tail padding** appends 300 blank XA sectors and updates only the primary volume descriptor's sector count and parity. The directory, YAMADA, battle, results and every other existing sector remain identical. The test checks all 357866 sectors. SHA-256 `42c07054d35cde1d58102ed707a0b22c8137f6d6c90c415360027dee9f3020ac`.
 
-Both variants won Grunt in PCSX-ReARMed and DuckStation and returned to the bridge with the expected rewards. PCSX-ReARMed observations below count frames from the controller selection. The first and last samples match 24 bytes each. The entry sample matches 16 bytes. These are emulator observations only.
+All three variants won Grunt and returned to the bridge with 66 EXP and 38 gil in PCSX-ReARMed. DuckStation also passed the no-swirl and short-seek variants. PCSX-ReARMed observations below count frames from the controller selection. The first and last samples match 24 bytes each. The entry sample matches 16 bytes. These are emulator observations only.
 
 | Image | VBlank mode 3 | First sample | Last sample | Entry sample | Mode 2 | First battle tick observed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Reference | +10 | 47 | 72 | 73 | 292 | 537 |
 | No swirl | absent | 47 | 72 | 73 | 292 | 537 |
 | Short seek | +10 | 29 | 54 | 55 | 240 | 485 |
+| Tail padding | +10 | 47 | 72 | 73 | 292 | 537 |
 
 A second reference run matched all 132481 compressed bytes in RAM at frame 72 and all 16384 bytes of the relocated initializer and loot table at frame 102. The battle started and returned to the bridge.
 
@@ -136,6 +138,7 @@ python tests/ps3_grunt.py "$BASE" fresh-grunt-duck --duck
 python tests/ps3_grunt.py "$BASE" trace-original --trace
 python tests/ps3_grunt.py "$BASE" trace-bypass --trace --no-swirl
 python tests/ps3_grunt.py "$BASE" trace-relocated --trace --short-seek
+python tests/ps3_grunt.py "$BASE" trace-padded --trace --tail-pad
 python tests/ps3_entries.py "$BASE" original-entries
 python tests/ps3_entries.py "$BASE" relocated-entries --variant .tmp/grunt-trace-relocated
 python -m pytest -q tests/test_guest.py -k battle_entry
@@ -240,7 +243,7 @@ RPCS3 04o loaded a copy of that same profile in slot 11 and generated F7CF78FA u
 
 On December 18 the owner requested a repeat on the new disc. The PS1 card was backed up and compared with the prior copy before New Game. Cloud was level 9, alone, with 0/270 checks and 0/2 reports. Auto Save was turned off in Echoes. Using webMAN virtual input, the instructor in room 74 offered Battle practice → Choose opponent → Grunt. The transition froze again. The console still answered ping at 20:59:30 EST. Probes failed from 20:59:32 onward while both bridge links retained carrier. The captured transition remained visible at 21:00:17. The capture later showed color bars and then XMB. No reset or power command was sent by the test runner.
 
-The physical BIN had matched the reference on independent readback. Both PCSX-ReARMed (with loader trace) and DuckStation completed Grunt on that reference, gained 66 EXP and 38 gil and returned to room 72. The trace showed battle initialization at +537 frames. Run tests/ps3_grunt.py on either pinned incident image. Diagnostic variants are restricted to the original reference. Two different seeds now reproduce the hardware failure under the same loader and virtual input. These tests cannot isolate a cause. The next control is an ordinary battle on an unmodified disc under the same loader with a local controller.
+The physical BIN had matched the reference on independent readback. Both PCSX-ReARMed (with loader trace) and DuckStation completed Grunt on that reference, gained 66 EXP and 38 gil and returned to room 72. The trace showed battle initialization at +537 frames. Run tests/ps3_grunt.py on either pinned incident image. Diagnostic variants are restricted to the original reference. Two different seeds now reproduce the hardware failure under the same loader and virtual input. These tests cannot isolate a cause. The next control is an ordinary battle on an unmodified disc under the same loader with a local controller. If that passes, compare short seek and tail padding. Moving the module changes both seek distance and distance from the track end. Padding changes only the latter. Neither experiment proves the cause without a hardware comparison.
 
 ## Comparison with the US station battle
 

@@ -25,6 +25,7 @@ REFERENCES = {
     "F7CF78FA": "356b76560324ab0916cd898f0a48780a7c72143b4904dd95a264900ab6c30d9c",
 }
 NO_SWIRL = "b3e8b69eb6654d27fb8716ae1aea3b1ac87f50459d76459bc0566ff40b3ec33d"
+TAIL_PAD = "42c07054d35cde1d58102ed707a0b22c8137f6d6c90c415360027dee9f3020ac"
 SHORT_SEEK = "027e3b285894acaf2b4d1941ae71e27ce45a1e395fbb84111845b06cfdf7e19e"
 
 
@@ -134,6 +135,48 @@ def seek_control(source, folder):
     return make_cue(target)
 
 
+def tail_control(source, folder):
+    """Keep all original LBAs. Separate end-of-track distance from seek time."""
+    from psx.disc import LIMIT
+
+    if sha(source) != REFERENCE:
+        raise ValueError("Not the physical incident reference")
+    folder.mkdir(mode=0o700)
+    target = folder / "DIAGNOSTIC-Grunt-Tail.bin"
+    with Disc(source) as original:
+        first = original.count
+        end = first + 300
+        if first != 357566 or end > LIMIT or original.block(16)[80:88] != both(first):
+            raise ValueError("Unexpected physical incident volume")
+    with source.open("rb") as src, target.open("xb") as dst:
+        shutil.copyfileobj(src, dst, 1024 * 1024)
+        for i in range(first, end):
+            dst.write(new_sector(i, b""))
+    with Disc(target, scratch=True) as d:
+        d.change(16*RAW+24+80, both(end))
+        if d.dirty != {16} or d.finish() != 1:
+            raise RuntimeError("Expected only the volume length to change")
+    with Disc(source) as a, Disc(target) as b:
+        if a.files != b.files or b.count != end or b.block(16)[80:88] != both(end):
+            raise RuntimeError("File layout changed")
+        for i in range(0, first, 512):
+            stop = min(i+512, first)
+            expected = bytearray(a.mm[i*RAW:stop*RAW])
+            if i == 0:
+                p = 16*RAW
+                expected[p+104:p+112] = both(end)
+                expected[p+2072:p+RAW] = b.mm[p+2072:p+RAW]
+            if expected != b.mm[i*RAW:stop*RAW]:
+                raise RuntimeError("Unexpected change to the original sectors")
+        if any(any(b.block(i)) for i in range(first, end)):
+            raise RuntimeError("Nonzero payload in reserved sectors")
+    if check_sectors(target) or sha(source) != REFERENCE:
+        raise RuntimeError("Invalid diagnostic disc or changed original")
+    (folder / "disc.json").write_text(json.dumps(dict(hash="7BD2826B", diagnostic=True)))
+    print("Diagnostic only", first, end, sha(target), flush=True)
+    return make_cue(target)
+
+
 def trace_loader(j, module, swirl):
     """Read-only markers for the retail CD request, overlay and first battle tick."""
     from psx.archive import unpack
@@ -227,6 +270,8 @@ def main():
     ap.add_argument("profile")
     ap.add_argument("--duck", action="store_true")
     controls = ap.add_mutually_exclusive_group()
+    controls.add_argument("--tail-pad", action="store_true",
+                          help="Append 300 empty sectors without moving the module")
     controls.add_argument("--short-seek", action="store_true",
                           help="Move the unchanged battle module on a private copy")
     controls.add_argument("--no-swirl", action="store_true",
@@ -247,14 +292,17 @@ def main():
     disc = json.loads((base / "disc.json").read_text())
     if plan.seal not in REFERENCES or disc["hash"] != plan.seal or disc.get("debug_navigation"):
         ap.error("Expected one of the verified physical PS3 incident discs")
-    if (args.no_swirl or args.short_seek) and plan.seal != "7BD2826B":
+    if (args.no_swirl or args.short_seek or args.tail_pad) and plan.seal != "7BD2826B":
         ap.error("Diagnostic copies are only defined for 7BD2826B")
     cue = verify_image(base, {REFERENCES[plan.seal]})
-    if args.no_swirl or args.short_seek:
-        control = transition_control if args.no_swirl else seek_control
-        cue = control(cue.with_suffix(".bin"), ROOT / ".tmp" / ("grunt-" + args.profile))
-        base = cue.parent
-        verify_image(base, {NO_SWIRL if args.no_swirl else SHORT_SEEK})
+    for selected, control, expected in (
+            (args.no_swirl, transition_control, NO_SWIRL),
+            (args.short_seek, seek_control, SHORT_SEEK),
+            (args.tail_pad, tail_control, TAIL_PAD)):
+        if selected:
+            cue = control(cue.with_suffix(".bin"), ROOT / ".tmp" / ("grunt-" + args.profile))
+            base = cue.parent
+            verify_image(base, {expected})
     with Disc(ROOT / ".tmp/pristine/ff7-3.bin") as source:
         if args.duck:
             with launch(cue, slug=args.profile, speed=4) as pad:
