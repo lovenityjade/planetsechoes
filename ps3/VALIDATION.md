@@ -232,6 +232,10 @@ Private installer SHA-256 `5a55f181c0137e26e058a69257ed21b958d89fec7d499c83d5c4d
 
 Once the Party stage begins, a second build requires reopening the application. This guard also covers cancellation after that point. Editing, saving and offline inspection remain available. Preflight and network failures can be retried directly. The guard is a workaround for the repeated writer allocation failure, not a verified memory reclamation fix.
 
+The physical 04n build was observed complete by 20:53:20 EST, roughly 10 min 41 s after confirmation. The separate offline readback and build digest matched the pinned PC reference for 357566 sectors, SHA-256 `356b76560324ab0916cd898f0a48780a7c72143b4904dd95a264900ab6c30d9c`. The CUE passed byte comparison. This is a timing sample, not a controlled same-seed benchmark.
+
+RPCS3 04o loaded a copy of that same profile in slot 11 and generated F7CF78FA using its own local base. Both files passed byte comparison. Selecting Create disc again displayed the restart instruction in English and French. The log contained only one network stage across all three attempts. After the physical PS3 04o upgrade, EBOOT.BIN and five relevant Python modules matched RPCS3. The 840828240-byte base and stamp were still present. The physical build above used 04n. After the upgrade, webMAN mounted the physical 04n output and the title screen showed F7CF78FA. The test stopped at the title to preserve the existing autosave. A complete 04o hardware generation and the repeat guard on physical hardware remain unverified.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.
