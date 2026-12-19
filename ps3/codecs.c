@@ -62,7 +62,8 @@ static PyObject *codec(PyObject *module, PyObject *args) {
         if (!strcmp(operation,"pe_compress")) n=pe_compress(data,length,out,cap);
         else if (!strcmp(operation,"pe_decompress")) n=pe_decompress(data,length,out,cap);
         else if (!strcmp(operation,"pe_gzip") && length<=512*1024) n=pe_gzip(data,length,out,cap);
-        if (n>=0 && n<=cap) result=PyBytes_FromStringAndSize((char *)out,n);
+        if (n==-3 && !strcmp(operation,"pe_compress")) PyErr_NoMemory();
+        else if (n>=0 && n<=cap) result=PyBytes_FromStringAndSize((char *)out,n);
         else PyErr_SetString(PyExc_ValueError,"Unsupported codec or invalid stream");
         PyMem_Free(out);
     }

@@ -31,6 +31,7 @@ def compress(data,verify=True):
     lib.pe_compress.argtypes=[ct.c_char_p,ct.c_int,ct.c_void_p,ct.c_int]
     lib.pe_compress.restype=ct.c_int
     size=lib.pe_compress(raw,len(raw),buf,cap)
+    if size==-3:raise MemoryError("LZSS working buffers")
     if size<0:raise ValueError("LZSS encoding failed")
     result=buf.raw[:size]
     if verify and decompress(result)!=raw:raise ValueError("LZSS verification failed")

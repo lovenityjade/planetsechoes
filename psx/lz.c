@@ -7,13 +7,18 @@
 #include <stdlib.h>
 #include <string.h>
 
-struct match { uint32_t cost; uint16_t ref; uint8_t count; };
 int pe_compress(const uint8_t *in, int length, uint8_t *out, int room) {
     if (!in || !out || length<0 || length>8*1024*1024 || room<0) return -1;
+    if (!length) return 0;
     int *latest=malloc(65536*sizeof(int)), *prev=malloc(4096*sizeof(int));
-    struct match *m=calloc((size_t)length+1,sizeof(*m));
+    /* Only the next 18 costs can affect a decision. Keep them in a ring
+     * and retain just the reference and length for the forward pass.
+     * Separate arrays avoid a padded 8-byte allocation per input byte. */
+    uint32_t costs[32]={0};
+    uint16_t *refs=malloc((size_t)length*sizeof(*refs));
+    uint8_t *counts=calloc((size_t)length,sizeof(*counts));
     int pos=0;
-    if (!latest || !prev || !m) { pos=-1; goto cleanup; }
+    if (!latest || !prev || !refs || !counts) { pos=-3; goto cleanup; }
     memset(latest,0xff,65536*sizeof(int));
     for (int i=0;i+2<length;i++) {
         unsigned hash=((in[i]*257u+in[i+1])*251u+in[i+2])&65535;
@@ -27,39 +32,39 @@ int pe_compress(const uint8_t *in, int length, uint8_t *out, int room) {
             while (k<cap && in[j+k]==in[i+k]) k++;
             if (k>best) {
                 best=k;
-                m[i].ref=(j+0xfee)&4095;
-                m[i].count=(uint8_t)k;
+                refs[i]=(j+0xfee)&4095;
+                counts[i]=(uint8_t)k;
                 if (best==cap) break;
             }
         }
     }
     for (int i=length-1;i>=0;i--) {
-        uint32_t best=9+m[i+1].cost;
+        uint32_t best=9+costs[(i+1)&31];
         unsigned n=1;
-        for (int q=3;q<=m[i].count;q++) {
-            uint32_t cost=17+m[i+q].cost;
+        for (int q=3;q<=counts[i];q++) {
+            uint32_t cost=17+costs[(i+q)&31];
             if (cost<=best) {best=cost; n=(unsigned)q;}
         }
-        m[i].cost=best;
-        m[i].count=(uint8_t)n;
+        costs[i&31]=best;
+        counts[i]=(uint8_t)n;
     }
-    if ((m[0].cost+7u)/8u>(unsigned)room) { pos=-2; goto cleanup; }
+    if ((costs[0]+7u)/8u>(unsigned)room) { pos=-2; goto cleanup; }
     for (int i=0;i<length;) {
         int flag=pos++;
         out[flag]=0;
         for (unsigned bit=0;bit<8 && i<length;bit++) {
-            if (m[i].count==1) {
+            if (counts[i]==1) {
                 out[flag]|=(uint8_t)(1u<<bit);
                 out[pos++]=in[i];
             } else {
-                out[pos++]=(uint8_t)m[i].ref;
-                out[pos++]=(uint8_t)(((m[i].ref>>4)&0xf0)|(m[i].count-3));
+                out[pos++]=(uint8_t)refs[i];
+                out[pos++]=(uint8_t)(((refs[i]>>4)&0xf0)|(counts[i]-3));
             }
-            i+=m[i].count;
+            i+=counts[i];
         }
     }
 cleanup:
-    free(latest); free(prev); free(m);
+    free(latest); free(prev); free(refs); free(counts);
     return pos;
 }
 
