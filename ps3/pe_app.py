@@ -15,6 +15,7 @@ STAGES = {
     "recover": ("Verifying interrupted build", "Vérification du disque interrompu"),
     "network": ("Requesting seed", "Demande de seed"),
     "identify": ("Checking discs", "Vérification des CD"),
+    "recheck": ("Local copy failed. Checking original discs", "Copie invalide. Vérification des CD d’origine"),
     "reuse": ("Checking saved base", "Contrôle de la base locale"),
     "prepare": ("Saving base for later", "Préparation de la base"),
     "merge": ("Combining discs", "Fusion des disques"),
@@ -54,12 +55,16 @@ def disc_result(operation, seal, digest):
         pass
 
 
+def low_memory(menu):
+    menu.out_of_memory = True
+    return menu.t("Low memory. Save your seed and reopen the app.",
+                  "Mémoire faible. Sauvegarde ta seed et relance l’appli.")
+
+
 def create(menu):
     t = menu.t
-    restart = t("Low memory. Save your seed and reopen the app.",
-                "Mémoire faible. Sauvegarde ta seed et relance l’appli.")
     if menu.out_of_memory:
-        return restart
+        return low_memory(menu)
     last = None
     def progress(stage, fraction):
         nonlocal last
@@ -95,8 +100,7 @@ def create(menu):
     except MemoryError:
         # Keep editing, saving and local inspection available. A failed
         # allocation must not trigger repeated network or write attempts.
-        menu.out_of_memory = True
-        return restart
+        return low_memory(menu)
     except OSError as exc:
         diagnosis(exc, last)
         if exc.errno == errno.ENOSPC:
@@ -105,7 +109,7 @@ def create(menu):
     except Exception as exc:
         code = diagnosis(exc, last)
         stage = last[0] if last else "network"
-        if stage == "identify" and isinstance(exc, ValueError):
+        if stage in ("identify", "recheck") and isinstance(exc, ValueError):
             return t("Original disc check failed.", "Échec du contrôle des originaux.")
         return f"{t('Build stopped', 'Création interrompue')}. {t(*STAGES[stage])} ({code})"
 
@@ -127,6 +131,8 @@ def inspect(menu):
         digest = inspect_disc(menu.tracks, seal, progress)
     except InterruptedError:
         return menu.t("Cancelled.", "Annulé.")
+    except MemoryError:
+        return low_memory(menu)
     except (OSError, ValueError):
         return menu.t("Check the BIN and CUE in PSXISO.", "Vérifie le BIN et le CUE dans PSXISO.")
     disc_result("Readback", seal, digest)

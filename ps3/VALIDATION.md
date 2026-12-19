@@ -281,6 +281,15 @@ At the first world sample (38%), allocated memory fell from 163099 to 101887 KiB
 
 The SHA-256 of the private 04p installer is `13c667a04e5b7277fe660d97c13457691eb8d58a58f70e413584100a0c90f5ea`. RPCS3 installed all 449 expected files. The package check and the PS3 and storage tests passed (152 tests with the private US media). The installer includes eight native notices in `USRDIR/notices`. Their presence does not establish distribution permission for every asset.
 
+The private archive SHA-256 is `9fdbeb38abe69f8e5de63198fbb3a814c0085defb326ae6115e68806364fd937`. In the installed 04p app in RPCS3, one controller session started with a real interrupted stage from 04n. It rebuilt D420D192 in English, verified it, switched to French, loaded a different saved configuration, built F7CF78FA and verified it. Navigation used the emulated controller. Each check opened on the newly created entry (10 of 13, then 12 of 14). Both builds reused the base. The session log recorded two network stages, two completed builds and two matching offline readbacks. The process exited with result 0, no CELL_ENOMEM and no leftover stage for either disc. Peak host temperature during the session was 87 °C.
+
+| Seal | Sectors | BIN SHA-256 | Reference comparison |
+| --- | ---: | --- | --- |
+| D420D192 | 357593 | `04b2bb8b7d616c6bd8d925388a087ebe5a5674480d8df43d7ffa42d6208500a6` | BIN and CUE identical |
+| F7CF78FA | 357566 | `356b76560324ab0916cd898f0a48780a7c72143b4904dd95a264900ab6c30d9c` | BIN and CUE identical |
+
+One issue remained visible on the interrupted run. The progress display went from 9% to 1% when starting a cached copy. The load screen also gave instructions to choose an empty save slot. Both were corrected after 04p. The installed workflow above tests disc construction. Neither RPCS3 nor the checksum comparisons exercise the PS3's PS1 emulator.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.

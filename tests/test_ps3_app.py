@@ -95,6 +95,21 @@ def test_local_log_failure_does_not_reject_completed_disc(app, monkeypatch):
     module.disc_result("Built", "A012BC34", "0" * 64)
 
 
+def test_inspection_memory_error_does_not_exit_or_send_a_request(app, monkeypatch):
+    module, menu = app
+    menu.tracks = module.TRACKS
+    track = menu.tracks / "Planets-Echoes-AB1234CD.bin"
+    track.write_bytes(b"unchanged")
+    menu.open("verify")
+    def fail(*args):
+        raise MemoryError
+    monkeypatch.setattr(module, "inspect_disc", fail)
+    monkeypatch.setattr(module, "request_recipe", lambda cfg: pytest.fail("unexpected request"))
+    assert "reopen" in module.inspect(menu)
+    assert "reopen" in module.create(menu)
+    assert track.read_bytes() == b"unchanged"
+
+
 @pytest.mark.parametrize("fr", [False, True])
 def test_bilingual_configuration_errors_and_race_privacy(app, monkeypatch, fr):
     from engine.settings import Invalid

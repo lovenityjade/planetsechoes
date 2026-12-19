@@ -23,17 +23,23 @@ def fixture(tmp_path, monkeypatch):
     calls = []
     def identify(files, progress):
         calls.append("identify")
+        progress(0)
         if [f.read_bytes() for f in files] != blobs:
             raise ValueError("Original corrupted")
+        progress(1)
         return files
     def merge(files, track, progress):
         calls.append("merge")
+        progress(0)
         track.write_bytes(base)
+        progress(1)
     def edit(track, plan, progress, *, verified=False):
         assert track.read_bytes() == base
+        progress("party", .24)
         calls.append("cached" if verified else "full")
         track.write_bytes(plan.seal.encode())
         writer.make_cue(track)
+        progress("verify", .98)
         return 1, hashlib.sha256(track.read_bytes()).hexdigest()
     monkeypatch.setattr(writer, "identify_inputs", identify)
     monkeypatch.setattr(writer, "merge", merge)
@@ -54,6 +60,32 @@ def test_reuse_different_seed(fixture):
     assert bc.BaseCache(cache.folder.parent, reversed(paths)).hit()
     assert cache.base.read_bytes() == b"".join(p.read_bytes() for p in paths)
     assert b"first" not in cache.ready.read_bytes()
+
+
+@pytest.mark.parametrize("route", ["cold", "warm", "interrupted", "corrupt"])
+def test_progress_keeps_advancing_on_recovery(fixture, route):
+    build, calls, cache, paths = fixture
+    if route != "cold":
+        build("first")
+    if route == "interrupted":
+        cfg = envelope("second", {})
+        receipt = compile_patch(cfg)
+        seal = writer.confirm(cfg, receipt).seal
+        stage = cache.folder.parent / ("stage-" + seal)
+        stage.mkdir()
+        (stage / ("job-" + hashlib.sha256(receipt).hexdigest())).touch()
+        (stage / f"Planets-Echoes-{seal}.bin").write_bytes(b"partial")
+    if route == "corrupt":
+        cache.base.write_bytes(b"Z" * bc.BASE_BYTES)
+    events = []
+    build("second", lambda step, percent: events.append((step, percent)))
+    labels, values = zip(*events)
+    assert list(values) == sorted(values)
+    assert 0 <= values[0] < values[-1] < 1 and labels[-1] == "publish"
+    assert ("recheck" in labels) == (route == "corrupt")
+    assert ("recover" in labels) == (route == "interrupted")
+    assert ("reuse" in labels) == (route != "cold")
+    assert calls[-1] == "cached"
 
 
 @pytest.mark.parametrize("change", ["truncate", "bitflip", "stamp", "mtime"])

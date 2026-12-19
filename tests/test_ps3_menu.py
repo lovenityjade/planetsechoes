@@ -121,6 +121,18 @@ def test_verify_list(menu, tmp_path):
 
 
 @pytest.mark.parametrize("fr", [False, True])
+def test_saved_seed_instructions_are_specific_to_the_action(menu, fr):
+    menu.fr = fr
+    menu.open("save")
+    assert ("case libre" if fr else "empty slot") in menu.view()[5]
+    menu.press(2)
+    menu.open("load")
+    tip = menu.view()[5]
+    assert ("remplaceront" if fr else "replace") in tip
+    assert ("case libre" if fr else "empty slot") not in tip
+
+
+@pytest.mark.parametrize("fr", [False, True])
 def test_last_successful_disc_is_selected_for_offline_check(menu, tmp_path, fr):
     menu.tracks = tmp_path
     menu.fr = fr

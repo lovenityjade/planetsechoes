@@ -401,9 +401,13 @@ class Menu:
         if key in ("seed","cosmetic_seed"):
             return str(item+1), self.draft[item:item+1] or "-", self.draft
         if key in ("save","load"):
-            return f"{item:02d}", self.slot_label(item), self.t(
-                "Choose an empty slot to save. Loading replaces the current settings.",
-                "Choisis une case vide pour sauvegarder. Charger remplace les règles actuelles.")
+            if key == "save":
+                tip = self.t("Save the seed and its rules in an empty slot. Existing files stay intact.",
+                             "Enregistre la seed et ses règles dans une case libre. Les autres fichiers restent intacts.")
+            else:
+                tip = self.t("Choose a saved seed. Its rules replace your current settings.",
+                             "Choisis une seed enregistrée. Ses règles remplaceront tes réglages actuels.")
+            return f"{item:02d}", self.slot_label(item), tip
         if key == "verify" or (key == "build" and item == "verify"):
             return self.title(item), "SHA-256", self.t("Read the local BIN and check its CUE. No connection needed.",
                 "Lis le BIN local et vérifie son CUE. Aucune connexion requise.")

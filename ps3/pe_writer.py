@@ -172,7 +172,9 @@ def generate(config, receipt, sources, work, destination, progress, *, reuse=Fal
     if not warm:
         ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
     if stage.exists():
-        progress("recover", .09)
+        # A cache hit has only inspected metadata. The streamed copy and
+        # checksum still begin at 1%, even after an interrupted build.
+        progress("recover", .01 if warm else .09)
         recovered = interrupted(stage, marker, track, final, progress)
         if recovered:
             return plan.seal, *recovered
@@ -186,6 +188,12 @@ def generate(config, receipt, sources, work, destination, progress, *, reuse=Fal
             pass
         keep = False
         if warm and not cache.restore(track, lambda x: progress("reuse", .01+.22*x)):
+            # The failed base check already used the first 23% of the bar.
+            # Show the rebuild in the remaining space instead of rewinding.
+            report = progress
+            def rebuild(stage, fraction):
+                report("recheck" if stage == "identify" else stage, .23 + .77*fraction)
+            progress = rebuild
             progress("identify", .01)
             ordered = identify_inputs(sources, lambda x: progress("identify", .01+.08*x))
             warm = False
