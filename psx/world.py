@@ -482,8 +482,19 @@ def apply(disc,plan,seed=None,progress=lambda value:None,*,include_world=True,sa
     else:layout.pack(rooms)
     charts,pack=atlas.maps(layout,t,plan,lambda n:progress(.42+.28*n),export=bool(save_maps))
     if save_maps and pack["maps"]:save_maps(pack)
+    if sys.platform=="ps3":
+        # The atlas was the last consumer of the individual room sections.
+        # Keep only the route coordinates and the packed FIELD.BIN overlay.
+        layout.fields.clear()
+        del field
+        gc.collect()
     ledger.apply(disc,plan,charts)
+    del charts,pack
     if include_world:travel.apply(layout,t,plan,lambda n:progress(.70+.28*n))
+    if sys.platform=="ps3":
+        # Reclaim the route graph before allocating the final compressor.
+        del t
+        gc.collect()
     patch_field(layout,rooms,plan)
     stats=layout.finish()
     if layout.walking:stats["quality"]=quality

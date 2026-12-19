@@ -198,7 +198,29 @@ python tests/traverse.py "$RPC_OUTPUT" pe04l-resume --witness --card .tmp/retro/
 python tests/reboot.py "$RPC_OUTPUT" pe04l-rescue --recover kalm.ground.328 kalm.chest.330
 ```
 
-The physical console still showed the frozen transition at 15:59 EST. No reset was issued. The 04l package has only been installed in RPCS3.
+The physical console still showed the frozen transition at 15:59 EST. No reset was issued during that test.
+
+## Physical PS3 · 04l · December 18, evening
+
+The installer matched the private reference. The installed executable matched RPCS3 and the menu and settings modules matched their source package. The webMAN virtual pad selected Heart of the Crater and Final Showdown and saved a new profile in slot 4. The first three slots were byte-identical after exit.
+
+The physical build ran from approximately 20:06:59 to 20:21:00 EST. Checking the inputs and merging took about five minutes. The initial checks ended around 20:09:27, the merge reached 23% at 20:11:53, room packing began around 20:14:35, the atlas at 20:17:00, parity at 20:18:40, sector checks around 20:19:27 and hashing at 20:20:29. Polling was approximate.
+
+The web preview and pinned PC generator agreed on D420D192, icons [7, 10, 5, 11, 4], 270 checks and the tracker manifest excluding the console ABI. The physical stage marker matched the 725-byte recipe compiled independently. The BIN was 357593 sectors. The console build and offline readback passed ps3.verify_readback with SHA-256 `04b2bb8b7d616c6bd8d925388a087ebe5a5674480d8df43d7ffa42d6208500a6`. The CUE compared byte for byte with the PC reference. The initial host run using zlib-ng and Pillow 13 gave a different BIN. Use zlib 1.3.1 and Pillow 12.2.0 for this comparison. The console app exited with Result 0.
+
+The new disc booted through webMAN. The title and Echoes displayed the same code. The tracker showed one required report, the Kalm route to Caves of Gaia, Round Island and two local checks. The bridge rendered normally after closing the map. Flight to Kalm followed the indicated route. One NPC rumor and a Missing Score pickup were exercised. Rescue returned to room 72. A private copy of the PS1 card showed the matching seed, one collected check and Auto Save on. Both pre-existing save blocks and their directory entries remained unchanged. After quitting to XMB and relaunching the disc, Continue, slot 1 and file 15 restored Cloud at level 9 aboard the Highwind. Echoes still showed D420D192 and 1/270.
+
+## Console base reuse · 04m
+
+Private installer SHA-256 `3430e58a9a1a03298177c18a59745239e2463a87f2902ac34d4424d5c39488d8`. Private archive SHA-256 `7be9565dcdb29e702f26a5134f76ebacc1d82f894ffb4b13f486bdc6d4e189d9`. The installed RPCS3 package passed all 441 entry checks and 112 host tests. Synthetic cases include cache corruption, interrupted copy, low space, changed media, lost media and page eviction. Randomized page tests caught a displaced write during development. The fix drains the old page before changing its offset.
+
+RPCS3 built D420D192 from the saved physical configuration. The first generation verified the original discs and created a private 840828240-byte base. The BIN and CUE compared byte for byte with the pinned PC output.
+
+The second 04m build in the same RPCS3 process reused the base, reached routes at 77% and exited. The PPU log showed CELL_ENOMEM twice on 1 MiB allocation requests with only 0x7a000 bytes available. No final files were published. This is a separate incident from the physical Grunt crash. Do not distribute 04m.
+
+## Peak memory during repeated builds · 04n
+
+04n releases the parsed field sections after atlas generation and drops the route graph before compression. It also collects cycles around each generation. The PPU package was installed in the same isolated RPCS3 profile with the interrupted working directory intact.
 
 ## Open release checks
 

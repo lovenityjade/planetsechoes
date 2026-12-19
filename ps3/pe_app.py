@@ -139,6 +139,13 @@ def run():
         if action == "inspect":
             menu.message = inspect(menu)
         if action == "generate":
-            menu.message = create(menu)
+            # A player can create several seeds without leaving the app.
+            # Release editor and world graph cycles between builds.
+            import gc
+            gc.collect()
+            try:
+                menu.message = create(menu)
+            finally:
+                gc.collect()
             menu.stack.pop()
         render(*menu.view(), -1, menu.controls())
