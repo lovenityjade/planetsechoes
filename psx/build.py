@@ -56,8 +56,10 @@ def package(directory,output,progress=lambda stage,n:None):
     """A single private download including cue sheet and optional sidecars."""
     directory=Path(directory)
     report=directory/"disc.json"
-    if report.exists() and json.loads(report.read_text()).get("debug_navigation"):
-        raise ValueError("Diagnostic builds cannot be distributed")
+    if report.exists():
+        info=json.loads(report.read_text())
+        if info.get("debug_navigation") or info.get("diagnostic"):
+            raise ValueError("Diagnostic builds cannot be distributed")
     track=next(directory.glob("*.bin"))
     expected=track.stat().st_size
     with zipfile.ZipFile(output,"x",allowZip64=True) as z:

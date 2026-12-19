@@ -40,8 +40,9 @@ def test_world_cannot_lose_black_materia():
 def test_no_one_way_mesh():
     assert reversible(0,[{1},{0,2},{3},{2}])=={0,1}
 
-def test_no_diagnostic_download(tmp_path):
-    (tmp_path/"disc.json").write_text(json.dumps({"debug_navigation":True}))
+@pytest.mark.parametrize("flag", ["debug_navigation", "diagnostic"])
+def test_no_diagnostic_download(tmp_path, flag):
+    (tmp_path/"disc.json").write_text(json.dumps({flag:True}))
     with pytest.raises(ValueError,match="Diagnostic"):package(tmp_path,tmp_path/"bad.zip")
     assert not (tmp_path/"bad.zip").exists()
 
