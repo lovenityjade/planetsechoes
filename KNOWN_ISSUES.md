@@ -8,7 +8,7 @@ Fixes apply to newly generated discs. Keep your original ZIP and back up your me
 
 ### Reports and risks
 
-- **PS3 battle practice** — A physical PS3 crashed while entering the Grunt training battle in the Highwind crew quarters. Avoid this fight on PS3 for now. The cause is unknown. If you already encountered it, report your console model, launch method and seed code outside of races.
+- **PS3 battle practice** — The same physical PS3 froze on two different seeds when selecting Grunt in the Highwind crew quarters. Avoid this fight on PS3 for now. The cause is unknown. If you already encountered it, report your console model, launch method and seed code outside of races.
 - **Damaged scenery after closing the menu** — A fix restores textures after viewing tracker maps. If scenery stays corrupted in DuckStation, include the room, menu, renderer and emulator version. Attach a cropped screenshot.
 - **Stuck while exploring** — Disc checks cannot guarantee every route is playable. On foot, press R1 to cycle exits, then Square. If stuck, try Triangle → Echoes → Rescue. Keep a separate manual save when the rules allow it.
 - **Beginner bosses** — Bosses were adjusted after reports of one-hit wins with Ice 3. Instant remains enabled. If this happens again, include the boss, party levels, spell and damage dealt and received.
@@ -38,7 +38,7 @@ Les correctifs concernent les disques nouvellement générés. Conserve ton ZIP 
 
 ### Signalements et risques
 
-- **Entraînement sur PS3** — Une PS3 physique a planté au lancement du combat d’entraînement contre Grunt dans les quartiers du Highwind. Évite ce combat sur PS3 pour le moment. La cause reste inconnue. Si tu as déjà rencontré ce problème, indique le modèle de console, le mode de lancement et, hors course, le code de la seed.
+- **Entraînement sur PS3** — La même PS3 a planté sur deux seeds différentes au lancement du combat d’entraînement contre Grunt dans les quartiers du Highwind. Évite ce combat sur PS3 pour le moment. La cause reste inconnue. Si tu as déjà rencontré ce problème, indique le modèle de console, le mode de lancement et, hors course, le code de la seed.
 - **Décor abîmé après le menu** — Un correctif restaure les textures après le tracker de cartes. Si le décor reste corrompu dans DuckStation, précise la salle, le menu ouvert, le moteur graphique et la version de l’émulateur. Joins une capture recadrée.
 - **Blocage en exploration** — La vérification du disque ne garantit pas que chaque parcours est jouable. À pied, essaie R1 pour changer de passage, puis Carré. Si tu restes coincé, utilise Triangle → Echoes → Rescue. Garde une sauvegarde manuelle séparée quand les règles le permettent.
 - **Boss en Débutant** — Les boss ont été renforcés après des victoires en un coup avec Ice 3. Instant reste actif. Si le problème revient, indique le boss, les niveaux de l’équipe, le sort et les dégâts infligés et reçus.
