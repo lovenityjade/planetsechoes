@@ -127,3 +127,22 @@ def test_every_static_rule_error_has_an_english_label(app):
               and node.func.id == "require" and isinstance(node.args[1], ast.Constant)}
     assert errors <= menu.en["errors"].keys()
     assert FR_ERRORS.keys() <= menu.en["errors"].keys()
+
+
+@pytest.mark.parametrize("fr", [False, True])
+@pytest.mark.parametrize("cancel", [False, True])
+def test_second_writer_needs_fresh_process(app, monkeypatch, fr, cancel):
+    module, menu = app
+    menu.fr = fr
+    requests = []
+    monkeypatch.setattr(module, "request_recipe", lambda cfg: requests.append(cfg))
+    def fake_generate(config, receipt, paths, home, tracks, progress, reuse):
+        progress("party", .24)
+        if cancel:
+            raise InterruptedError
+        return "AA1100BB", 1, "0"*64
+    monkeypatch.setattr(module, "generate", fake_generate)
+    first = module.create(menu)
+    assert ("AA1100BB" in first) != cancel
+    assert ("relance" if fr else "reopen") in module.create(menu)
+    assert len(requests) == 1

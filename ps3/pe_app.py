@@ -56,12 +56,20 @@ def disc_result(operation, seal, digest):
 
 def create(menu):
     t = menu.t
+    if getattr(menu, "writer_used", False):
+        return t("Save your seed and reopen the app to build again.",
+                 "Sauvegarde ta seed et relance l’appli pour recréer un disque.")
     last = None
     def progress(stage, fraction):
         nonlocal last
         key = buttons()
         if key < 0 or key & 2:
             raise InterruptedError()
+        # A second world build can exhaust the PPU heap even after gc.
+        # Reject only repeat writer sessions. Setup and network retries,
+        # slot management and offline inspection remain available.
+        if stage == "party":
+            menu.writer_used = True
         pct = int(100*fraction)
         if (stage,pct) != last:
             last = stage,pct
@@ -139,8 +147,7 @@ def run():
         if action == "inspect":
             menu.message = inspect(menu)
         if action == "generate":
-            # A player can create several seeds without leaving the app.
-            # Release editor and world graph cycles between builds.
+            # Preserve headroom for verification and slot management.
             import gc
             gc.collect()
             try:

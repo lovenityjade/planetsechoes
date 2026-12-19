@@ -222,6 +222,16 @@ The second 04m build in the same RPCS3 process reused the base, reached routes a
 
 04n releases the parsed field sections after atlas generation and drops the route graph before compression. It also collects cycles around each generation. The PPU package was installed in the same isolated RPCS3 profile with the interrupted working directory intact.
 
+04n rebuilt D420D192 in RPCS3 from the interrupted 04m stage. The resulting BIN and CUE matched the reference byte for byte. A second build in the same process still failed, this time during routes at 65%. RPCS3 reported CELL_ENOMEM and exit status -1. Garbage collection alone is insufficient.
+
+On the physical PS3, 04m checked the originals and created the base. Cancel during world editing left the verified base in place. After installing 04n the executable, app, writer, cache, world and console I/O modules matched the isolated installation. Loading slot 5 and starting the build at 20:42:39 EST reached reuse at 20:42:42 and battles by 20:44:57. This took about 2 min 18 s to reach customization compared with about 5 min on 04l. The seeds differed. The 726-byte recipe marker matched the host. The web preview and pinned generator agreed on F7CF78FA, icons [9, 4, 0, 3, 11], tracker data and 270 checks.
+
+## One writer session per launch · 04o
+
+Private installer SHA-256 `5a55f181c0137e26e058a69257ed21b958d89fec7d499c83d5c4dc79b71006ed`. Private archive SHA-256 `f14de249e6f46c1c9b9156f3548dc3534e019c2b76dc1271c58549e6d64db9c6`. The RPCS3 installation passed 441 entry checks. All 117 host tests passed, including the simulated removable storage test. That test does not execute Vita code.
+
+Once the Party stage begins, a second build requires reopening the application. This guard also covers cancellation after that point. Editing, saving and offline inspection remain available. Preflight and network failures can be retried directly. The guard is a workaround for the repeated writer allocation failure, not a verified memory reclamation fix.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.

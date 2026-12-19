@@ -118,3 +118,40 @@ def test_unknown_files_preserved(fixture):
     foreign.write_bytes(b"keep")
     build("first")
     assert calls[-1] == "full" and foreign.read_bytes() == b"keep"
+
+
+def test_removable_storage_restart(fixture, tmp_path, monkeypatch):
+    """Vita layout simulation only. Sources, private data and output are separate."""
+    _, _, _, originals = fixture
+    root = tmp_path / "ux0:"
+    media, work, games = root/"originals", root/"data"/"PECHOES", root/"games"
+    for folder in media, work, games:
+        folder.mkdir(parents=True)
+    paths = [p.rename(media/p.name) for p in originals]
+    for p in paths:
+        os.utime(p, (100, 100))
+    base = b"".join(p.read_bytes() for p in paths)
+    first = bc.BaseCache(work, paths)
+    track = work/"merge.part"
+    track.write_bytes(base)
+    first.prepare(track, lambda _: None)
+    track.unlink()
+
+    # A second launch may enumerate the same card in another order.
+    second = bc.BaseCache(work, reversed(paths))
+    assert second.hit()
+    real_open = type(track).open
+    def guard(path, *args, **kwargs):
+        assert path.parent != media, "fast path opened an original"
+        return real_open(path, *args, **kwargs)
+    monkeypatch.setattr(type(track), "open", guard)
+    target = games/"new.bin"
+    assert second.restore(target, lambda _: None)
+    assert target.read_bytes() == base
+    target.write_bytes(b"new seed")
+    assert first.base.read_bytes() == base
+    assert set(media.iterdir()) == set(paths)
+    assert list(games.iterdir()) == [target]
+    media.rename(root/"removed")
+    with pytest.raises(FileNotFoundError):
+        bc.BaseCache(work, paths)
