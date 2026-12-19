@@ -242,6 +242,28 @@ On December 18 the owner requested a repeat on the new disc. The PS1 card was ba
 
 The physical BIN had matched the reference on independent readback. Both PCSX-ReARMed (with loader trace) and DuckStation completed Grunt on that reference, gained 66 EXP and 38 gil and returned to room 72. The trace showed battle initialization at +537 frames. Run tests/ps3_grunt.py on either pinned incident image. Diagnostic variants are restricted to the original reference. Two different seeds now reproduce the hardware failure under the same loader and virtual input. These tests cannot isolate a cause. The next control is an ordinary battle on an unmodified disc under the same loader with a local controller.
 
+## Comparison with the US station battle
+
+The station encounter and the MP practice entry both load formation 300. The first is on unmodified US CD 1. The second is entered in room 74 with Auto Save off. Each run uses a fresh PCSX-ReARMed profile. The script verifies the original CRC32 and SHA-256 or the pinned seed and BIN digest, checks the entire loaded module in RAM, fights both MPs and verifies return to the field and the rewards. Do not use these timings as a PS3 crash location.
+
+| Private disc | BATTLE.X LBA | Full module in RAM | First MP observed | Battle VBlank mode | EXP / gil |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Retail US CD 1 | 17699 | 45 | 92 | 246 | 32 / 20 |
+| 7BD2826B | 357498 | 66 | 156 | 310 | 48 / 26 |
+| F7CF78FA | 357498 | 66 | 156 | 310 | 48 / 26 |
+| 7BD2826B, same module moved | 54500 | 48 | 104 | 258 | 48 / 26 |
+
+Values count emulator frames from the first observation of VBlank mode 3. The Grunt table above counts from controller input. The two randomized builds use 150% EXP and 125% gil with rounding for each opponent. The comparison between the two 7BD2826B images isolates placement. The retail comparison also changes the field, player stats and game code. All four runs passed. The corresponding physical control is still outstanding.
+
+```sh
+python tests/ps3_station.py station-original
+python tests/ps3_station.py station-normal --training "$BASE"
+python tests/ps3_station.py station-second --training "$SECOND"
+python tests/ps3_station.py station-near --training "$BASE" --short-seek .tmp/grunt-trace-relocated
+```
+
+Here BASE is the 7BD2826B reference, SECOND is F7CF78FA, and the short-seek image is created by the earlier trace command. The packaging path rejects both private diagnostic metadata and debug navigation.
+
 ## Open release checks
 
 Resolve the Grunt incident first. Exercise the revised settings with a physical controller. Verify battle return, progression, save recovery and completion on the latest hardware build. Repeat invalid-media and offline tests on hardware. Review bilingual text fitting on a TV and distribution permissions. Recipe agreement alone does not prove all rule combinations playable. The website's game limitations still apply.

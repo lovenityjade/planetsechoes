@@ -20,6 +20,10 @@ from traverse import Journey
 
 
 REFERENCE = "9ebd8b1e36bce0c42ed79d52ff1709ba84931396ba6802c570ea2794e7a66843"
+REFERENCES = {
+    "7BD2826B": REFERENCE,
+    "F7CF78FA": "356b76560324ab0916cd898f0a48780a7c72143b4904dd95a264900ab6c30d9c",
+}
 NO_SWIRL = "b3e8b69eb6654d27fb8716ae1aea3b1ac87f50459d76459bc0566ff40b3ec33d"
 SHORT_SEEK = "027e3b285894acaf2b4d1941ae71e27ce45a1e395fbb84111845b06cfdf7e19e"
 
@@ -241,15 +245,11 @@ def main():
         raise FileExistsError(folder)
     plan = generate(*parse_envelope(json.loads((base / "seed.json").read_text())))
     disc = json.loads((base / "disc.json").read_text())
-    references = {
-        "7BD2826B": REFERENCE,
-        "F7CF78FA": "356b76560324ab0916cd898f0a48780a7c72143b4904dd95a264900ab6c30d9c",
-    }
-    if plan.seal not in references or disc["hash"] != plan.seal or disc.get("debug_navigation"):
+    if plan.seal not in REFERENCES or disc["hash"] != plan.seal or disc.get("debug_navigation"):
         ap.error("Expected one of the verified physical PS3 incident discs")
     if (args.no_swirl or args.short_seek) and plan.seal != "7BD2826B":
         ap.error("Diagnostic copies are only defined for 7BD2826B")
-    cue = verify_image(base, {references[plan.seal]})
+    cue = verify_image(base, {REFERENCES[plan.seal]})
     if args.no_swirl or args.short_seek:
         control = transition_control if args.no_swirl else seek_control
         cue = control(cue.with_suffix(".bin"), ROOT / ".tmp" / ("grunt-" + args.profile))
