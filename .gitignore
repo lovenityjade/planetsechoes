@@ -77,3 +77,13 @@ spheres.txt
 *.self
 *.elf
 *.pek
+# Console memory cards, saved PE2 settings and private local cache
+*.VM1
+*.vm1
+*.VMP
+*.vmp
+PSXISO/
+PECHOES/
+slot-[0-9][0-9].json
+slot-[0-9][0-9].*.new
+base-v1/merged.dat
